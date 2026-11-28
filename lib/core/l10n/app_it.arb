@@ -203,7 +203,7 @@
   "logoutConfirmTitle": "Disconnessione",
   "logoutConfirmMessage": "Sei sicuro di voler effettuare il logout dal tuo account?",
   "deleteProfileConfirmTitle": "Elimina Account",
-  "deleteProfileConfirmWarning": "Questa azione non può essere annullata. Tutti i tuoi dati verranno eliminati permanentemente.",
+  "deleteProfileConfirmWarning": "Questa azione non può essere annullata. Profilo, messaggi, file e sessioni verranno eliminati. Le chat che hai creato restano disponibili ai loro membri e i log tecnici sono conservati fino a 30 giorni.",
   "deleteProfileConfirmInstruction": "Digita il tuo nome utente {username} per confermare.",
   "@deleteProfileConfirmInstruction": {
     "description": "Richiesta di conferma eliminazione profilo con il nome utente corrente",

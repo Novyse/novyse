@@ -203,7 +203,7 @@
   "logoutConfirmTitle": "Log out",
   "logoutConfirmMessage": "Are you sure you want to log out from your account?",
   "deleteProfileConfirmTitle": "Delete Account",
-  "deleteProfileConfirmWarning": "This action cannot be undone. All your data will be permanently deleted.",
+  "deleteProfileConfirmWarning": "This action cannot be undone. Your profile, messages, files and sessions will be deleted. Chats you created stay available to their members, and technical logs are kept for up to 30 days.",
   "deleteProfileConfirmInstruction": "Type your username {username} to confirm.",
   "@deleteProfileConfirmInstruction": {
     "description": "Delete profile confirmation prompt showing the current username",
