@@ -104,6 +104,13 @@ mixin CommsConnectionMixin
       );
       (this as CommsNotifier).syncCommsNotification();
 
+      await CommsAudio.applyAll(
+        room: newRoom,
+        volumes: state.remoteVolumes,
+        muted: state.localMuted,
+        outputEnabled: state.isAudioOutputEnabled,
+      );
+
       // Route playout to the saved output device
       await applySavedAudioOutput();
       _watchDevices();
