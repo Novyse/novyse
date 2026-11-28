@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:markdown_editor_live/markdown_editor_live.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/shortcuts/chat_shortcuts.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
@@ -177,65 +177,67 @@ class _MiddleBarBottomBarState extends ConsumerState<MiddleBarBottomBar> {
               ),
             },
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(left: 16),
-                    // collapsed = no Material decorator padding. The normal
-                    // InputDecoration keeps a tall box on Windows and parks
-                    // the hint at the bottom; Android looked fine by chance.
-                    child: TextField(
-                      controller: widget.textController,
-                      focusNode: _effectiveFocusNode,
-                      textCapitalization: TextCapitalization.sentences,
-                      maxLines: 4,
-                      minLines: 1,
-                      style: TextStyle(
-                        color: colorScheme.onSurface,
-                        fontSize: 15,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: FloatingConsts.barContentSize,
                       ),
-                      contentInsertionConfiguration:
-                          ContentInsertionConfiguration(
-                            allowedMimeTypes: const <String>[
-                              'image/png',
-                              'image/jpeg',
-                              'image/gif',
-                              'image/webp',
-                              'image/heic',
-                              'image/svg+xml',
-                            ],
-                            onContentInserted:
-                                (KeyboardInsertedContent data) async {
-                                  await ChatPasteHelper.handleKeyboardInserted(
-                                    ref,
-                                    widget.chatUUID,
-                                    data,
-                                    subID: widget.subID,
-                                  );
-                                },
-                          ),
-                      contextMenuBuilder: (context, editableTextState) {
-                        return ChatContextMenu(
-                          editableTextState: editableTextState,
-                          controller: widget.textController,
-                          onPaste: () async {
-                            await _handlePaste();
-                          },
-                        );
-                      },
-                      decoration: InputDecoration.collapsed(
-                        hintText: l10n.typeMessageHint,
-                        hintStyle: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
+                      child: TextField(
+                        controller: widget.textController,
+                        focusNode: _effectiveFocusNode,
+                        textCapitalization: TextCapitalization.sentences,
+                        maxLines: 4,
+                        minLines: 1,
+                        textAlignVertical: TextAlignVertical.center,
+                        style: TextStyle(
+                          color: colorScheme.onSurface,
+                          fontSize: 15,
                         ),
+                        contentInsertionConfiguration:
+                            ContentInsertionConfiguration(
+                              allowedMimeTypes: const <String>[
+                                'image/png',
+                                'image/jpeg',
+                                'image/gif',
+                                'image/webp',
+                                'image/heic',
+                                'image/svg+xml',
+                              ],
+                              onContentInserted: (KeyboardInsertedContent data) async {
+                                await ChatPasteHelper.handleKeyboardInserted(
+                                  ref,
+                                  widget.chatUUID,
+                                  data,
+                                  subID: widget.subID,
+                                );
+                              },
+                            ),
+                        contextMenuBuilder: (context, editableTextState) {
+                          return ChatContextMenu(
+                            editableTextState: editableTextState,
+                            controller: widget.textController,
+                            onPaste: () async {
+                              await _handlePaste();
+                            },
+                          );
+                        },
+                        decoration: InputDecoration.collapsed(
+                          hintText: l10n.typeMessageHint,
+                          hintStyle: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        onChanged: (text) {
+                          ref
+                              .read(chatDraftProvider(widget.chatUUID).notifier)
+                              .setText(text);
+                        },
+                        onSubmitted: (_) => widget.onSendMessage(),
                       ),
-                      onChanged: (text) {
-                        ref
-                            .read(chatDraftProvider(widget.chatUUID).notifier)
-                            .setText(text);
-                      },
-                      onSubmitted: (_) => widget.onSendMessage(),
                     ),
                   ),
                 ),
