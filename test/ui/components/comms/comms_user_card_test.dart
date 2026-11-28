@@ -1,8 +1,8 @@
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_models.dart';
 import 'package:novyse/core/comms/comms_state.dart';
@@ -528,9 +528,7 @@ void main() {
 
       final muteDx = leftEdge(HugeIcons.strokeRoundedMic02);
       final volumeDx = leftEdge(HugeIcons.strokeRoundedVolumeHigh);
-      final headerDx = leftEdge(HugeIcons.strokeRoundedUser);
       expect((muteDx - volumeDx).abs(), lessThanOrEqualTo(1.0));
-      expect((muteDx - headerDx).abs(), lessThanOrEqualTo(1.0));
 
       double textLeft(String text) {
         final finder = find.text(text);

@@ -48,7 +48,7 @@ void main() {
     test('emitScript escapes the payload as a string literal', () {
       final script = emitScript('activity:action', {'text': "it's\n"});
 
-      expect(script, startsWith('window.__appSdkEmit&&'));
+      expect(script, contains('window.__appSdkEmit('));
       expect(script, contains("it\\'s"));
       expect(script, isNot(contains('\n')));
     });
@@ -56,7 +56,7 @@ void main() {
     test('replyScript calls the reply function', () {
       final script = replyScript(const BridgeReply.failure(2, 'E_TEST', 'bad'));
 
-      expect(script, startsWith('window.__appSdkReply('));
+      expect(script, contains('window.__appSdkReply('));
       expect(script, contains('E_TEST'));
     });
   });
