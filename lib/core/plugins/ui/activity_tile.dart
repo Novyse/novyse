@@ -199,9 +199,9 @@ class _ActivityTileState extends ConsumerState<ActivityTile>
       ),
     );
 
-    // The clip belongs to the card, not to the tile: `webview_all` 1.4.12
-    // keeps a WebView alive inside a supported Flutter clip, GTK overlay
-    // included, so the sandbox follows the shape of the card.
+    // The clip belongs to the card, not to the tile: `webview_core` keeps a
+    // WebView alive inside a supported Flutter clip, GTK overlay included, so
+    // the sandbox follows the shape of the card.
     // A participant who cannot write the room cannot drive its player either.
     final readOnly = ref.watch(
       activityControllerProvider.select((state) => state.readOnly),

@@ -6,10 +6,9 @@ import 'package:flutter/widgets.dart';
 import 'package:novyse/core/plugins/bridge/bridge_protocol.dart';
 import 'package:novyse/core/plugins/bridge/plugin_bridge.dart';
 import 'package:novyse/core/plugins/bridge/plugin_document.dart';
-import 'package:novyse/core/plugins/bridge/webview_controller_factory.dart';
 import 'package:novyse/core/plugins/models/frame_origins.dart';
 import 'package:novyse/core/plugins/plugin_build.dart';
-import 'package:webview_all/webview_all.dart';
+import 'package:webview_core/webview_all.dart';
 
 /// What the engine holds while a document is being loaded.
 enum _DocumentState {
@@ -59,15 +58,10 @@ class WebViewAllPluginBridge extends PluginBridge {
 
   @override
   Future<void> load(PluginBuild build) async {
-    final controller = createPluginWebViewController();
+    final controller = WebViewController();
     _controller = controller;
     _pendingBuild = build;
     _frameOrigins = build.frameOrigins;
-
-    // The setup waits for the view to exist: on Linux the page lives in a
-    // native overlay that is placed on the first frame, and a navigation sent
-    // before that is dropped without an error, leaving a black card. Nothing is
-    // awaited here either, or the tile would sit on its spinner instead.
   }
 
   /// Sets the WebView up and loads the document, reporting what fails.
@@ -80,15 +74,6 @@ class WebViewAllPluginBridge extends PluginBridge {
 
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await controller.setBackgroundColor(const Color(0xFF000000));
-
-      // The console of the sandbox is the only place where a plugin says why
-      // it drew nothing: without it a black card has no explanation.
-      await controller.setOnConsoleMessage((message) {
-        debugPrint(
-          '[PluginBridge] $instanceId: console ${message.level.name}: '
-          '${message.message}',
-        );
-      });
 
       await controller.addJavaScriptChannel(
         BridgeProtocol.handlerName,
@@ -187,6 +172,8 @@ class WebViewAllPluginBridge extends PluginBridge {
 
       final state = await _documentState(controller);
 
+      if (_disposed) return;
+
       // The page is loading: the engine is working on it, nothing to reload.
       if (state == _DocumentState.loading) continue;
 
@@ -200,16 +187,24 @@ class WebViewAllPluginBridge extends PluginBridge {
       try {
         await controller.loadRequest(url);
       } catch (error) {
-        debugPrint('[PluginBridge] $instanceId: reload failed: $error');
+        if (!_disposed) {
+          debugPrint('[PluginBridge] $instanceId: reload failed: $error');
+        }
       }
 
       if (attempt.isOdd) {
         try {
           final current = await controller.currentUrl();
 
+          if (_disposed) return;
+
           debugPrint('[PluginBridge] $instanceId: current url $current');
         } catch (error) {
-          debugPrint('[PluginBridge] $instanceId: current url failed: $error');
+          if (!_disposed) {
+            debugPrint(
+              '[PluginBridge] $instanceId: current url failed: $error',
+            );
+          }
         }
       }
     }
@@ -218,9 +213,7 @@ class WebViewAllPluginBridge extends PluginBridge {
   /// What the page holds right now, without touching it.
   Future<_DocumentState> _documentState(WebViewController controller) async {
     try {
-      final raw = await controller.runJavaScriptReturningResult(
-        _probeScript,
-      );
+      final raw = await controller.runJavaScriptReturningResult(_probeScript);
       final text = raw is Map ? jsonEncode(raw) : raw.toString();
 
       if (!text.contains('"href"')) return _DocumentState.unknown;
@@ -235,7 +228,9 @@ class WebViewAllPluginBridge extends PluginBridge {
           ? _DocumentState.loading
           : _DocumentState.arrived;
     } catch (error) {
-      debugPrint('[PluginBridge] $instanceId: document state failed: $error');
+      if (!_disposed) {
+        debugPrint('[PluginBridge] $instanceId: document state failed: $error');
+      }
       return _DocumentState.unknown;
     }
   }
@@ -256,11 +251,15 @@ class WebViewAllPluginBridge extends PluginBridge {
           _probeScript,
         );
 
+        if (_disposed) return;
+
         debugPrint('[PluginBridge] $instanceId: probe $result');
 
         if (result.toString().contains('"ready":"complete"')) return;
       } catch (error) {
-        debugPrint('[PluginBridge] $instanceId: probe failed: $error');
+        if (!_disposed) {
+          debugPrint('[PluginBridge] $instanceId: probe failed: $error');
+        }
         return;
       }
     }
@@ -295,7 +294,9 @@ class WebViewAllPluginBridge extends PluginBridge {
       await controller.runJavaScriptReturningResult(script);
       return true;
     } catch (error) {
-      debugPrint('[PluginBridge] $instanceId: delivery postponed: $error');
+      if (!_disposed) {
+        debugPrint('[PluginBridge] $instanceId: delivery postponed: $error');
+      }
       return false;
     }
   }
@@ -311,6 +312,7 @@ class WebViewAllPluginBridge extends PluginBridge {
   @override
   Future<void> dispose() async {
     _disposed = true;
+    _pendingEvents.clear();
 
     final controller = _controller;
     _controller = null;
@@ -318,17 +320,10 @@ class WebViewAllPluginBridge extends PluginBridge {
     // On Linux the WebView is a native GTK overlay, not a Flutter widget:
     // dropping the reference leaves it on screen, above every other tile and
     // above the input of the app. It has to be destroyed here.
-    // The web engine owns its iframe and exposes no dispose: the dynamic call
-    // throws `NoSuchMethodError` there on every close of an activity.
-    if (!kIsWeb) {
-      try {
-        // The disposal lives on the platform implementation and is not part of
-        // the shared interface, hence the dynamic call.
-        final dynamic platform = controller?.platform;
-        await platform?.dispose();
-      } catch (error) {
-        debugPrint('[PluginBridge] $instanceId: dispose failed: $error');
-      }
+    try {
+      await controller?.dispose();
+    } catch (error) {
+      debugPrint('[PluginBridge] $instanceId: dispose failed: $error');
     }
 
     await _document.close();

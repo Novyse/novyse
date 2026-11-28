@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:novyse/core/themes/themes.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 class AppMenuShell extends StatelessWidget {
   const AppMenuShell({
@@ -149,7 +150,7 @@ Future<void> showAppMenu({
           behavior: HitTestBehavior.opaque,
           onTap: close,
           onSecondaryTapUp: (_) => close(),
-          child: const SizedBox.expand(),
+          child: PointerInterceptor(child: const SizedBox.expand()),
         ),
         Positioned(
           left: position.dx,

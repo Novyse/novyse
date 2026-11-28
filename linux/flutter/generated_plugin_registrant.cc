@@ -19,7 +19,7 @@
 #include <super_native_extensions/super_native_extensions_plugin.h>
 #include <url_launcher_linux/url_launcher_plugin.h>
 #include <media_kit_video/media_kit_video_plugin.h>
-#include <webview_all_linux/webview_all_linux_plugin.h>
+#include <webview_core/webview_core_plugin.h>
 
 void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) audioplayers_linux_registrar =
@@ -61,7 +61,7 @@ void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) media_kit_video_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "MediaKitVideoPlugin");
   media_kit_video_plugin_register_with_registrar(media_kit_video_registrar);
-  g_autoptr(FlPluginRegistrar) webview_all_linux_registrar =
-      fl_plugin_registry_get_registrar_for_plugin(registry, "WebviewAllLinuxPlugin");
-  webview_all_linux_plugin_register_with_registrar(webview_all_linux_registrar);
+  g_autoptr(FlPluginRegistrar) webview_core_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry, "WebviewCorePlugin");
+  webview_core_plugin_register_with_registrar(webview_core_registrar);
 }

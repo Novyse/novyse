@@ -1,13 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:webview_all/webview_all.dart';
+import 'package:webview_core/webview_all.dart';
 
 import '../../../core/utils/platform.dart';
 
 /// A universal Turnstile widget supporting Web, Mobile (Android/iOS),
-/// and Desktop (Windows, macOS, Linux) via [webview_all].
+/// and Desktop (Windows, macOS, Linux) via [webview_core].
 class TurnstileWidget extends StatefulWidget {
   const TurnstileWidget({
     super.key,
@@ -68,6 +69,10 @@ class _TurnstileWidgetState extends State<TurnstileWidget> {
   @override
   void dispose() {
     _isDisposed = true;
+
+    unawaited(_controller?.dispose());
+    _controller = null;
+
     _server?.close(force: true);
     super.dispose();
   }
