@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/ui/components/context_menu/app_context_menu.dart';
 import 'package:novyse/ui/components/context_menu/app_context_menu_item.dart';

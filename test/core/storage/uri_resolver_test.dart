@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
 
 /// `UriResolver` is the widget that turns a storage key, local path, network

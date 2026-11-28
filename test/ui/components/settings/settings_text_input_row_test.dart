@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/ui/components/settings/settings_text_input_row.dart';
 
 Widget _wrap(Widget child) {

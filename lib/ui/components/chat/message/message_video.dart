@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/media_kit_initializer.dart';
 import 'package:novyse/ui/components/chat/media/chat_media_viewer.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
-import 'package:novyse/core/themes/themes.dart';
 
 class MessageVideo extends StatefulWidget {
   const MessageVideo({

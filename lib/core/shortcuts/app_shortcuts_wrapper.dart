@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/shortcuts/app_shortcuts.dart';
 
 /// Wraps the application to handle global keyboard shortcuts across all platforms.

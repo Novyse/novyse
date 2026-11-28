@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart' show Color, ColorScheme, Colors;
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart' show Color, ColorScheme, Colors;
 import 'package:mime/mime.dart' as mime;
 
 /// High-level categories for file types.

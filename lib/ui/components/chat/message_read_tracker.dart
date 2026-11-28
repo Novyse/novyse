@@ -1,8 +1,8 @@
 import 'dart:async' show Timer;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_read_service.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';

@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/app_localizations.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/ui/components/chat/message/message_base.dart';

@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/shortcuts/app_shortcuts.dart';
 import 'package:novyse/core/shortcuts/app_shortcuts_wrapper.dart';
 import 'package:novyse/ui/components/window/desktop_window_controller.dart';

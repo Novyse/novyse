@@ -1,8 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_action_methods.dart';
 import 'package:novyse/core/chat/message_format.dart';
 import 'package:novyse/core/l10n/l10n.dart';
@@ -10,9 +10,9 @@ import 'package:novyse/core/router/chat_routes.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/favorite_messages_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/chat/chat_favorites/chat_favorites_app_bar.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
-import 'package:novyse/core/themes/themes.dart';
 
 /// Favorites (Preferiti / Favorite messages) for a single chat.
 ///

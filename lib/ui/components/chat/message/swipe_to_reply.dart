@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
 /// Wraps a chat message to provide a tactile swipe-to-reply gesture.

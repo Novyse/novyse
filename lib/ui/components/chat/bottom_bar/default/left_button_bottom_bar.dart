@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/attach_menu/attach_menu_sheet.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';

@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_permission_helpers.dart';
 import 'package:novyse/core/chat/message_actions_service.dart';
 import 'package:novyse/core/chat/message_share_service.dart';
@@ -19,9 +19,9 @@ import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
 import 'package:novyse/core/stores/status_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/pages/app/adaptive.dart';
 import 'package:novyse/pages/app/chat_call_page.dart';
-import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/chat_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/chat_detail/chat_detail_app_bar.dart';
 import 'package:novyse/ui/components/chat/chat_detail/chat_detail_search_app_bar.dart';

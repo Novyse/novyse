@@ -1,13 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'package:novyse/core/appicon/app_icon_catalog.dart';
 import 'package:novyse/core/appicon/app_icon_service.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/settings/settings_select_row.dart';
-import 'package:novyse/core/themes/themes.dart';
 
 /// Glyph picker: persists the choice and applies the native alias / desktop icon.
 class AppIconGlyphList extends ConsumerWidget {

@@ -1,7 +1,7 @@
 library;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../config/global.dart' as config;
 import '../events/event_bus.dart';

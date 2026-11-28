@@ -1,7 +1,8 @@
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/emoji/emoji_category.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/emoji/emoji_recents_store.dart';
@@ -9,7 +10,6 @@ import 'package:novyse/ui/components/chat/emoji_menu/emoji/emoji_repository.dart
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:novyse/ui/components/responsiveOverlay/responsive_overlay.dart';
 import 'package:unicode_emojis/unicode_emojis.dart' as ue;
-import 'package:novyse/core/themes/themes.dart';
 
 /// Single scrollable emoji list: recents + nine categories, with search.
 ///

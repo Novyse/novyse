@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/api/modules/user_module.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
@@ -10,13 +10,13 @@ import 'package:novyse/core/storage/file/file.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/core/utils/profile_gradient_ui.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/image_crop/image_crop.dart';
 import 'package:novyse/ui/components/profile/profile_card.dart';
-import 'package:novyse/core/utils/profile_gradient_ui.dart';
 import 'package:novyse/ui/components/responsiveOverlay/responsive_overlay.dart';
 import 'package:novyse/ui/components/status/status_message.dart';
-import 'package:novyse/core/themes/themes.dart';
 
 typedef BannerImagePicker = Future<PickedFileAsset?> Function();
 

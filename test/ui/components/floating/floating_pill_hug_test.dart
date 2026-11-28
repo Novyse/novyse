@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
 
 /// Regression test for the stretched-pill bug: `FloatingPill` used to carry

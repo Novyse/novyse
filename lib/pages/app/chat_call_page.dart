@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_data_provider.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';

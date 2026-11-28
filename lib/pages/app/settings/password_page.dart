@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/auth.dart' as auth_service;
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/settings/settings_page_template.dart';
 import 'package:novyse/ui/components/settings/settings_section.dart';
-import 'package:novyse/core/themes/themes.dart';
 
 /// Password settings page with only the new-password form.
 class PasswordPage extends StatefulWidget {
