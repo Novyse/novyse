@@ -158,11 +158,15 @@ class ActivityChannel {
     _listeners.clear();
 
     final subscription = _subscription;
-    final owner = _bound ?? client();
     _subscription = null;
-    _bound = null;
 
-    if (subscription == null) return;
+    if (subscription == null) {
+      _bound = null;
+      return;
+    }
+
+    final owner = _bound ?? client();
+    _bound = null;
 
     try {
       await subscription.unsubscribe();

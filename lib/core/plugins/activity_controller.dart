@@ -165,6 +165,8 @@ class ActivityController extends Notifier<ActivitiesState> {
   int _clockOffsetMs = 0;
   bool _left = false;
 
+  bool _disposed = false;
+
   /// The `leave` in flight, if any: see [leave].
   Future<void>? _pendingLeave;
 
@@ -177,6 +179,7 @@ class ActivityController extends Notifier<ActivitiesState> {
   @override
   ActivitiesState build() {
     ref.onDispose(() {
+      _disposed = true;
       unawaited(leave());
       unawaited(_commands.close());
       unawaited(_stateEvents.close());
@@ -236,7 +239,7 @@ class ActivityController extends Notifier<ActivitiesState> {
     final channel = ActivityChannel(
       chatUUID: chatUUID,
       subID: sub,
-      client: () => ref.read(socketServiceProvider).client,
+      client: () => _disposed ? null : ref.read(socketServiceProvider).client,
       onEvent: _onPublication,
       onResynced: _resync,
     );
