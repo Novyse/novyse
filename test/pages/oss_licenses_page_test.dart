@@ -1,7 +1,6 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_actions.dart';
 import 'package:novyse/pages/app/settings/oss_licenses_page.dart';
@@ -9,12 +8,7 @@ import 'package:novyse/pages/app/settings/oss_licenses_page.dart';
 Widget _wrap(Widget child) {
   return ProviderScope(
     child: MaterialApp(
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: localizationsDelegates,
       supportedLocales: const [Locale('it'), Locale('en')],
       locale: const Locale('it'),
       home: child,
