@@ -20,6 +20,7 @@ void main() {
   setUp(() async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     notifications = FakeNotifications.install();
+    await LocalNotificationService.instance.ensureInitialized();
     service = CommsNotificationService.instance;
     await service.dismiss();
     service.clearHandlers();
@@ -31,91 +32,103 @@ void main() {
   });
 
   group('CommsNotificationService showOrUpdate', () {
-    test('shows an ongoing notification with chat name and participant count', () async {
-      await service.showOrUpdate(
-        chatUUID: 'chat-test-1',
-        subID: 0,
-        chatName: 'Novyse General',
-        participantCount: 3,
-        isAudioEnabled: true,
-        isVideoEnabled: false,
-      );
+    test(
+      'shows an ongoing notification with chat name and participant count',
+      () async {
+        await service.showOrUpdate(
+          chatUUID: 'chat-test-1',
+          subID: 0,
+          chatName: 'Novyse General',
+          participantCount: 3,
+          isAudioEnabled: true,
+          isVideoEnabled: false,
+        );
 
-      expect(notifications.showCount, 1);
-      final notif = notifications.last;
-      expect(notif.id, CommsNotificationService.commsNotificationId);
-      expect(notif.title, 'Novyse General');
-      expect(notif.body, l10n.notifCommsParticipants(3));
+        expect(notifications.showCount, 1);
+        final notif = notifications.last;
+        expect(notif.id, CommsNotificationService.commsNotificationId);
+        expect(notif.title, 'Novyse General');
+        expect(notif.body, l10n.notifCommsParticipants(3));
 
-      final payload = jsonDecode(notif.payload!) as Map<String, dynamic>;
-      expect(payload['type'], 'comms');
-      expect(payload['chatUUID'], 'chat-test-1');
-      expect(payload['subID'], '0');
+        final payload = jsonDecode(notif.payload!) as Map<String, dynamic>;
+        expect(payload['type'], 'comms');
+        expect(payload['chatUUID'], 'chat-test-1');
+        expect(payload['subID'], '0');
 
-      // Android specific flags
-      expect(notif.details?['ongoing'], isTrue);
-      expect(notif.details?['autoCancel'], isFalse);
-      expect(notif.details?['onlyAlertOnce'], isTrue);
-      expect(notif.details?['channelId'], CommsNotificationService.androidChannelId);
+        // Android specific flags
+        expect(notif.details?['ongoing'], isTrue);
+        expect(notif.details?['autoCancel'], isFalse);
+        expect(notif.details?['onlyAlertOnce'], isTrue);
+        expect(
+          notif.details?['channelId'],
+          CommsNotificationService.androidChannelId,
+        );
 
-      // Actions: mic is enabled -> shows Mute; video is disabled -> shows Turn on camera; leave
-      expect(notif.actionIds, [
-        NotificationActionIds.commsMute,
-        NotificationActionIds.commsCameraOn,
-        NotificationActionIds.commsLeave,
-      ]);
-    });
+        // Actions: mic is enabled -> shows Mute; video is disabled -> shows Turn on camera; leave
+        expect(notif.actionIds, [
+          NotificationActionIds.commsMute,
+          NotificationActionIds.commsCameraOn,
+          NotificationActionIds.commsLeave,
+        ]);
+      },
+    );
 
-    test('falls back to localized voice call title when chat name is empty', () async {
-      await service.showOrUpdate(
-        chatUUID: 'chat-test-2',
-        subID: 0,
-        chatName: '',
-        participantCount: 1,
-        isAudioEnabled: false,
-        isVideoEnabled: false,
-      );
+    test(
+      'falls back to localized voice call title when chat name is empty',
+      () async {
+        await service.showOrUpdate(
+          chatUUID: 'chat-test-2',
+          subID: 0,
+          chatName: '',
+          participantCount: 1,
+          isAudioEnabled: false,
+          isVideoEnabled: false,
+        );
 
-      expect(notifications.showCount, 1);
-      final notif = notifications.last;
-      expect(notif.title, l10n.notifCommsOngoingCall);
-      expect(notif.body, l10n.notifCommsParticipants(1));
-    });
+        expect(notifications.showCount, 1);
+        final notif = notifications.last;
+        expect(notif.title, l10n.notifCommsOngoingCall);
+        expect(notif.body, l10n.notifCommsParticipants(1));
+      },
+    );
 
-    test('updates action buttons when audio is muted or video is enabled', () async {
-      // 1. Initially unmuted, video off
-      await service.showOrUpdate(
-        chatUUID: 'chat-test-1',
-        subID: 0,
-        chatName: 'Novyse General',
-        participantCount: 2,
-        isAudioEnabled: true,
-        isVideoEnabled: false,
-      );
+    test(
+      'updates action buttons when audio is muted or video is enabled',
+      () async {
+        // 1. Initially unmuted, video off
+        await service.showOrUpdate(
+          chatUUID: 'chat-test-1',
+          subID: 0,
+          chatName: 'Novyse General',
+          participantCount: 2,
+          isAudioEnabled: true,
+          isVideoEnabled: false,
+        );
 
-      expect(notifications.last.actionIds, [
-        NotificationActionIds.commsMute,
-        NotificationActionIds.commsCameraOn,
-        NotificationActionIds.commsLeave,
-      ]);
+        expect(notifications.last.actionIds, [
+          NotificationActionIds.commsMute,
+          NotificationActionIds.commsCameraOn,
+          NotificationActionIds.commsLeave,
+        ]);
 
-      // 2. User mutes themselves, turns video on
-      await service.showOrUpdate(
-        chatUUID: 'chat-test-1',
-        subID: 0,
-        chatName: 'Novyse General',
-        participantCount: 2,
-        isAudioEnabled: false,
-        isVideoEnabled: true,
-      );
+        // 2. User mutes themselves, turns video on
+        await service.showOrUpdate(
+          chatUUID: 'chat-test-1',
+          subID: 0,
+          chatName: 'Novyse General',
+          participantCount: 2,
+          isAudioEnabled: false,
+          isVideoEnabled: true,
+        );
 
-      expect(notifications.showCount, 2);
-      expect(notifications.last.actionIds, [
-        NotificationActionIds.commsUnmute,
-        NotificationActionIds.commsCameraOff,
-        NotificationActionIds.commsLeave,
-      ]);
-    });
+        expect(notifications.showCount, 2);
+        expect(notifications.last.actionIds, [
+          NotificationActionIds.commsUnmute,
+          NotificationActionIds.commsCameraOff,
+          NotificationActionIds.commsLeave,
+        ]);
+      },
+    );
 
     test('updates body when participants join or leave', () async {
       await service.showOrUpdate(
@@ -153,28 +166,31 @@ void main() {
       expect(notifications.last.body, l10n.notifCommsParticipants(1));
     });
 
-    test('skips posting to OS when notification state has not changed', () async {
-      await service.showOrUpdate(
-        chatUUID: 'chat-test-1',
-        subID: 0,
-        chatName: 'Novyse General',
-        participantCount: 2,
-        isAudioEnabled: true,
-        isVideoEnabled: false,
-      );
-      expect(notifications.showCount, 1);
+    test(
+      'skips posting to OS when notification state has not changed',
+      () async {
+        await service.showOrUpdate(
+          chatUUID: 'chat-test-1',
+          subID: 0,
+          chatName: 'Novyse General',
+          participantCount: 2,
+          isAudioEnabled: true,
+          isVideoEnabled: false,
+        );
+        expect(notifications.showCount, 1);
 
-      // Repeat with exact same parameters
-      await service.showOrUpdate(
-        chatUUID: 'chat-test-1',
-        subID: 0,
-        chatName: 'Novyse General',
-        participantCount: 2,
-        isAudioEnabled: true,
-        isVideoEnabled: false,
-      );
-      expect(notifications.showCount, 1);
-    });
+        // Repeat with exact same parameters
+        await service.showOrUpdate(
+          chatUUID: 'chat-test-1',
+          subID: 0,
+          chatName: 'Novyse General',
+          participantCount: 2,
+          isAudioEnabled: true,
+          isVideoEnabled: false,
+        );
+        expect(notifications.showCount, 1);
+      },
+    );
 
     test('iOS darwin categories match state combinations', () {
       expect(
@@ -210,16 +226,15 @@ void main() {
       expect(categories.length, 4);
 
       final onOffCat = categories.firstWhere(
-        (c) => c.identifier == CommsNotificationService.darwinCategoryAudioOnVideoOff,
+        (c) =>
+            c.identifier ==
+            CommsNotificationService.darwinCategoryAudioOnVideoOff,
       );
-      expect(
-        onOffCat.actions.map((a) => a.identifier).toList(),
-        [
-          NotificationActionIds.commsMute,
-          NotificationActionIds.commsCameraOn,
-          NotificationActionIds.commsLeave,
-        ],
-      );
+      expect(onOffCat.actions.map((a) => a.identifier).toList(), [
+        NotificationActionIds.commsMute,
+        NotificationActionIds.commsCameraOn,
+        NotificationActionIds.commsLeave,
+      ]);
     });
   });
 
@@ -238,7 +253,10 @@ void main() {
 
       await service.dismiss();
       expect(notifications.cancelled.length, 1);
-      expect(notifications.cancelled.last, CommsNotificationService.commsNotificationId);
+      expect(
+        notifications.cancelled.last,
+        CommsNotificationService.commsNotificationId,
+      );
     });
   });
 
@@ -279,65 +297,79 @@ void main() {
       expect(leaveCalled, isTrue);
     });
 
-    test('dismisses notification on leave action when onLeave is not wired', () async {
-      await service.showOrUpdate(
-        chatUUID: 'chat-test-1',
-        subID: 0,
-        chatName: 'Novyse General',
-        participantCount: 2,
-        isAudioEnabled: true,
-        isVideoEnabled: false,
-      );
+    test(
+      'dismisses notification on leave action when onLeave is not wired',
+      () async {
+        await service.showOrUpdate(
+          chatUUID: 'chat-test-1',
+          subID: 0,
+          chatName: 'Novyse General',
+          participantCount: 2,
+          isAudioEnabled: true,
+          isVideoEnabled: false,
+        );
 
-      // onLeave is null, so executeAction should dismiss
-      await service.executeAction(NotificationActionIds.commsLeave);
-      expect(notifications.cancelled, contains(CommsNotificationService.commsNotificationId));
-    });
+        // onLeave is null, so executeAction should dismiss
+        await service.executeAction(NotificationActionIds.commsLeave);
+        expect(
+          notifications.cancelled,
+          contains(CommsNotificationService.commsNotificationId),
+        );
+      },
+    );
 
-    test('LocalNotificationService handles comms action without navigating', () async {
-      bool? audioState;
-      service.onSetAudio = (enabled) async {
-        audioState = enabled;
-      };
+    test(
+      'LocalNotificationService handles comms action without navigating',
+      () async {
+        bool? audioState;
+        service.onSetAudio = (enabled) async {
+          audioState = enabled;
+        };
 
-      bool tappedFired = false;
-      LocalNotificationService.instance.onTap = (chat, sub) {
-        tappedFired = true;
-      };
+        bool tappedFired = false;
+        LocalNotificationService.instance.onTap = (chat, sub) {
+          tappedFired = true;
+        };
 
-      const response = NotificationResponse(
-        notificationResponseType: NotificationResponseType.selectedNotificationAction,
-        actionId: NotificationActionIds.commsMute,
-        payload: '{"type":"comms","chatUUID":"chat-1","subID":"0"}',
-      );
+        const response = NotificationResponse(
+          notificationResponseType:
+              NotificationResponseType.selectedNotificationAction,
+          actionId: NotificationActionIds.commsMute,
+          payload: '{"type":"comms","chatUUID":"chat-1","subID":"0"}',
+        );
 
-      await LocalNotificationService.handleNotificationResponse(response);
+        await LocalNotificationService.handleNotificationResponse(response);
 
-      expect(audioState, isFalse);
-      expect(tappedFired, isFalse);
-    });
+        expect(audioState, isFalse);
+        expect(tappedFired, isFalse);
+      },
+    );
 
-    test('LocalNotificationService handles comms leave action without navigating', () async {
-      bool leaveCalled = false;
-      service.onLeave = () async {
-        leaveCalled = true;
-      };
+    test(
+      'LocalNotificationService handles comms leave action without navigating',
+      () async {
+        bool leaveCalled = false;
+        service.onLeave = () async {
+          leaveCalled = true;
+        };
 
-      bool tappedFired = false;
-      LocalNotificationService.instance.onTap = (chat, sub) {
-        tappedFired = true;
-      };
+        bool tappedFired = false;
+        LocalNotificationService.instance.onTap = (chat, sub) {
+          tappedFired = true;
+        };
 
-      const response = NotificationResponse(
-        notificationResponseType: NotificationResponseType.selectedNotificationAction,
-        actionId: NotificationActionIds.commsLeave,
-        payload: '{"type":"comms","chatUUID":"chat-1","subID":"0"}',
-      );
+        const response = NotificationResponse(
+          notificationResponseType:
+              NotificationResponseType.selectedNotificationAction,
+          actionId: NotificationActionIds.commsLeave,
+          payload: '{"type":"comms","chatUUID":"chat-1","subID":"0"}',
+        );
 
-      await LocalNotificationService.handleNotificationResponse(response);
+        await LocalNotificationService.handleNotificationResponse(response);
 
-      expect(leaveCalled, isTrue);
-      expect(tappedFired, isFalse);
-    });
+        expect(leaveCalled, isTrue);
+        expect(tappedFired, isFalse);
+      },
+    );
   });
 }

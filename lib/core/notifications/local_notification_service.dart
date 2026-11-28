@@ -1,10 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:material_ui/material_ui.dart' show Color;
 import 'package:novyse/core/config/global.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/notifications/comms_notification_service.dart';
@@ -34,6 +33,10 @@ class LocalNotificationService {
       FlutterLocalNotificationsPlugin();
 
   FlutterLocalNotificationsPlugin get plugin => _plugin;
+
+  /// Whether [ensureInitialized] completed: before that the platform plugin
+  /// is not ready and calls such as cancel would throw.
+  bool get isInitialized => _initialized;
 
   static const _androidChannelId = 'novyse_chat_messages';
 
