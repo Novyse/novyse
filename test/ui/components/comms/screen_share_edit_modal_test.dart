@@ -157,7 +157,7 @@ void main() {
       mockCapturer([source('s1', 'Screen 1')]);
       await pump(tester);
 
-      expect(requestedTypes, contains(['screen', 'window']));
+      expect(requestedTypes, contains(equals(['screen', 'window'])));
     });
 
     testWidgets('a platform failure renders no sources', (tester) async {
