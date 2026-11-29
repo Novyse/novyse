@@ -1,7 +1,7 @@
 # Novyse Terms of Service
 
 **Published:** 21 November 2026
-**Effective:** 21 December 2026 *(Effective immediately for new accounts created on or after the latest update; effective 30 days after publication for existing accounts)*
+**Effective:** 29 December 2026 *(Effective immediately for new accounts created on or after the latest update; effective 30 days after publication for existing accounts)*
 
 These terms govern your use of the hosted Novyse service and of the Novyse applications. By
 creating an account, or by using the service, you accept them. If you do not accept them, do not
@@ -25,7 +25,8 @@ modify and redistribute the client, under the conditions of that licence, includ
 to keep derivative works under the same licence.
 
 **The hosted service** — the servers, the database, the storage, the relays, the domain, the
-infrastructure and the operations — is **not** covered by the GPL and is not distributed to you.
+infrastructure and the operations — is **not** covered by the GPL, is not distributed to you and is
+hosted by us.
 Using the hosted service is governed by these terms, not by the GPL. We grant you a personal,
 limited, non-exclusive, non-transferable, revocable right to access the service for your own use,
 for as long as your account is active and these terms are respected.
@@ -37,22 +38,27 @@ modified version of the software as if it were ours.
 **The server code** is not published as open source. Nothing in these terms or in the GPL of the
 client grants you a licence on the server code.
 
-**Self-hosted and external infrastructure (BYOS).** You may run the client against infrastructure
-that you control or that a third party provides to you, including your own S3-compatible object
-storage and your own LiveKit server (BYOS — Bring Your Own Storage). Those components are
-operated by you or by the provider you chose, not by us. We do not administer them, we have no
-access to the data stored in them, and we are not responsible for their availability, security,
-configuration, retention, backup or compliance with the law. If you configure an external storage
-or media server, its operator may process your content and the content of the chats that use it;
-those terms and that operator's privacy policy apply to that processing, and the guarantees in our
-Privacy Policy about where the data is stored no longer describe your deployment.
+**External infrastructure (BYOS).** In the future you may be able to configure the client to use
+external infrastructure for two specific components: your own S3-compatible object storage and your
+own LiveKit server (BYOS — Bring Your Own Storage). Only those components can be external. The rest
+of the platform — the backend, the database, the API, the realtime service and the other servers —
+is private, is not published as open source, is hosted by us and cannot be hosted by you or by a
+third party. When available, the external components will be operated by you or by the provider you
+chose, not by us.
+We do not administer them, we have no access to the data stored in them, and we are not responsible
+for their availability, security, configuration, retention, backup or compliance with the law. If
+you configure an external storage or media server, its operator may process your content and the
+content of the chats that use it; those terms and that operator's privacy policy apply to that
+processing, and the guarantees in our Privacy Policy about where the data is stored no longer
+describe your deployment.
 
 ## 3. Eligibility
 
 You must be at least 16 years old. We ask you to declare it at signup and the applications enforce
 it. If you are between 16 and the age of majority in your country, you confirm that you have the
 authorisation of your legal guardian where the law requires it. You must be able to enter into a
-binding contract.
+binding contract. If we learn that an account belongs to a person under 16, we terminate it and
+delete the related data.
 
 ## 4. Your account
 
@@ -95,6 +101,9 @@ and, where required, the competent authorities are informed.
 
 You keep all rights on the content you create and share: messages, files, images, audio, video,
 profile information.
+
+Messages are **not end-to-end encrypted**. They are stored on our servers in readable form, and
+our personnel can access them only as described in the Privacy Policy (sections 5 and 10).
 
 To operate the service we need a licence, and you grant us one that is worldwide, non-exclusive,
 royalty-free and limited to what is necessary to host, store, transmit, display and deliver your
@@ -147,14 +156,24 @@ linked to the database (normally within 24–48 hours of the deletion of the row
 ## 9. Third-party services
 
 Some features rely on third parties: the GIF and sticker search uses KLIPY, push notifications on
-mobile use Firebase Cloud Messaging, the download of the applications and the plugin registry use
-GitHub. Those services have their own terms and privacy policies, which apply to the part of the
-processing they perform. If a third-party service is unavailable, the corresponding feature may
-not work; the rest of the platform keeps working.
+mobile use Firebase Cloud Messaging, the applications are distributed through GitHub and, on
+Android, through Google Play, the plugin packages and the licence texts are distributed through
+GitHub, and the signup form is protected by Cloudflare Turnstile (Cloudflare also provides DNS and
+TLS certificates). The hosting of the service is provided by Oracle Cloud Infrastructure. Those
+providers have their own terms and privacy policies (or data processing agreements), which apply
+to the part of the processing they perform. The Privacy Policy lists the providers involved and
+the role of each. If a third-party feature is unavailable, the corresponding feature may not work;
+an outage of the hosting infrastructure can affect the whole service.
 
-Plugins are provided by third parties, including the community. We do not control their content or
-their behaviour, we do not warrant them, and installing a plugin is your choice. A plugin runs
-with the permissions the platform grants to it: install only plugins you trust.
+Google Play acts as an independent controller for the installation and update data of the Android
+application, and its own terms and privacy policy apply to that processing. It does not receive
+your messages, your files or your account data. An app installed from Google Play is still the same
+client software described in section 2, under the same licence.
+
+Plugins are part of the Novyse plugin store and are distributed by us. They run in a sandbox with
+the permissions the platform grants to them and can exchange data only through the platform's data
+channels. They do not contact third-party servers or share your data with third parties. Install
+only plugins you trust.
 
 ## 10. Availability, changes and no warranty
 
@@ -180,7 +199,8 @@ You can stop using the service at any time and delete your account from the sett
 is immediate. It removes your profile, your handles, the messages you sent (from the chats of the
 other members as well), your files, your sessions and the events attached to your account. The
 chats you created are not deleted: they remain available to their members, without you. Files are
-removed from the object storage by the scheduled sweep, normally within 24–48 hours.
+removed from the object storage by the scheduled sweep, normally within 24–48 hours. Technical logs
+may be retained for up to 30 days after the deletion, as described in the Privacy Policy.
 
 We can suspend or terminate your account if you violate these terms, if the law requires it, or if
 your use exposes the service or other users to a risk. In case of a serious violation the
@@ -228,8 +248,8 @@ will be announced at least 30 days in advance and will apply from the next renew
 We may unilaterally modify these terms when there is a justified reason, in particular: the
 introduction of new features or of paid plans; a change in the technical or organisational
 operation of the service; a security requirement; the need to comply with a law, a regulation or a
-decision of a competent authority; or infrastructure maintenance. The version, the publication
-date and the effective date are at the top of the document.
+decision of a competent authority; or infrastructure maintenance. The publication date and the
+effective date are at the top of the document.
 
 We communicate material changes through the **official Novyse system account inside the
 application**, at least **30 days** before the effective date. The notice states which documents
@@ -264,9 +284,9 @@ domicile, or before the court of the place where we are established; the same ru
 If you are not a consumer, the competent court is the court of the place where we are established,
 and the jurisdiction is exclusive.
 
-European consumers can use the online dispute resolution platform of the European Commission. We
-are not obliged, and we do not commit, to participate in alternative dispute resolution procedures
-before a consumer arbitration body.
+European consumers may use the out-of-court dispute resolution bodies available in their country
+of residence. We are not obliged, and we do not commit, to participate in alternative dispute
+resolution procedures before a consumer arbitration body.
 
 ## 17. Miscellaneous
 
