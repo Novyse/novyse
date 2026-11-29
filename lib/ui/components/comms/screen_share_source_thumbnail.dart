@@ -12,6 +12,7 @@ class ScreenShareSourceThumbnail extends StatelessWidget {
     this.expand = false,
     this.size = 56.0,
     this.isSelected = false,
+    this.showLabel = true,
   });
 
   final DesktopCapturerSource source;
@@ -19,6 +20,10 @@ class ScreenShareSourceThumbnail extends StatelessWidget {
   final double size;
 
   final bool isSelected;
+
+  /// Whether the source name is drawn under the preview. Callers that already
+  /// label the source next to it (the row picker) turn it off.
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -64,24 +69,28 @@ class ScreenShareSourceThumbnail extends StatelessWidget {
             ),
           );
 
-    return Column(
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         thumbnailBox,
-        const SizedBox(height: 6),
-        Text(
-          source.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: expand ? TextAlign.center : TextAlign.left,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+        if (showLabel) ...[
+          const SizedBox(height: 6),
+          Text(
+            source.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: expand ? TextAlign.center : TextAlign.left,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+            ),
           ),
-        ),
+        ],
       ],
     );
+
+    return expand ? content : SizedBox(width: size, child: content);
   }
 }

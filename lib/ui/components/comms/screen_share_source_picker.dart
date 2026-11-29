@@ -39,6 +39,7 @@ class ScreenShareSourcePicker extends StatelessWidget {
                       source: source,
                       isSelected: selectedId == source.id,
                       size: 56,
+                      showLabel: false,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
