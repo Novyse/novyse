@@ -655,8 +655,8 @@ packages:
     dependency: transitive
     description:
       path: "auth-sdk/flutter/flutter_opaque"
-      ref: "6d1ac673669f9cbc32709710b49fea8cc1b65e22"
-      resolved-ref: "6d1ac673669f9cbc32709710b49fea8cc1b65e22"
+      ref: "83e4c6941b2ee485412095530bf52cb0a0c3fba6"
+      resolved-ref: "83e4c6941b2ee485412095530bf52cb0a0c3fba6"
       url: "https://github.com/Novyse/packages.git"
     source: git
     version: "0.0.1"
@@ -1171,7 +1171,7 @@ packages:
     description:
       path: "auth-sdk/flutter"
       ref: main
-      resolved-ref: "6d1ac673669f9cbc32709710b49fea8cc1b65e22"
+      resolved-ref: "83e4c6941b2ee485412095530bf52cb0a0c3fba6"
       url: "https://github.com/Novyse/packages.git"
     source: git
     version: "1.0.0"
@@ -1587,8 +1587,8 @@ packages:
     dependency: transitive
     description:
       path: "auth-sdk/flutter/flutter_opaque/rust_builder"
-      ref: "6d1ac673669f9cbc32709710b49fea8cc1b65e22"
-      resolved-ref: "6d1ac673669f9cbc32709710b49fea8cc1b65e22"
+      ref: "83e4c6941b2ee485412095530bf52cb0a0c3fba6"
+      resolved-ref: "83e4c6941b2ee485412095530bf52cb0a0c3fba6"
       url: "https://github.com/Novyse/packages.git"
     source: git
     version: "0.0.1"
