@@ -79,7 +79,7 @@ void main() {
 
   /// Checkbox inside the row labelled [label] (the menu has more than one).
   Finder checkboxFor(String label) => find.descendant(
-    of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first,
+    of: find.ancestor(of: find.text(label), matching: find.byType(Row)),
     matching: find.byType(Checkbox),
   );
 
