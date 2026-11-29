@@ -166,6 +166,9 @@ cat > "$TMP/app.yml" <<'YAML'
   - cp pubspec.lock pubspec.lock.flathub
   - flutter pub get --offline
   - mv pubspec.lock.flathub pubspec.lock
+  - mkdir -p "$PUB_CACHE/hosted/pub.dev/livekit_ffi-__LK_VERSION__"
+  - python3 -m zipfile -e flutter-deps/livekit-ffi.zip "$PUB_CACHE/hosted/pub.dev/livekit_ffi-__LK_VERSION__"
+  - test -f "$PUB_CACHE/hosted/pub.dev/livekit_ffi-__LK_VERSION__/liblivekit_ffi.so"
   - flutter build linux --release --no-pub
   - rm -f /app/bin/rustup
   - mkdir -p /app/novyse
@@ -180,6 +183,20 @@ cat > "$TMP/app.yml" <<'YAML'
     "/app/share/icons/hicolor/${s}x${s}/apps/${FLATPAK_ID}.png"; done
   - install -Dm644 linux/packaging/icons/hicolor/scalable/apps/novyse.svg /app/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
   sources:
+  - type: file
+    only-arches:
+      - x86_64
+    url: __LK_BASE__/build-x86_64-unknown-linux-gnu.zip
+    sha256: __SHA_LK_X64__
+    dest: flutter-deps
+    dest-filename: livekit-ffi.zip
+  - type: file
+    only-arches:
+      - aarch64
+    url: __LK_BASE__/build-aarch64-unknown-linux-gnu.zip
+    sha256: __SHA_LK_ARM64__
+    dest: flutter-deps
+    dest-filename: livekit-ffi.zip
   - type: dir
     path: app
   - type: git
@@ -261,6 +278,19 @@ SHA_ARM64="$(curl -fsSL "$LIBWEBRTC_BASE/$LIBWEBRTC_VERSION/libwebrtc-linux-arm6
 [[ "$SHA_X64" =~ ^[0-9a-f]{64}$ && "$SHA_ARM64" =~ ^[0-9a-f]{64}$ ]] || {
   echo "ERROR: cannot fetch libwebrtc checksums" >&2; exit 1;
 }
+
+LK_VERSION="$(awk '
+  $0 == "  livekit_ffi:" { found=1; next }
+  found && /^    version:/ { gsub(/"/, "", $2); print $2; exit }
+' pubspec.lock)"
+[[ -n "$LK_VERSION" ]] || { echo "ERROR: cannot read livekit_ffi version" >&2; exit 1; }
+LK_BASE="https://github.com/livekit/rust-sdks/releases/download/livekit-ffi/v$LK_VERSION"
+SHA_LK_X64="$(curl -fsSL "$LK_BASE/build-x86_64-unknown-linux-gnu.zip.sha256" | awk '{print $1}')"
+SHA_LK_ARM64="$(curl -fsSL "$LK_BASE/build-aarch64-unknown-linux-gnu.zip.sha256" | awk '{print $1}')"
+[[ "$SHA_LK_X64" =~ ^[0-9a-f]{64}$ && "$SHA_LK_ARM64" =~ ^[0-9a-f]{64}$ ]] || {
+  echo "ERROR: cannot fetch livekit_ffi checksums" >&2; exit 1;
+}
+sed -i "s|__LK_BASE__|$LK_BASE|g; s/__LK_VERSION__/$LK_VERSION/g; s/__SHA_LK_X64__/$SHA_LK_X64/g; s/__SHA_LK_ARM64__/$SHA_LK_ARM64/g" "$TMP/app.yml"
 
 # Cargo source generator: pulled on demand, pinned by commit + sha256.
 CARGO_GENERATOR="$TMP/cache/cargo_generator.py"
