@@ -151,7 +151,7 @@ cat > "$TMP/app.yml" <<'YAML'
       CARGO_NET_OFFLINE: 'true'
   build-commands:
   - mkdir -p .pub-cache/git/cache
-  - git clone --mirror .pub-cache/git/packages-6d1ac673669f9cbc32709710b49fea8cc1b65e22
+  - git clone --mirror .pub-cache/git/packages-__PACKAGES_COMMIT__
     .pub-cache/git/cache/packages-b342751d12bf48476b832db27399ed42cd2b5cae
   - git -C .pub-cache/git/cache/packages-b342751d12bf48476b832db27399ed42cd2b5cae
     remote set-url origin https://github.com/Novyse/packages.git
@@ -184,8 +184,8 @@ cat > "$TMP/app.yml" <<'YAML'
     path: app
   - type: git
     url: https://github.com/Novyse/packages.git
-    commit: 6d1ac673669f9cbc32709710b49fea8cc1b65e22
-    dest: .pub-cache/git/packages-6d1ac673669f9cbc32709710b49fea8cc1b65e22
+    commit: __PACKAGES_COMMIT__
+    dest: .pub-cache/git/packages-__PACKAGES_COMMIT__
 YAML
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
@@ -195,7 +195,7 @@ FLUTPAK="${FLUTPAK:-$(command -v flutpak || true)}"
 if [[ -z "$FLUTPAK" ]]; then
   FLUTPAK="$TMP/flutpak"
   curl -fsSL -o "$FLUTPAK" \
-    https://github.com/o-murphy/flutpak/releases/download/v0.8.6/flutpak-linux-x64
+    https://github.com/o-murphy/flutpak/releases/download/v0.9.0/flutpak-linux-x64
   chmod +x "$FLUTPAK"
 fi
 
@@ -223,6 +223,7 @@ FLUTTER_OPAQUE_REF="$(awk '
   echo "ERROR: cannot resolve Rust package versions from pubspec.lock" >&2
   exit 1
 }
+sed -i "s/__PACKAGES_COMMIT__/$FLUTTER_OPAQUE_REF/g" "$TMP/app.yml"
 SN_DIR="$PUB_CACHE_DIR/hosted/pub.dev/super_native_extensions-$SN_VERSION"
 FO_DIR="$PUB_CACHE_DIR/git/packages-$FLUTTER_OPAQUE_REF/auth-sdk/flutter/flutter_opaque"
 for f in "$SN_DIR/rust/Cargo.lock" "$FO_DIR/rust/Cargo.lock" \
@@ -381,7 +382,7 @@ cp "$TMP/out/generated"/rustup-*.json "$TMP/" 2>/dev/null || true
 # is type: dir, that first Git source is actually Novyse/packages. Restore its
 # pinned commit and drop the bogus tag.
 APP_HEAD="$(git rev-parse HEAD)"
-PACKAGES_COMMIT="6d1ac673669f9cbc32709710b49fea8cc1b65e22"
+PACKAGES_COMMIT="$FLUTTER_OPAQUE_REF"
 sed -i "s/commit: $APP_HEAD/commit: $PACKAGES_COMMIT/g; /tag: $APP_HEAD/d" "$TMP/$APP_ID.yml"
 
 # Remove Flutter's patch and use the dart shim instead.
