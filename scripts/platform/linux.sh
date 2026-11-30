@@ -138,8 +138,6 @@ parts:
   novyse:
     plugin: dump
     source: ${source_path}
-    stage-packages:
-      - libsecret-1-0
 EOF
 }
 
