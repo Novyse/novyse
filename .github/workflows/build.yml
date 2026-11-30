@@ -76,6 +76,9 @@ jobs:
 
       - name: Install Linux Build Dependencies
         run: |
+          # Snapcraft's bundled core24 apt cannot parse Ubuntu 26.04 amd64v3 lists
+          printf '#clear APT::Architecture-Variants;\nAPT::Architecture-Variants "";\n' | sudo tee /etc/apt/apt.conf.d/99zz-disable-amd64v3 >/dev/null
+          sudo rm -f /var/lib/apt/lists/*amd64v3* || true
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libx11-dev pkg-config ninja-build libsecret-1-dev libjson-glib-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good libglib2.0-dev libwebkit2gtk-4.1-dev libpulse-dev libmpv-dev libepoxy-dev dpkg-dev rpm elfutils zip unzip rsync flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true

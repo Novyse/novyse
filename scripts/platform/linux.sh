@@ -138,6 +138,8 @@ parts:
   novyse:
     plugin: dump
     source: ${source_path}
+    stage-packages:
+      - libmpv2
 EOF
 }
 
