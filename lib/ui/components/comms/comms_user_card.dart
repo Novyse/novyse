@@ -526,124 +526,118 @@ class _CommsUserCardState extends ConsumerState<CommsUserCard> {
       );
     }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: widget.isFullScreen ? _onCardTap : null,
-      onDoubleTap: widget.isFullScreen || !isCommsConnected
-          ? null
-          : widget.onPin,
-      child: MouseRegion(
-        onEnter: (_) {
-          setState(() => _isHovered = true);
-          if (widget.isFullScreen) _showOverlayUi();
-        },
-        onHover: (_) {
-          if (widget.isFullScreen) _showOverlayUi();
-        },
-        onExit: (_) => setState(() => _isHovered = false),
-        child: Container(
-          key: const ValueKey('comms_user_card_frame'),
-          decoration: BoxDecoration(
-            borderRadius: cardRadius,
-            color: Colors.black,
+    // An activity card takes no gestures from the room
+    return MouseRegion(
+      onEnter: (_) {
+        setState(() => _isHovered = true);
+        if (widget.isFullScreen) _showOverlayUi();
+      },
+      onHover: (_) {
+        if (widget.isFullScreen) _showOverlayUi();
+      },
+      onExit: (_) => setState(() => _isHovered = false),
+      child: Container(
+        key: const ValueKey('comms_user_card_frame'),
+        decoration: BoxDecoration(
+          borderRadius: cardRadius,
+          color: Colors.black,
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: cardRadius,
+          border: Border.all(
+            color: colorScheme.outline.withValues(alpha: 0.25),
           ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: cardRadius,
-            border: Border.all(
-              color: colorScheme.outline.withValues(alpha: 0.25),
-            ),
-          ),
-          child: ClipRRect(
-            borderRadius: cardRadius,
-            clipBehavior: Clip.antiAlias,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Center(
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          // The plugin: installs the pinned build and mounts
-                          // the sandbox.
-                          ActivityTile(
-                            key: ValueKey(instance.instanceId),
-                            instance: instance,
-                            isPinned: widget.isPinned,
-                            isFullScreen: widget.isFullScreen,
-                            onCommand: (command) {
-                              final comms = ref.read(commsProvider.notifier);
+        ),
+        child: ClipRRect(
+          borderRadius: cardRadius,
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // The plugin: installs the pinned build and mounts
+                        // the sandbox.
+                        ActivityTile(
+                          key: ValueKey(instance.instanceId),
+                          instance: instance,
+                          isPinned: widget.isPinned,
+                          isFullScreen: widget.isFullScreen,
+                          onCommand: (command) {
+                            final comms = ref.read(commsProvider.notifier);
 
-                              // The controls live inside the plugin, which is
-                              // why every one of them is a command here.
-                              switch (command.kind) {
-                                case ActivityCommandKind.fullscreen:
-                                  comms.setFullscreen(widget.tile.id);
-                                case ActivityCommandKind.restore:
-                                  comms.exitFullscreen();
-                                case ActivityCommandKind.close:
-                                  close();
-                                case ActivityCommandKind.pin:
-                                  if (!widget.isPinned) widget.onPin();
-                                case ActivityCommandKind.unpin:
-                                  if (widget.isPinned) widget.onPin();
-                                case ActivityCommandKind.menu:
-                                  showCommsUserContextMenu(
-                                    context: context,
-                                    tile: widget.tile,
-                                    displayName: badgeLabel,
-                                    isPinned: widget.isPinned,
-                                    isFullScreen: widget.isFullScreen,
-                                    anchor: command.anchor ?? Offset.zero,
-                                    onPin: widget.onPin,
-                                    onFullScreen: widget.onFullScreen,
-                                  );
-                              }
-                            },
-                          ),
+                            // The controls live inside the plugin, which is
+                            // why every one of them is a command here.
+                            switch (command.kind) {
+                              case ActivityCommandKind.fullscreen:
+                                comms.setFullscreen(widget.tile.id);
+                              case ActivityCommandKind.restore:
+                                comms.exitFullscreen();
+                              case ActivityCommandKind.close:
+                                close();
+                              case ActivityCommandKind.pin:
+                                if (!widget.isPinned) widget.onPin();
+                              case ActivityCommandKind.unpin:
+                                if (widget.isPinned) widget.onPin();
+                              case ActivityCommandKind.menu:
+                                showCommsUserContextMenu(
+                                  context: context,
+                                  tile: widget.tile,
+                                  displayName: badgeLabel,
+                                  isPinned: widget.isPinned,
+                                  isFullScreen: widget.isFullScreen,
+                                  anchor: command.anchor ?? Offset.zero,
+                                  onPin: widget.onPin,
+                                  onFullScreen: widget.onFullScreen,
+                                );
+                            }
+                          },
+                        ),
 
-                          // Bottom-left: the plugin the tile is running.
-                          Positioned(
-                            left: 10,
-                            bottom: 10,
-                            child: AnimatedOpacity(
-                              opacity: widget.isFullScreen
-                                  ? controlsOpacity
-                                  : 1.0,
-                              duration: const Duration(milliseconds: 150),
-                              child: FloatingPill(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 7,
+                        // Bottom-left: the plugin the tile is running.
+                        Positioned(
+                          left: 10,
+                          bottom: 10,
+                          child: AnimatedOpacity(
+                            opacity: widget.isFullScreen
+                                ? controlsOpacity
+                                : 1.0,
+                            duration: const Duration(milliseconds: 150),
+                            child: FloatingPill(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 7,
+                              ),
+                              enforceMinSize: false,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 160,
                                 ),
-                                enforceMinSize: false,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 160,
-                                  ),
-                                  child: Text(
-                                    badgeLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: colorScheme.onSurface,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                                child: Text(
+                                  badgeLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: colorScheme.onSurface,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
