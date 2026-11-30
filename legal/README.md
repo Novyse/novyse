@@ -46,27 +46,71 @@ Every legal document starts with two dates:
 ## 3. Git flow (`production` vs `development`)
 
 `production` is the branch that the backend, the website and the update workflow read. The
-`development` branch (the `dev` branch in day-to-day speech) must stay aligned so that the next
-release does not reintroduce an old text.
+`development` branch (the `dev` branch in day-to-day speech) carries the code that `production`
+does not have yet. The two branches are **supposed to differ**: a legal change must never make
+them equal, never merge one into the other, and never drag code between them.
+
+**A legal change touches `legal/` and nothing else.** The diff of the legal branch must list only
+files under `legal/` (plus `LICENSE` when the licence text itself changes). If the diff shows
+anything else — generated web assets, iOS files, `pubspec.yaml`, a whole release — the branch is
+wrong: recreate it from `production` and copy only the legal files.
 
 1. Never edit `legal/` inside a long-lived feature branch. A feature branch that also changes the
    legal texts makes the diff and the notification summary ambiguous.
 2. Create a dedicated branch from **`production`**, named `legal/update-YYYY-MM`
    (for example `legal/update-2026-12`).
-3. Edit `legal/terms-of-service.md`, `legal/privacy-policy.md` and/or `LICENSE`.
+3. Edit `legal/terms-of-service.md`, `legal/privacy-policy.md`, `legal/README.md` and/or
+   `LICENSE`. Nothing else.
 4. Set `Published:` to the planned merge date and `Effective:` to that date **+ 30 days**.
-5. Open a pull request against `production`, review the text, then merge.
-6. Immediately after the merge, merge `production` into `development` (or open the back-merge
-   pull request) so the two branches hold the same documents.
-7. Verify the published endpoints:
+5. Check the diff before opening the pull request: it must contain legal files only. Then open a
+   pull request against `production`, review the text, and **Squash and merge** it.
+6. Sync `development` by copying **only** the legal files back from `production`. Do **not** merge
+   `production` into `development`: that is how unrelated code and generated files end up on the
+   wrong branch and how the next release reintroduces them.
+7. Verify the published endpoints and the in-app notice (or that it was intentionally skipped, see
+   below).
 
-   ```bash
-   curl -s https://auth.novyse.com/legal | jq '.updatedAt, .hash'
-   curl -s https://auth.novyse.com/legal/tos | jq -r '.content' | head
-   ```
+### Exact commands
 
-8. Verify that the in-app notification reached the users (or that it was intentionally skipped,
-   see below) and that the landing pages show the new text.
+```bash
+# 1. Cut the branch from production, never from development.
+cd ~/Development/novyse
+git fetch origin
+git switch -c legal/update-2026-11 origin/production
+
+# 2. Bring in only the legal files you edited (from development, or edit them here).
+git checkout development -- legal/terms-of-service.md legal/privacy-policy.md legal/README.md
+git status --short              # only paths under legal/
+
+# 3. The diff must be legal only. If it shows anything else, stop and start over.
+git diff --stat origin/production...HEAD
+
+# 4. Commit: internal title, then the user-facing English summary.
+git commit -m "<internal title>" -m "<user-facing English summary>"
+git push -u origin legal/update-2026-11
+```
+
+Open the pull request **to `production`** and merge it with **Squash and merge**, keeping title and
+body: the workflow reads the head commit of the push on `production`, and with a merge commit the
+third line of the message becomes the pull request title, so users would receive the title instead
+of the summary. If the branch protection blocks the merge, either wait for its checks (`--auto`)
+or, when you are deliberately bypassing it, merge with administrator rights (`--admin`).
+
+```bash
+# 5. Back-merge: copy the legal files only. Never `git merge origin/production`.
+git switch development
+git pull
+git checkout origin/production -- legal/
+git status --short              # only paths under legal/
+git commit -m "chore(legal): sync legal texts from production"
+git push
+```
+
+```bash
+# 6. Verify what the API and the users received.
+curl -s https://auth.novyse.com/legal | jq '.updatedAt, .hash'
+curl -s https://auth.novyse.com/legal/tos | jq -r '.content' | head
+```
 
 Do not force-push `production` after a legal merge: the workflow has already published the
 content and the notification cannot be unsent.
@@ -133,12 +177,15 @@ commit body and `[skip-notify]` apply.
 ## 7. Checklist for a legal release
 
 - [ ] Branch created from `production`, named `legal/update-YYYY-MM`.
+- [ ] Diff contains legal files only (`git diff --stat origin/production...HEAD`).
 - [ ] `Published:` = planned merge date, `Effective:` = merge date + 30 days.
 - [ ] Header parenthetical about new and existing accounts untouched.
 - [ ] Text reviewed by both controllers (Samuele Orazio Durante and Matteo Magnani).
 - [ ] Commit title internal; commit body is the user-facing English summary.
 - [ ] `[skip-notify]` added only for non-material changes.
-- [ ] Merged to `production`, then `production` merged back into `development`.
+- [ ] Squash merged to `production`.
+- [ ] `development` synced with `git checkout origin/production -- legal/` only — no merge of
+  `production` into `development`, no other files in the commit.
 - [ ] Action green; `/legal` returns the new `updatedAt` and `hash`.
 - [ ] In-app notice received (or intentionally skipped).
 - [ ] Landing page shows the new version.
