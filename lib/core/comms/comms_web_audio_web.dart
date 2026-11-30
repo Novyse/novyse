@@ -19,11 +19,6 @@ bool setElementVolume(String cid, double volume) {
 }
 
 /// The audio element LiveKit created for a track.
-///
-/// The id is `livekit_audio_<cid>`, but the track id can change between the
-/// attach and the moment the menu is opened (a re-subscribe builds a new
-/// element). Exact id first, then a suffix match, then the only element of the
-/// container: a single element cannot be the wrong one.
 web.HTMLAudioElement? _audioElementFor(String cid) {
   final exact = web.document.getElementById(webAudioElementId(cid));
   if (exact != null && exact.instanceOfString('HTMLAudioElement')) {

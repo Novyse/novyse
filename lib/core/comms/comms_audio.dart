@@ -46,9 +46,6 @@ abstract final class CommsAudio {
   }
 
   /// Highest gain the current platform can actually apply.
-  ///
-  /// A browser `HTMLAudioElement` tops out at 1.0, so on the web the slider
-  /// must not promise the 100%–200% range it cannot deliver.
   static double get platformMaxVolume => isWeb ? unityVolume : maxVolume;
 
   /// Parse the persisted `comms.remoteVolumes` settings value back into a
@@ -91,10 +88,6 @@ abstract final class CommsAudio {
   static Future<void> applyToTrack(Track? track, double target) async {
     if (track == null) return;
     final volume = clampVolume(target);
-
-    // Enable first: on the web disabling a remote track tears its audio
-    // element down, and re-enabling builds a fresh one at unity volume. The
-    // gain applied after that lands on the element that is actually playing.
     try {
       if (volume <= 0.0) {
         await track.disable();
