@@ -75,11 +75,6 @@ class WebViewAllPluginBridge extends PluginBridge {
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await controller.setBackgroundColor(const Color(0xFF000000));
 
-      await controller.addJavaScriptChannel(
-        BridgeProtocol.handlerName,
-        onMessageReceived: _onMessage,
-      );
-
       await controller.setNavigationDelegate(
         NavigationDelegate(onNavigationRequest: _onNavigationRequest),
       );
@@ -87,6 +82,13 @@ class WebViewAllPluginBridge extends PluginBridge {
       debugPrint('[PluginBridge] $instanceId: WebView configured');
 
       final url = await _document.open(build);
+
+      // The channel goes in as late as possible, immediately before the
+      // navigation
+      await controller.addJavaScriptChannel(
+        BridgeProtocol.handlerName,
+        onMessageReceived: _onMessage,
+      );
 
       if (url != null) {
         await controller.loadRequest(url);
@@ -277,6 +279,7 @@ class WebViewAllPluginBridge extends PluginBridge {
     origin: String(location.origin),
     bodyBytes: body ? body.innerHTML.length : -1,
     sdk: typeof window.AppSDK,
+    channel: typeof window.appSdk,
     emit: typeof window.__appSdkEmit,
     bg: style.backgroundColor,
     size: window.innerWidth + 'x' + window.innerHeight,
@@ -342,9 +345,20 @@ class WebViewAllPluginBridge extends PluginBridge {
   Future<void> _answer(Object? raw) async {
     final request = BridgeProtocol.decodeRequest(raw);
 
-    final reply = request == null
-        ? const BridgeReply.failure(0, 'E_INTERNAL', 'Malformed request')
-        : await onRequest(request);
+    // A handler that throws must still answer
+    BridgeReply reply;
+    if (request == null) {
+      reply = const BridgeReply.failure(0, 'E_INTERNAL', 'Malformed request');
+    } else {
+      try {
+        reply = await onRequest(request);
+      } catch (error) {
+        debugPrint(
+          '[PluginBridge] $instanceId: ${request.method} failed: $error',
+        );
+        reply = BridgeReply.failure(request.id, 'E_INTERNAL', '$error');
+      }
+    }
 
     final controller = _controller;
     if (controller == null || _disposed) return;
