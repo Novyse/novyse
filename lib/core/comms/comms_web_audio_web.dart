@@ -1,16 +1,48 @@
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
 import 'comms_web_audio.dart' show webAudioElementId;
 
+/// Container LiveKit appends its audio elements to.
+const String _containerId = 'livekit_audio_container';
+
 bool setElementVolume(String cid, double volume) {
   try {
-    final el = web.document.getElementById(webAudioElementId(cid));
-    if (el == null) return false;
-    el.setProperty('volume'.toJS, volume.toJS);
+    final element = _audioElementFor(cid);
+    if (element == null) return false;
+
+    element.volume = volume;
     return true;
   } catch (_) {}
   return false;
+}
+
+/// The audio element LiveKit created for a track.
+web.HTMLAudioElement? _audioElementFor(String cid) {
+  final exact = web.document.getElementById(webAudioElementId(cid));
+  if (exact != null && exact.instanceOfString('HTMLAudioElement')) {
+    return exact as web.HTMLAudioElement;
+  }
+
+  final container = web.document.getElementById(_containerId);
+  final scope = container ?? web.document.body;
+  if (scope == null) return null;
+
+  final nodes = scope.querySelectorAll('audio');
+  web.HTMLAudioElement? single;
+  var count = 0;
+
+  for (var index = 0; index < nodes.length; index++) {
+    final node = nodes.item(index);
+    if (node == null || !node.instanceOfString('HTMLAudioElement')) continue;
+
+    final audio = node as web.HTMLAudioElement;
+    count++;
+    single = audio;
+
+    if (audio.id.endsWith(cid)) return audio;
+  }
+
+  return count == 1 ? single : null;
 }

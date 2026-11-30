@@ -45,6 +45,9 @@ abstract final class CommsAudio {
     return value;
   }
 
+  /// Highest gain the current platform can actually apply.
+  static double get platformMaxVolume => isWeb ? unityVolume : maxVolume;
+
   /// Parse the persisted `comms.remoteVolumes` settings value back into a
   /// linear volume map.
   static Map<String, double> parsePersistedVolumes(Object? raw) {
@@ -85,16 +88,6 @@ abstract final class CommsAudio {
   static Future<void> applyToTrack(Track? track, double target) async {
     if (track == null) return;
     final volume = clampVolume(target);
-    if (isWeb && track is RemoteAudioTrack) {
-      applyWebAudioVolume(track.getCid(), platformCappedVolume(volume));
-    } else {
-      try {
-        final mediaTrack = track.mediaStreamTrack;
-        await Helper.setVolume(platformCappedVolume(volume), mediaTrack);
-      } catch (e) {
-        debugPrint('[CommsAudio] setVolume failed: $e');
-      }
-    }
     try {
       if (volume <= 0.0) {
         await track.disable();
@@ -103,6 +96,18 @@ abstract final class CommsAudio {
       }
     } catch (e) {
       debugPrint('[CommsAudio] enable/disable failed: $e');
+    }
+
+    if (isWeb && track is RemoteAudioTrack) {
+      applyWebAudioVolume(track.getCid(), platformCappedVolume(volume));
+      return;
+    }
+
+    try {
+      final mediaTrack = track.mediaStreamTrack;
+      await Helper.setVolume(platformCappedVolume(volume), mediaTrack);
+    } catch (e) {
+      debugPrint('[CommsAudio] setVolume failed: $e');
     }
   }
 

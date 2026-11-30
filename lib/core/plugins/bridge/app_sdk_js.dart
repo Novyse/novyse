@@ -17,6 +17,10 @@
 /// to be authoritative.
 const String appSdkSource = r'''
 (function () {
+  document.addEventListener('contextmenu', function (event) {
+    event.preventDefault();
+  }, true);
+
   if (window.AppSDK) return;
 
   var pending = new Map();

@@ -452,6 +452,10 @@ class ActivityController extends Notifier<ActivitiesState> {
         case 'init':
           final instance = state.byId(instanceId);
           if (instance == null) {
+            debugPrint(
+              '[ActivityController] init for unknown instance $instanceId '
+              '(room ${state.chatUUID}, ${state.instances.length} running)',
+            );
             return BridgeReply.failure(request.id, 'E_FORBIDDEN', 'Gone');
           }
           return BridgeReply.success(request.id, _initPayload(instance));

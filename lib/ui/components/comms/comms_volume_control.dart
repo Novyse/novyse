@@ -30,7 +30,7 @@ class _CommsVolumeControlState extends ConsumerState<CommsVolumeControl> {
   double? _dragValue;
 
   void _applyVolume(double v) {
-    final clamped = CommsAudio.clampVolume(v);
+    final clamped = v.clamp(0.0, CommsAudio.platformMaxVolume);
     setState(() => _dragValue = clamped);
     // Live apply while dragging, without awaiting (fire-and-forget).
     ref
@@ -46,7 +46,8 @@ class _CommsVolumeControlState extends ConsumerState<CommsVolumeControl> {
           commsProvider.select((s) => s.remoteVolumes[widget.volKey]),
         ) ??
         1.0;
-    final value = CommsAudio.clampVolume(_dragValue ?? stored);
+    final maxVolume = CommsAudio.platformMaxVolume;
+    final value = (_dragValue ?? stored).clamp(0.0, maxVolume);
     final percent = (value * 100).round();
 
     return Padding(
@@ -83,7 +84,7 @@ class _CommsVolumeControlState extends ConsumerState<CommsVolumeControl> {
           const SizedBox(height: 8),
           AppProgressSlider(
             positionMs: value,
-            totalMs: CommsAudio.maxVolume,
+            totalMs: maxVolume,
             onSeek: _applyVolume,
             onSeekEnd: () => setState(() => _dragValue = null),
           ),

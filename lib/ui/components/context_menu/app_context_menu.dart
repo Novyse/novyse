@@ -144,29 +144,32 @@ Future<void> showAppMenu({
   }
 
   entry = OverlayEntry(
-    builder: (entryContext) => Stack(
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: close,
-          onSecondaryTapUp: (_) => close(),
-          child: PointerInterceptor(child: const SizedBox.expand()),
-        ),
-        Positioned(
-          left: position.dx,
-          top: position.dy,
-          width: width,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (header != null) ...[header, SizedBox(height: headerGap)],
-              AppMenuShell(width: width, child: builder(close)),
-              if (footer != null) ...[SizedBox(height: footerGap), footer],
-            ],
+    builder: (entryContext) => PointerInterceptor(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (_) => close(),
+              child: const SizedBox.expand(),
+            ),
           ),
-        ),
-      ],
+          Positioned(
+            left: position.dx,
+            top: position.dy,
+            width: width,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (header != null) ...[header, SizedBox(height: headerGap)],
+                AppMenuShell(width: width, child: builder(close)),
+                if (footer != null) ...[SizedBox(height: footerGap), footer],
+              ],
+            ),
+          ),
+        ],
+      ),
     ),
   );
 
