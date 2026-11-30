@@ -1,7 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_format.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:photo_view/photo_view.dart';
 
@@ -62,7 +63,7 @@ class _MessageGifState extends State<MessageGif> {
     return GestureDetector(
       onTap: () => _openViewer(context, mediaUrl),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: SizedBox(
           width: width,
           height: height,

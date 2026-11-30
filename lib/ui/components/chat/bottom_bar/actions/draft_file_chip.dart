@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_audio_service.dart';
 import 'package:novyse/core/storage/file/draft_file_preview.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
@@ -133,7 +133,7 @@ class DraftFileChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.bg),
         border: Border.all(
           color: isInvalid
               ? AppColors.danger

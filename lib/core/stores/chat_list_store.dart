@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/user_store.dart';
 
@@ -118,7 +120,9 @@ class ChatModel {
     List<Map<String, dynamic>>? roles,
     List<Map<String, dynamic>>? pinnedMessages,
     Map<String, dynamic>? lastMessage,
+    bool clearLastMessage = false,
     int? pinPosition,
+    bool clearPinPosition = false,
     DateTime? createdAt,
   }) {
     return ChatModel(
@@ -132,8 +136,8 @@ class ChatModel {
       subs: subs ?? this.subs,
       roles: roles ?? this.roles,
       pinnedMessages: pinnedMessages ?? this.pinnedMessages,
-      lastMessage: lastMessage ?? this.lastMessage,
-      pinPosition: pinPosition ?? this.pinPosition,
+      lastMessage: clearLastMessage ? null : (lastMessage ?? this.lastMessage),
+      pinPosition: clearPinPosition ? null : (pinPosition ?? this.pinPosition),
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -250,9 +254,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
       }),
     );
 
-    _subscriptions.add(
-      bus.on<FileDownloadedEvent>().listen(onFileDownloaded),
-    );
+    _subscriptions.add(bus.on<FileDownloadedEvent>().listen(onFileDownloaded));
   }
 
   /// Initializes the chat list by loading all chats from SQLite.
@@ -303,7 +305,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
         case 'picture':
           if (chat.type == 'DM') return chat;
           return chat.copyWith(
-            profilePictureUUID: data['profilePictureUUID'] as String?,
+            profilePictureUUID: data['pictureUUID'] as String?,
           );
 
         case 'sub_create':
@@ -445,9 +447,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
 
       if (!chatChanged) return chat;
       updatedAny = true;
-      return chat.copyWith(
-        lastMessage: {...lastMessage, 'files': mergedFiles},
-      );
+      return chat.copyWith(lastMessage: {...lastMessage, 'files': mergedFiles});
     }).toList();
 
     if (updatedAny) {
@@ -481,46 +481,179 @@ class ChatListNotifier extends Notifier<ChatListState> {
     state = state.copyWith(chats: updated);
   }
 
+  /// Applies a pin/unpin update received from the API or the realtime channel.
+  ///
+  /// The positions are rewritten from the resulting order, so moving a chat
+  /// already pinned, or receiving an event twice (optimistic update followed by
+  /// the server confirmation), never shifts the other chats twice.
   void onUserChatSettingUpdate(
     String chatUUID,
     String action,
     Map<String, dynamic> data,
   ) {
-    if (action == 'pin_add') {
-      final position = (data['position'] ?? 0) as int;
-      final updated = state.chats.map((chat) {
-        if (chat.uuid == chatUUID) {
-          return chat.copyWith(pinPosition: position);
-        }
-        return chat;
-      }).toList();
+    if (action != 'pin_add' && action != 'pin_remove') return;
 
-      _sortChats(updated);
-      state = state.copyWith(chats: updated);
-    } else if (action == 'pin_remove') {
-      final updated = state.chats.map((chat) {
-        if (chat.uuid == chatUUID) {
-          return ChatModel(
-            uuid: chat.uuid,
-            name: chat.name,
-            type: chat.type,
-            profilePictureUUID: chat.profilePictureUUID,
-            handle: chat.handle,
-            unreadCount: chat.unreadCount,
-            members: chat.members,
-            subs: chat.subs,
-            roles: chat.roles,
-            pinnedMessages: chat.pinnedMessages,
-            lastMessage: chat.lastMessage,
-            pinPosition: null,
-            createdAt: chat.createdAt,
+    final order = _orderedPinUUIDs();
+
+    if (action == 'pin_add') {
+      final position = (data['position'] as num?)?.toInt() ?? 0;
+      final currentIndex = order.indexOf(chatUUID);
+      if (currentIndex == position) return;
+
+      if (currentIndex >= 0) order.removeAt(currentIndex);
+      final index = position < 0
+          ? 0
+          : (position > order.length ? order.length : position);
+      order.insert(index, chatUUID);
+    } else if (!order.remove(chatUUID)) {
+      return;
+    }
+
+    _setPinOrder(order);
+  }
+
+  /// UUIDs of the pinned chats, in display order.
+  List<String> _orderedPinUUIDs() {
+    final pinned = <({String uuid, int position})>[
+      for (final chat in state.chats)
+        if (chat.pinPosition != null)
+          (uuid: chat.uuid, position: chat.pinPosition!),
+    ]..sort((a, b) => a.position.compareTo(b.position));
+    return [for (final pin in pinned) pin.uuid];
+  }
+
+  /// Rewrites the pin positions from [order], the pinned chats in display
+  /// order, so the list stays consistent after a local or remote change.
+  void _setPinOrder(List<String> order) {
+    final positions = {
+      for (var index = 0; index < order.length; index++) order[index]: index,
+    };
+
+    final updated = List<ChatModel>.from(state.chats);
+    for (var index = 0; index < updated.length; index++) {
+      final chat = updated[index];
+      final position = positions[chat.uuid];
+      if (position == null) {
+        if (chat.pinPosition != null) {
+          updated[index] = chat.copyWith(clearPinPosition: true);
+        }
+      } else if (chat.pinPosition != position) {
+        updated[index] = chat.copyWith(pinPosition: position);
+      }
+    }
+
+    _sortChats(updated);
+    state = state.copyWith(chats: updated);
+  }
+
+  /// Pins [chatUUIDs] at the top of the pinned list, preserving their order.
+  ///
+  /// The local state is updated before the request, so the list reacts
+  /// immediately; the position confirmed by the server is applied afterwards.
+  Future<void> pinChats(Iterable<String> chatUUIDs) async {
+    final gateway = ref.read(apiGatewayProvider);
+    final emitter = ref.read(globalEventEmitterProvider);
+    var position = 0;
+
+    for (final chatUUID in chatUUIDs) {
+      final chat = state.chats
+          .where((candidate) => candidate.uuid == chatUUID)
+          .firstOrNull;
+      if (chat == null || chat.isPinned) continue;
+
+      await emitter.user.setting.chat.update(chatUUID, 'pin_add', null, {
+        'position': position,
+      });
+
+      try {
+        final response = await gateway.chat.pin.add(chatUUID, position);
+        final confirmed = response.position;
+        if (response.success && confirmed != null && confirmed != position) {
+          await emitter.user.setting.chat.update(
+            chatUUID,
+            'pin_add',
+            response.userEventID,
+            {'position': confirmed},
           );
         }
-        return chat;
-      }).toList();
+      } catch (e) {
+        debugPrint('ChatListStore pin error: $e');
+      }
 
-      _sortChats(updated);
-      state = state.copyWith(chats: updated);
+      position++;
+    }
+  }
+
+  /// Moves a pinned chat to [position] in the pinned list.
+  ///
+  /// The new order is applied to the local state before the request, so the
+  /// chat lands where it was dropped; the position confirmed by the server is
+  /// applied afterwards, and the previous order is restored on failure.
+  Future<void> movePinnedChat(String chatUUID, int position) async {
+    final gateway = ref.read(apiGatewayProvider);
+    final emitter = ref.read(globalEventEmitterProvider);
+
+    final order = _orderedPinUUIDs();
+    final oldIndex = order.indexOf(chatUUID);
+    if (oldIndex < 0) return;
+
+    final target = position < 0
+        ? 0
+        : (position > order.length - 1 ? order.length - 1 : position);
+    if (target == oldIndex) return;
+
+    final previous = List<String>.from(order);
+    order.removeAt(oldIndex);
+    order.insert(target, chatUUID);
+    _setPinOrder(order);
+
+    await emitter.user.setting.chat.update(chatUUID, 'pin_add', null, {
+      'position': target,
+    });
+
+    try {
+      final response = await gateway.chat.pin.add(chatUUID, target);
+      final confirmed = response.position;
+      if (response.success && confirmed != null && confirmed != target) {
+        await emitter.user.setting.chat.update(
+          chatUUID,
+          'pin_add',
+          response.userEventID,
+          {'position': confirmed},
+        );
+      }
+    } catch (e) {
+      debugPrint('ChatListStore move pin error: $e');
+      _setPinOrder(previous);
+      await emitter.user.setting.chat.update(chatUUID, 'pin_add', null, {
+        'position': oldIndex,
+      });
+    }
+  }
+
+  /// Unpins [chatUUIDs], updating the local state before the request.
+  Future<void> unpinChats(Iterable<String> chatUUIDs) async {
+    final gateway = ref.read(apiGatewayProvider);
+    final emitter = ref.read(globalEventEmitterProvider);
+
+    for (final chatUUID in chatUUIDs) {
+      final chat = state.chats
+          .where((candidate) => candidate.uuid == chatUUID)
+          .firstOrNull;
+      if (chat == null || !chat.isPinned) continue;
+
+      await emitter.user.setting.chat.update(
+        chatUUID,
+        'pin_remove',
+        null,
+        <String, dynamic>{},
+      );
+
+      try {
+        await gateway.chat.pin.remove(chatUUID);
+      } catch (e) {
+        debugPrint('ChatListStore unpin error: $e');
+      }
     }
   }
 
@@ -576,10 +709,71 @@ class ChatListNotifier extends Notifier<ChatListState> {
           _lastReadIdBySub[key] = msgId;
         }
         break;
+      case 'delete':
+        unawaited(_applyDeletedMessage(chatUUID, subID, msgId));
+        break;
     }
   }
 
+  /// Replaces the chat preview (and re-sorts the list) when the message shown
+  /// as last message is deleted, without waiting for a reload from SQLite.
+  Future<void> _applyDeletedMessage(
+    String chatUUID,
+    int subID,
+    int messageId,
+  ) async {
+    final chat = state.chats.where((c) => c.uuid == chatUUID).firstOrNull;
+    if (chat == null ||
+        !_isPreviewMessage(chat.lastMessage, subID, messageId)) {
+      return;
+    }
+
+    Map<String, dynamic>? fallback;
+    try {
+      final rows = await ref.read(databaseProvider).message.last.get(chatUUID);
+      fallback = rows.isNotEmpty ? rows.first : null;
+    } catch (e) {
+      debugPrint('ChatListStore delete preview error: $e');
+      return;
+    }
+
+    // A newer message may have arrived while the fallback was being read: only
+    // apply it when the preview still is the deleted message.
+    final current = state.chats.where((c) => c.uuid == chatUUID).firstOrNull;
+    if (current == null) return;
+    if (!_isPreviewMessage(current.lastMessage, subID, messageId)) return;
+
+    final updated = state.chats.map((chat) {
+      if (chat.uuid != chatUUID) return chat;
+      return chat.copyWith(
+        lastMessage: fallback,
+        clearLastMessage: fallback == null,
+      );
+    }).toList();
+
+    _sortChats(updated);
+    state = state.copyWith(chats: updated);
+  }
+
+  bool _isPreviewMessage(
+    Map<String, dynamic>? preview,
+    int subID,
+    int messageId,
+  ) {
+    if (preview == null) return false;
+    if (MessageFieldParser.parseSubID(preview['subID']) != subID) return false;
+    final previewId = MessageFieldParser.parseId(
+      preview['id'] ?? preview['messageID'],
+    );
+    return previewId == messageId;
+  }
+
   void _sortChats(List<ChatModel> list) {
+    final sortKeys = <ChatModel, int>{
+      for (final chat in list)
+        chat: _getMessageTime(chat.lastMessage).millisecondsSinceEpoch,
+    };
+
     list.sort((a, b) {
       // Pinned chats first, sorted by pinPosition ascending
       if (a.isPinned && b.isPinned) {
@@ -589,9 +783,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
       if (b.isPinned) return 1;
 
       // Otherwise sort by last message timestamp descending
-      final aTime = _getMessageTime(a.lastMessage);
-      final bTime = _getMessageTime(b.lastMessage);
-      return bTime.compareTo(aTime);
+      return sortKeys[b]!.compareTo(sortKeys[a]!);
     });
   }
 

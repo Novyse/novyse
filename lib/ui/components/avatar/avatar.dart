@@ -1,10 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
 import 'package:novyse/core/storage/file/file_storage.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
@@ -69,6 +68,22 @@ class Avatar extends ConsumerStatefulWidget {
     Color(0xFF0F6FFF),
     Color(0xFF38BDF8),
   ];
+
+  /// Deterministic gradient pair for a profile, hashed from [seed].
+  ///
+  /// The same seed always maps to the same pair so chat avatars and comms
+  /// user cards stay visually in sync.
+  static List<Color> gradientColorsFor({
+    String? seed,
+    bool isSavedMessages = false,
+  }) {
+    if (isSavedMessages) return savedMessagesGradient;
+    final value = seed ?? 'default';
+    final hash = value.isEmpty
+        ? 0
+        : value.codeUnits.fold<int>(0, (prev, elem) => prev + elem);
+    return colorSchemes[hash.abs() % colorSchemes.length];
+  }
 
   @override
   ConsumerState<Avatar> createState() => _AvatarState();
@@ -188,6 +203,11 @@ class _AvatarState extends ConsumerState<Avatar> {
 
   /// Builds the image widget handling memory, file, network, and web paths with error fallback.
   Widget _buildImage(String uri) {
+    // Decode at the avatar's display size
+    final cacheSize = (widget.size * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 1024);
+
     if (kIsWeb) {
       final bytes = FileStorage.instance.getBytesSync(uri);
       if (bytes != null && bytes.isNotEmpty) {
@@ -196,6 +216,8 @@ class _AvatarState extends ConsumerState<Avatar> {
           fit: BoxFit.cover,
           width: widget.size,
           height: widget.size,
+          cacheWidth: cacheSize,
+          cacheHeight: cacheSize,
           errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
         );
       }
@@ -209,6 +231,8 @@ class _AvatarState extends ConsumerState<Avatar> {
         fit: BoxFit.cover,
         width: widget.size,
         height: widget.size,
+        cacheWidth: cacheSize,
+        cacheHeight: cacheSize,
         errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
       );
     }
@@ -220,6 +244,8 @@ class _AvatarState extends ConsumerState<Avatar> {
         fit: BoxFit.cover,
         width: widget.size,
         height: widget.size,
+        cacheWidth: cacheSize,
+        cacheHeight: cacheSize,
         errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
       );
     }
@@ -230,23 +256,18 @@ class _AvatarState extends ConsumerState<Avatar> {
       fit: BoxFit.cover,
       width: widget.size,
       height: widget.size,
+      cacheWidth: cacheSize,
+      cacheHeight: cacheSize,
       errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
     );
   }
 
   /// Generates the deterministic vibrant gradient and initial letter placeholder.
   Widget _buildPlaceholder() {
-    final List<Color> gradientColors;
-    if (widget.isSavedMessages) {
-      gradientColors = Avatar.savedMessagesGradient;
-    } else {
-      final seed = widget.seedKey ?? widget.uuid ?? widget.name ?? 'default';
-      final hash = seed.isEmpty
-          ? 0
-          : seed.codeUnits.fold<int>(0, (prev, elem) => prev + elem);
-      gradientColors =
-          Avatar.colorSchemes[hash.abs() % Avatar.colorSchemes.length];
-    }
+    final gradientColors = Avatar.gradientColorsFor(
+      seed: widget.seedKey ?? widget.uuid ?? widget.name,
+      isSavedMessages: widget.isSavedMessages,
+    );
 
     final initial = (widget.name != null && widget.name!.trim().isNotEmpty)
         ? widget.name!.trim().characters.first.toUpperCase()

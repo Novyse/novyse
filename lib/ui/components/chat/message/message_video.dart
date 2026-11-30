@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/media_kit_initializer.dart';
 import 'package:novyse/ui/components/chat/media/chat_media_viewer.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
@@ -237,7 +238,7 @@ class _MessageVideoState extends State<MessageVideo> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: Colors.black54,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(AppRadius.xsm),
               ),
               child: Text(
                 _formatDuration(widget.duration!),
@@ -287,7 +288,7 @@ class _MessageVideoState extends State<MessageVideo> {
       width: _boxWidth(context),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: AspectRatio(aspectRatio: _effectiveAspect, child: content),
     );
@@ -315,7 +316,7 @@ class _MessageVideoState extends State<MessageVideo> {
       width: _boxWidth(context),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: AspectRatio(aspectRatio: _effectiveAspect, child: indicator),
     );
@@ -342,7 +343,7 @@ class _MessageVideoState extends State<MessageVideo> {
       width: _boxWidth(context),
       decoration: BoxDecoration(
         color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: AspectRatio(
         aspectRatio: _effectiveAspect,

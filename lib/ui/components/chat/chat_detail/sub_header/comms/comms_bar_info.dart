@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
@@ -31,7 +31,7 @@ class CommsBarInfo extends StatelessWidget {
           height: FloatingConsts.barContentSize,
           child: Center(
             child: AppHugeIcon(
-              icon: HugeIcons.strokeRoundedCall02,
+              icon: HugeIcons.strokeRoundedAudioWave01,
               size: FloatingConsts.barIconSize,
               color: scheme.primary,
             ),

@@ -85,7 +85,8 @@ jobs:
             org.freedesktop.Sdk.Extension.llvm22//26.08
           sudo snap set system refresh.hold="$(date --date='+60 days' +%Y-%m-%dT%H:%M:%SZ)" || true
           timeout 300 bash -c 'sudo snap install snapcraft --classic --channel=latest/stable || sudo snap refresh snapcraft --channel=latest/stable' || true
-          sleep 10
+          sudo snap install core26 gnome-core26-sdk gnome-core26 gtk-common-themes mesa-2604 || true
+          sleep 5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -190,6 +191,23 @@ jobs:
             --target aarch64-apple-darwin,x86_64-apple-darwin
           rustup default stable-aarch64-apple-darwin
 
+      - name: Install Plugin-Pinned Rust Toolchains
+        shell: bash
+        run: |
+          set -e
+          flutter pub get
+          shopt -s nullglob
+          for toml in \
+            "$HOME"/.pub-cache/hosted/pub.dev/*/rust/rust-toolchain.toml \
+            "$HOME"/.pub-cache/git/*/rust/rust-toolchain.toml \
+            "$HOME"/.pub-cache/git/*/*/*/rust/rust-toolchain.toml; do
+            channel="$(sed -nE 's/^channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$toml" | head -n1)"
+            [ -n "$channel" ] || continue
+            echo "Installing Rust $channel (pinned by $toml)"
+            rustup toolchain install "$channel" --profile minimal \
+              --target aarch64-apple-darwin,x86_64-apple-darwin
+          done
+
       - name: Build macOS
         env:
           RUSTUP_TOOLCHAIN: stable-aarch64-apple-darwin
@@ -234,3 +252,4 @@ jobs:
           name: web-dist
           path: build/web/
           retention-days: 1
+          include-hidden-files: true

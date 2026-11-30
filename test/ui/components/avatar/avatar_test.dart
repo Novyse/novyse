@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/avatar/avatar.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
@@ -269,6 +269,29 @@ void main() {
       final RenderBox renderBox = tester.renderObject(avatarFinder);
       expect(renderBox.size.width, equals(80));
       expect(renderBox.size.height, equals(80));
+    });
+  });
+
+  group('gradientColorsFor', () {
+    test('is deterministic for the same seed', () {
+      expect(
+        Avatar.gradientColorsFor(seed: 'user-a'),
+        Avatar.gradientColorsFor(seed: 'user-a'),
+      );
+    });
+
+    test('varies across different seeds', () {
+      expect(
+        Avatar.gradientColorsFor(seed: 'user-a'),
+        isNot(Avatar.gradientColorsFor(seed: 'user-b-different')),
+      );
+    });
+
+    test('uses the saved-messages palette when requested', () {
+      expect(
+        Avatar.gradientColorsFor(seed: 'anything', isSavedMessages: true),
+        Avatar.savedMessagesGradient,
+      );
     });
   });
 }

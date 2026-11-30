@@ -65,6 +65,30 @@ void main() {
       expect(data.screenShares, isEmpty);
     });
 
+    test('a microphone is not a screen share', () {
+      // `TrackSource` serialized as a number: MICROPHONE is 2 and
+      // SCREEN_SHARE is 3. Reading 2 as a share gave every participant with
+      // a microphone a phantom "(Sharing)" tile.
+      final rawParticipants = [
+        {
+          'identity': 'uuid-aaa_session1',
+          'tracks': [
+            {'sid': 'sid-mic-1', 'source': 2},
+            {'sid': 'sid-share-1', 'source': 3},
+          ],
+        },
+      ];
+
+      final data = CommsRoomRemoteData.fromApi(null, rawParticipants);
+
+      expect(data.screenShares, [
+        const CommsRemoteScreenShare(
+          ownerUUID: 'uuid-aaa',
+          trackSid: 'sid-share-1',
+        ),
+      ]);
+    });
+
     test('CommsRoomRemoteData.fromApi extracts screen shares from tracks', () {
       final rawParticipants = [
         {
@@ -234,6 +258,24 @@ void main() {
       final state = container.read(commsProvider);
       expect(state.connected, false);
       expect(state.room, isNull);
+    });
+  });
+
+  group('sharePublicationHasTile', () {
+    test('keeps the tile while its video is hidden locally', () {
+      // Hiding drops the subscription, so the track is gone but the tile stays.
+      expect(sharePublicationHasTile(videoHidden: true, muted: false), isTrue);
+      expect(sharePublicationHasTile(videoHidden: true, muted: true), isTrue);
+    });
+
+    test('keeps the tile while a re-subscription is in flight', () {
+      // The track is still missing right after subscribe(), yet the card
+      // must not disappear while waiting for it.
+      expect(sharePublicationHasTile(videoHidden: false, muted: false), isTrue);
+    });
+
+    test('drops shares paused by the sender', () {
+      expect(sharePublicationHasTile(videoHidden: false, muted: true), isFalse);
     });
   });
 }

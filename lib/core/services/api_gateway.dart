@@ -9,10 +9,10 @@ import 'api/modules/file_module.dart';
 import 'api/modules/gather_module.dart';
 import 'api/modules/message_module.dart';
 import 'api/modules/notification_module.dart';
+import 'api/modules/plugins_module.dart';
 import 'api/modules/search_module.dart';
 import 'api/modules/system_module.dart';
 import 'api/modules/user_module.dart';
-import 'api/modules/watch_together_module.dart';
 
 export 'api/dio_factory.dart' show createDefaultDio;
 
@@ -36,7 +36,7 @@ class Gateway {
       message = MessageModule(dio),
       file = FileModule(dio),
       comms = CommsModule(dio),
-      watchTogether = WatchTogetherModule(dio),
+      plugins = PluginsModule(dio),
       notification = NotificationModule(dio),
       system = SystemModule(dio);
 
@@ -48,7 +48,7 @@ class Gateway {
   final MessageModule message;
   final FileModule file;
   final CommsModule comms;
-  final WatchTogetherModule watchTogether;
+  final PluginsModule plugins;
   final NotificationModule notification;
   final SystemModule system;
 }

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/themes/themes.dart';
 
 import '../../core/auth/onboarding_manager.dart';
 import '../../core/l10n/l10n.dart';
@@ -42,7 +43,7 @@ class SignupPage extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(28, 34, 28, 20),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: OnboardingAuthCard(
                   embedded: true,
@@ -63,7 +64,7 @@ class SignupPage extends ConsumerWidget {
                         confirmPassword,
                         captchaToken,
                         acceptLegal,
-                        isOldEnough,
+                        isOver16,
                       }) async {
                         if (captchaToken != null) {
                           final res = await onboardingManager.signup(
@@ -72,7 +73,7 @@ class SignupPage extends ConsumerWidget {
                             name: name ?? '',
                             captchaToken: captchaToken,
                             acceptLegal: acceptLegal ?? false,
-                            isOldEnough: isOldEnough ?? false,
+                            isOver16: isOver16 ?? false,
                           );
                           if (!res.success) {
                             throw Exception(res.error ?? l10n.signupFailed);

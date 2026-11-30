@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:material_ui/material_ui.dart' show Color;
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/notifications/local_notification_service.dart';
 import 'package:novyse/core/notifications/notification_actions.dart';
@@ -11,10 +11,9 @@ import 'package:novyse/core/notifications/notification_bridge.dart';
 /// Manages ongoing/permanent mobile notifications for active voice communications (comms).
 class CommsNotificationService {
   CommsNotificationService._({FlutterLocalNotificationsPlugin? plugin})
-      : _customPlugin = plugin;
+    : _customPlugin = plugin;
 
-  static final CommsNotificationService instance =
-      CommsNotificationService._();
+  static final CommsNotificationService instance = CommsNotificationService._();
 
   @visibleForTesting
   factory CommsNotificationService.testInstance(
@@ -94,9 +93,7 @@ class CommsNotificationService {
           DarwinNotificationAction.plain(
             NotificationActionIds.commsLeave,
             l10n.notifCommsLeave,
-            options: {
-              DarwinNotificationActionOption.destructive,
-            },
+            options: {DarwinNotificationActionOption.destructive},
           ),
         ],
       ),
@@ -114,9 +111,7 @@ class CommsNotificationService {
           DarwinNotificationAction.plain(
             NotificationActionIds.commsLeave,
             l10n.notifCommsLeave,
-            options: {
-              DarwinNotificationActionOption.destructive,
-            },
+            options: {DarwinNotificationActionOption.destructive},
           ),
         ],
       ),
@@ -134,9 +129,7 @@ class CommsNotificationService {
           DarwinNotificationAction.plain(
             NotificationActionIds.commsLeave,
             l10n.notifCommsLeave,
-            options: {
-              DarwinNotificationActionOption.destructive,
-            },
+            options: {DarwinNotificationActionOption.destructive},
           ),
         ],
       ),
@@ -154,9 +147,7 @@ class CommsNotificationService {
           DarwinNotificationAction.plain(
             NotificationActionIds.commsLeave,
             l10n.notifCommsLeave,
-            options: {
-              DarwinNotificationActionOption.destructive,
-            },
+            options: {DarwinNotificationActionOption.destructive},
           ),
         ],
       ),
@@ -167,11 +158,10 @@ class CommsNotificationService {
   static String categoryForState({
     required bool isAudioEnabled,
     required bool isVideoEnabled,
-  }) =>
-      _categoryForState(
-        isAudioEnabled: isAudioEnabled,
-        isVideoEnabled: isVideoEnabled,
-      );
+  }) => _categoryForState(
+    isAudioEnabled: isAudioEnabled,
+    isVideoEnabled: isVideoEnabled,
+  );
 
   static String _categoryForState({
     required bool isAudioEnabled,
@@ -311,6 +301,12 @@ class CommsNotificationService {
     _lastParticipantCount = null;
     _lastIsAudioEnabled = null;
     _lastIsVideoEnabled = null;
+
+    if (!isSupported ||
+        (_customPlugin == null &&
+            !LocalNotificationService.instance.isInitialized)) {
+      return;
+    }
 
     try {
       await _plugin.cancel(id: commsNotificationId);

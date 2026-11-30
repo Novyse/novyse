@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/ui/components/responsiveOverlay/overlay_header.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 class OverlayDialog extends StatelessWidget {
   const OverlayDialog({
@@ -66,34 +67,36 @@ class OverlayDialog extends StatelessWidget {
     final effectiveMinWidth = math.min(minWidth, effectiveMaxWidth);
     final effectiveMaxHeight = size.height * maxHeightFactor.clamp(0.1, 1.0);
 
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: effectiveMinWidth,
-          maxWidth: effectiveMaxWidth,
-          minHeight: 0,
-          maxHeight: effectiveMaxHeight,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-              child: OverlayHeader(
-                title: title,
-                subtitle: subtitle,
-                showCloseButton: showCloseButton,
-              ),
-            ),
-            Flexible(
-              child: Padding(
-                padding: _contentPadding,
-                child: SingleChildScrollView(
-                  child: child ?? const SizedBox.shrink(),
+    return PointerInterceptor(
+      child: Dialog(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: effectiveMinWidth,
+            maxWidth: effectiveMaxWidth,
+            minHeight: 0,
+            maxHeight: effectiveMaxHeight,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                child: OverlayHeader(
+                  title: title,
+                  subtitle: subtitle,
+                  showCloseButton: showCloseButton,
                 ),
               ),
-            ),
-          ],
+              Flexible(
+                child: Padding(
+                  padding: _contentPadding,
+                  child: SingleChildScrollView(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

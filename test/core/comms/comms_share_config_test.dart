@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show Helper;
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 
@@ -81,15 +82,52 @@ void main() {
       expect(params.encoding?.maxBitrate, 200 * 1000);
     });
 
-    test('publish options carry top encoding and simulcast sub-layers', () {
+    test('presets decide the cursor default', () {
+      expect(ScreenSharePreset.smooth.showCursor, isTrue);
+      expect(ScreenSharePreset.text.showCursor, isTrue);
+      expect(ScreenSharePreset.custom.showCursor, isTrue);
+      expect(ScreenSharePreset.gaming.showCursor, isFalse);
+    });
+
+    test('config shows the OS cursor by default', () {
+      expect(const ScreenShareConfig().showCursor, isTrue);
+    });
+
+    test('capture options forward the cursor choice', () {
+      Helper.screenCaptureShowCursor = true;
+      const ScreenShareConfig(showCursor: false)
+          .captureOptions(captureScreenAudio: false);
+      expect(Helper.screenCaptureShowCursor, isFalse);
+
+      Helper.screenCaptureShowCursor = false;
+      const ScreenShareConfig(showCursor: true)
+          .captureOptions(captureScreenAudio: false);
+      expect(Helper.screenCaptureShowCursor, isTrue);
+    });
+
+    test('publish options default to a single stream', () {
       const config = ScreenShareConfig(
         mode: CommsMediaConstraints.shareCustom,
         customQuality: CommsMediaConstraints.video480p,
         customFps: CommsMediaConstraints.fps30,
       );
       final options = config.publishOptions();
+      expect(options.simulcast, isFalse);
+      expect(options.videoCodec, 'h264');
+      expect(options.screenShareEncoding?.maxFramerate, 30);
+      expect(options.screenShareEncoding?.maxBitrate, 1200 * 1000);
+      expect(options.screenShareSimulcastLayers, isEmpty);
+    });
+
+    test('custom mode can opt into the quality cascade', () {
+      const config = ScreenShareConfig(
+        mode: CommsMediaConstraints.shareCustom,
+        customQuality: CommsMediaConstraints.video480p,
+        customFps: CommsMediaConstraints.fps30,
+        simulcast: true,
+      );
+      final options = config.publishOptions();
       expect(options.simulcast, isTrue);
-      expect(options.videoCodec, 'vp8');
       expect(options.screenShareEncoding?.maxFramerate, 30);
       expect(options.screenShareEncoding?.maxBitrate, 1200 * 1000);
       expect(options.screenShareSimulcastLayers.length, 2);
@@ -100,6 +138,13 @@ void main() {
       expect(low.encoding?.maxFramerate, 30);
       expect(med.dimensions.height, 360);
       expect(med.encoding?.maxFramerate, 30);
+    });
+
+    test('preset modes never publish simulcast', () {
+      const config = ScreenShareConfig(mode: 'gaming', simulcast: true);
+      final options = config.publishOptions();
+      expect(options.simulcast, isFalse);
+      expect(options.screenShareSimulcastLayers, isEmpty);
     });
 
     test('bitrate override sets the encoding max bitrate in bps', () {
@@ -118,6 +163,19 @@ void main() {
           CommsMediaConstraints.video1080p,
           60,
         ).encoding?.maxBitrate,
+      );
+    });
+
+    test('equality includes the cursor choice', () {
+      expect(
+        const ScreenShareConfig(showCursor: false) ==
+            const ScreenShareConfig(showCursor: false),
+        isTrue,
+      );
+      expect(
+        const ScreenShareConfig(showCursor: false) ==
+            const ScreenShareConfig(showCursor: true),
+        isFalse,
       );
     });
 

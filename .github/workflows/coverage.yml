@@ -5,6 +5,7 @@ on:
     branches: [production]
   pull_request:
     branches: [production]
+  workflow_dispatch:
 
 jobs:
   test:
@@ -31,6 +32,9 @@ jobs:
 
       - name: Generate OSS licenses
         run: ./scripts/sync-licenses.sh
+
+      - name: Generate Launcher Icons
+        run: ./scripts/sync-icons.sh
 
       - name: Analyze Code
         run: flutter analyze

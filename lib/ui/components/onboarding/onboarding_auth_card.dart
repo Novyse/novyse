@@ -1,11 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_service.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
+import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/ui/components/legal/legal_document_overlay.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/auth/validator.dart';
@@ -27,7 +29,7 @@ typedef OnboardingSubmitCallback = FutureOr<void> Function({
   String? confirmPassword,
   String? captchaToken,
   bool? acceptLegal,
-  bool? isOldEnough,
+  bool? isOver16,
 });
 
 class OnboardingAuthCard extends ConsumerStatefulWidget {
@@ -65,7 +67,7 @@ class OnboardingAuthCard extends ConsumerStatefulWidget {
 class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
   late OnboardingAuthMode _mode = widget.initialMode;
   bool _acceptLegal = false;
-  bool _isOldEnough = false;
+  bool _isOver16 = false;
   bool _isLoading = false;
   String? _statusError;
   String? _statusSuccess;
@@ -85,6 +87,9 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
   @override
   void initState() {
     super.initState();
+
+    unawaited(LegalService.instance.prefetch());
+
     _usernameController = TextEditingController(
       text: widget.initialUsername ?? '',
     );
@@ -250,7 +255,7 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
         _confirmPasswordController.text == _passwordController.text;
 
     final legalValid =
-        !widget.showLegalCheckboxes || (_acceptLegal && _isOldEnough);
+        !widget.showLegalCheckboxes || (_acceptLegal && _isOver16);
 
     return nameValid &&
         handleValid &&
@@ -302,7 +307,7 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
               : _confirmPasswordController.text,
           captchaToken: captchaToken,
           acceptLegal: _acceptLegal,
-          isOldEnough: _isOldEnough,
+          isOver16: _isOver16,
         );
       } else {
         widget.onSubmit?.call();
@@ -322,8 +327,17 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
     }
   }
 
-  Future<void> _openLink(String url) async {
+  Future<void> _openExternal(String url) async {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _openLink(LegalDocument document) async {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    final title = document == LegalDocument.privacy
+        ? l10n.settingsItemPrivacyPolicyTitle
+        : l10n.settingsItemTermsTitle;
+    await showLegalDocument(context, document: document, title: title);
   }
 
   Widget _buildSecuredByOpaque(BuildContext context) {
@@ -343,7 +357,7 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
             ),
           ),
           InkWell(
-            onTap: () => _openLink('https://opaque-auth.com/'),
+            onTap: () => _openExternal('https://opaque-auth.com/'),
             child: Text(
               'OPAQUE',
               style: TextStyle(
@@ -506,22 +520,28 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
               onChanged: (bool? value) {
                 setState(() {
                   _acceptLegal = value == true;
-                  if (_acceptLegal && _isOldEnough) _statusError = null;
+                  if (_acceptLegal && _isOver16) _statusError = null;
                 });
               },
               text: l10n.acceptLegal,
               links: [
-                _LegalLink(label: l10n.privacyPolicy, url: privacyPolicyUrl),
-                _LegalLink(label: l10n.termsOfService, url: tosUrl),
+                _LegalLink(
+                  label: l10n.privacyPolicy,
+                  document: LegalDocument.privacy,
+                ),
+                _LegalLink(
+                  label: l10n.termsOfService,
+                  document: LegalDocument.terms,
+                ),
               ],
               onLinkTap: _openLink,
             ),
             _LegalCheckbox(
-              value: _isOldEnough,
+              value: _isOver16,
               onChanged: (bool? value) {
                 setState(() {
-                  _isOldEnough = value == true;
-                  if (_acceptLegal && _isOldEnough) _statusError = null;
+                  _isOver16 = value == true;
+                  if (_acceptLegal && _isOver16) _statusError = null;
                 });
               },
               text: l10n.atLeastSixteen,
@@ -576,7 +596,7 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: theme.colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
@@ -592,10 +612,10 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
 }
 
 class _LegalLink {
-  const _LegalLink({required this.label, required this.url});
+  const _LegalLink({required this.label, required this.document});
 
   final String label;
-  final String url;
+  final LegalDocument document;
 }
 
 class _LegalCheckbox extends StatelessWidget {
@@ -611,7 +631,7 @@ class _LegalCheckbox extends StatelessWidget {
   final ValueChanged<bool?> onChanged;
   final String text;
   final List<_LegalLink> links;
-  final ValueChanged<String>? onLinkTap;
+  final ValueChanged<LegalDocument>? onLinkTap;
 
   @override
   Widget build(BuildContext context) {
@@ -636,7 +656,8 @@ class _LegalCheckbox extends StatelessWidget {
                       color: theme.colorScheme.onSurface,
                     ),
                   )
-                : Wrap(
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         text,
@@ -644,27 +665,23 @@ class _LegalCheckbox extends StatelessWidget {
                           color: theme.colorScheme.onSurface,
                         ),
                       ),
-                      const Text(' '),
-                      InkWell(
-                        onTap: () => onLinkTap?.call(links[0].url),
-                        child: Text(
-                          links[0].label,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ),
-                      const Text(' e '),
-                      InkWell(
-                        onTap: () => onLinkTap?.call(links[1].url),
-                        child: Text(
-                          links[1].label,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          for (final link in links)
+                            InkWell(
+                              onTap: () => onLinkTap?.call(link.document),
+                              child: Text(
+                                link.label,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),

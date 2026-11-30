@@ -16,6 +16,17 @@ mixin CommsVolumesMixin on Notifier<CommsState> {
     if (saved.isEmpty) return;
     _volumesHydrated = true;
     state = state.copyWith(remoteVolumes: saved);
+    // Settings may land after joining: apply them to the live tracks.
+    if (state.room != null) {
+      unawaited(
+        CommsAudio.applyAll(
+          room: state.room,
+          volumes: state.remoteVolumes,
+          muted: state.localMuted,
+          outputEnabled: state.isAudioOutputEnabled,
+        ),
+      );
+    }
   }
 
   /// Set linear volume (0.0..[CommsAudio.maxVolume], 100% = unity) for a

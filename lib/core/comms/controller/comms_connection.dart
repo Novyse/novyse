@@ -13,6 +13,9 @@ mixin CommsConnectionMixin
   Timer? _speakingDebounce;
   Set<String>? _pendingSpeakers;
 
+  /// Screen-share publication SIDs that were already live when the room was joined
+  final Set<String> _preJoinScreenShareSids = <String>{};
+
   @override
   bool get _isDisposed;
 
@@ -29,6 +32,8 @@ mixin CommsConnectionMixin
     if (state.room != null || state.connected || state.connecting) {
       await leave();
     }
+
+    _preJoinScreenShareSids.clear();
 
     state = state.copyWith(
       connecting: true,
@@ -99,15 +104,16 @@ mixin CommsConnectionMixin
       );
       (this as CommsNotifier).syncCommsNotification();
 
+      await CommsAudio.applyAll(
+        room: newRoom,
+        volumes: state.remoteVolumes,
+        muted: state.localMuted,
+        outputEnabled: state.isAudioOutputEnabled,
+      );
+
       // Route playout to the saved output device
-      try {
-        await CommsDevicesPlatform.applyAudioOutput(
-          room: newRoom,
-          savedId: _savedDeviceId(CommsDevicesDefaults.kAudioOutputKey),
-        );
-      } catch (e) {
-        debugPrint('[CommsController] Error applying audio output: $e');
-      }
+      await applySavedAudioOutput();
+      _watchDevices();
 
       // Play join sound
       try {
@@ -192,7 +198,23 @@ mixin CommsConnectionMixin
         (this as CommsNotifier).syncCommsNotification();
       })
       ..on<ActiveSpeakersChangedEvent>((event) {
-        _pendingSpeakers = event.speakers.map((p) => p.identity).toSet();
+        final next = event.speakers.map((p) => p.identity).toSet();
+        _pendingSpeakers = next;
+        final current = state.speakingParticipants;
+        final someoneStarted = next.any((id) => !current.contains(id));
+
+        // Show the speaking border immediately when someone starts talking.
+        // Debounce only when speakers drop, so brief pauses do not flicker.
+        if (someoneStarted) {
+          _speakingDebounce?.cancel();
+          _speakingDebounce = null;
+          _pendingSpeakers = null;
+          if (!_isDisposed && !setEquals(current, next)) {
+            state = state.copyWith(speakingParticipants: next);
+          }
+          return;
+        }
+
         _speakingDebounce ??= Timer(const Duration(milliseconds: 300), () {
           _speakingDebounce = null;
           final pending = _pendingSpeakers;
@@ -204,20 +226,34 @@ mixin CommsConnectionMixin
           }
         });
       })
+      ..on<RoomConnectedEvent>((event) {
+        for (final participant in event.room.remoteParticipants.values) {
+          for (final publication in participant.videoTrackPublications) {
+            if (publication.source == TrackSource.screenShareVideo) {
+              _preJoinScreenShareSids.add(publication.sid);
+            }
+          }
+        }
+      })
       ..on<TrackSubscribedEvent>((event) {
-        if (event.track.source == TrackSource.screenShareVideo) {
+        if (event.track.source == TrackSource.screenShareVideo &&
+            !_preJoinScreenShareSids.contains(event.publication.sid) &&
+            !state.isShareVideoHidden(event.publication.sid)) {
           SoundPlayer.instance.playSound('comms.screen_share.start');
         }
         unawaited(_applyAudioOutputTrack(event.track));
         _notifyStateChange();
       })
       ..on<TrackUnsubscribedEvent>((event) {
-        if (event.track.source == TrackSource.screenShareVideo) {
+        final hiddenByUs = state.isShareVideoHidden(event.publication.sid);
+        if (event.track.source == TrackSource.screenShareVideo && !hiddenByUs) {
           SoundPlayer.instance.playSound('comms.screen_share.stop');
-          if (state.pinnedStreamId == event.publication.sid) {
+          if (state.pinnedStreamId ==
+              screenShareTileId(event.publication.sid)) {
             state = state.copyWith(pinnedStreamId: () => null);
           }
-          if (state.fullscreenStreamId == event.publication.sid) {
+          if (state.fullscreenStreamId ==
+              screenShareTileId(event.publication.sid)) {
             state = state.copyWith(fullscreenStreamId: () => null);
           }
         }
@@ -248,10 +284,12 @@ mixin CommsConnectionMixin
           state = state.copyWith(activeScreenShareTrackSids: updatedSids);
           SoundPlayer.instance.playSound('comms.screen_share.stop');
 
-          if (state.pinnedStreamId == event.publication.sid) {
+          if (state.pinnedStreamId ==
+              screenShareTileId(event.publication.sid)) {
             state = state.copyWith(pinnedStreamId: () => null);
           }
-          if (state.fullscreenStreamId == event.publication.sid) {
+          if (state.fullscreenStreamId ==
+              screenShareTileId(event.publication.sid)) {
             state = state.copyWith(fullscreenStreamId: () => null);
           }
           if (updatedSids.isEmpty) {
@@ -274,6 +312,7 @@ mixin CommsConnectionMixin
     _speakingDebounce?.cancel();
     _speakingDebounce = null;
     _pendingSpeakers = null;
+    _unwatchDevices();
 
     // Flush pending volume writes, then keep saved volumes across rooms.
     await _persistVolumesNow();

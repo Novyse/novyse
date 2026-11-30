@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_format.dart';
 import 'package:novyse/core/chat/permissions.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
@@ -12,6 +13,7 @@ import 'package:novyse/core/router/chat_routes.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/chat/sub/create_sub_modal.dart';
 import 'package:novyse/ui/components/chat/sub/vocal_sub_subtitle.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
@@ -85,7 +87,9 @@ class SubList extends ConsumerWidget {
     ref.read(activeChatProvider.notifier).setSelectedSub(subId);
     final target = chatSubPath(chat.uuid, subId);
     if (goRouter.state.uri.path != target) {
-      goRouter.go(target);
+      // Replace invece di go: non distrugge lo stack sotto (il back torna
+      // comunque alla lista chat).
+      unawaited(goRouter.pushReplacement(target));
     }
   }
 
@@ -111,14 +115,14 @@ class SubList extends ConsumerWidget {
     return Padding(
       padding: EdgeInsets.only(top: effectiveTopPadding, left: 10, bottom: 10),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(25),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
             width: width,
             decoration: BoxDecoration(
               color: colorScheme.surface.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(25),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               border: Border.all(
                 color: colorScheme.outline.withValues(alpha: 0.2),
               ),
@@ -170,11 +174,11 @@ class SubList extends ConsumerWidget {
                     if (isCollapsed) {
                       return InkWell(
                         onTap: () => _onSubTap(context, ref, sub),
-                        borderRadius: BorderRadius.circular(25),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                         child: Container(
                           decoration: BoxDecoration(
                             color: selectedBackground,
-                            borderRadius: BorderRadius.circular(25),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Center(child: avatar),
@@ -186,11 +190,11 @@ class SubList extends ConsumerWidget {
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () => _onSubTap(context, ref, sub),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(AppRadius.bg),
                         child: Container(
                           decoration: BoxDecoration(
                             color: selectedBackground,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(AppRadius.bg),
                           ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 4,

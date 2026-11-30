@@ -1,8 +1,8 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_models.dart';
 import 'package:novyse/core/comms/comms_state.dart';
@@ -10,6 +10,8 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/ui/components/avatar/avatar.dart';
+import 'package:novyse/ui/components/avatar/avatar_backdrop.dart';
 import 'package:novyse/ui/components/comms/comms_user_card.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
@@ -79,8 +81,7 @@ void main() {
     VoidCallback? onFullScreen,
     List<Override> overrides = const [],
   }) async {
-    final effectiveCommsState =
-        commsState ?? CommsState(connected: connected);
+    final effectiveCommsState = commsState ?? CommsState(connected: connected);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -155,7 +156,6 @@ void main() {
       final l10n = await pump(tester, item: tile(isScreenShare: true));
 
       expect(find.text(l10n.commsUserScreenShare(l10n.user)), findsOneWidget);
-      expect(find.byIcon(Icons.screen_share_rounded), findsOneWidget);
     });
 
     testWidgets('shows a remote participant name unchanged', (tester) async {
@@ -528,9 +528,7 @@ void main() {
 
       final muteDx = leftEdge(HugeIcons.strokeRoundedMic02);
       final volumeDx = leftEdge(HugeIcons.strokeRoundedVolumeHigh);
-      final headerDx = leftEdge(HugeIcons.strokeRoundedUser);
       expect((muteDx - volumeDx).abs(), lessThanOrEqualTo(1.0));
-      expect((muteDx - headerDx).abs(), lessThanOrEqualTo(1.0));
 
       double textLeft(String text) {
         final finder = find.text(text);
@@ -602,21 +600,18 @@ void main() {
     /// clipped video/avatar: as a background decoration it would be drawn
     /// under the child, and the child's clip path (which follows the outer
     /// radius) would erase the border around the corners.
+    Container frame(WidgetTester tester) => tester.widget<Container>(
+      find.byKey(const ValueKey('comms_user_card_frame')),
+    );
+
     Color borderColor(WidgetTester tester) =>
-        (tester
-                    .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-                    .foregroundDecoration!
-                as BoxDecoration)
+        (frame(tester).foregroundDecoration! as BoxDecoration)
             .border!
             .top
             .color;
 
-    /// Reads the border colour declared by the animated container.
     Color borderColorFromForeground(WidgetTester tester) =>
-        (tester
-                    .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-                    .foregroundDecoration!
-                as BoxDecoration)
+        (frame(tester).foregroundDecoration! as BoxDecoration)
             .border!
             .top
             .color;
@@ -641,6 +636,7 @@ void main() {
       await pump(tester, item: tile(isSpeaking: true));
 
       expect(borderColor(tester).a, 1.0);
+      expect((frame(tester).decoration! as BoxDecoration).boxShadow, isNull);
     });
 
     testWidgets('a screen share never counts as speaking', (tester) async {
@@ -652,19 +648,13 @@ void main() {
     testWidgets('a remote self-muted participant is not speaking', (
       tester,
     ) async {
-      await pump(
-        tester,
-        item: tile(isSpeaking: true, isRemoteMuted: true),
-      );
+      await pump(tester, item: tile(isSpeaking: true, isRemoteMuted: true));
 
       expect(borderColor(tester).a, lessThan(1));
     });
 
     testWidgets('a locally muted participant is not speaking', (tester) async {
-      await pump(
-        tester,
-        item: tile(isSpeaking: true, isLocallyMuted: true),
-      );
+      await pump(tester, item: tile(isSpeaking: true, isLocallyMuted: true));
 
       expect(borderColor(tester).a, lessThan(1));
     });
@@ -672,9 +662,7 @@ void main() {
     testWidgets('the clip and the border share one radius', (tester) async {
       await pump(tester, item: tile(isSpeaking: true));
 
-      final container = tester.widget<AnimatedContainer>(
-        find.byType(AnimatedContainer),
-      );
+      final container = frame(tester);
       final background = container.decoration! as BoxDecoration;
       final foreground = container.foregroundDecoration! as BoxDecoration;
 
@@ -689,9 +677,7 @@ void main() {
     ) async {
       await pump(tester, item: tile(isSpeaking: true), isFullScreen: true);
 
-      final container = tester.widget<AnimatedContainer>(
-        find.byType(AnimatedContainer),
-      );
+      final container = frame(tester);
       final background = container.decoration! as BoxDecoration;
       final foreground = container.foregroundDecoration! as BoxDecoration;
 
@@ -701,7 +687,9 @@ void main() {
   });
 
   group('outside voice chat (connected: false or room mismatch)', () {
-    testWidgets('top-right controls are hidden when disconnected', (tester) async {
+    testWidgets('top-right controls are hidden when disconnected', (
+      tester,
+    ) async {
       final l10n = await pump(
         tester,
         item: tile(id: 'TR_1', isScreenShare: true, isLocal: true),
@@ -719,21 +707,20 @@ void main() {
       expect(find.byTooltip(l10n.commsStopScreenShare), findsNothing);
     });
 
-    testWidgets('tap and right-click do not open the context menu when disconnected', (tester) async {
-      final l10n = await pump(
-        tester,
-        item: tile(),
-        connected: false,
-      );
+    testWidgets(
+      'tap and right-click do not open the context menu when disconnected',
+      (tester) async {
+        final l10n = await pump(tester, item: tile(), connected: false);
 
-      await tester.tap(find.byType(CommsUserCard));
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.commsMuteUser), findsNothing);
+        await tester.tap(find.byType(CommsUserCard));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.commsMuteUser), findsNothing);
 
-      await tester.tap(find.byType(CommsUserCard), buttons: kSecondaryButton);
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.commsMuteUser), findsNothing);
-    });
+        await tester.tap(find.byType(CommsUserCard), buttons: kSecondaryButton);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.commsMuteUser), findsNothing);
+      },
+    );
 
     testWidgets(
       'user connected to a different room cannot interact with other room cards',
@@ -744,7 +731,10 @@ void main() {
           overrides: [
             activeChatProvider.overrideWith(
               () => _FakeActiveChatNotifier(
-                const ActiveChatState(selectedChatUUID: 'chat-room-B', selectedSub: 0),
+                const ActiveChatState(
+                  selectedChatUUID: 'chat-room-B',
+                  selectedSub: 0,
+                ),
               ),
             ),
           ],
@@ -756,7 +746,9 @@ void main() {
         );
 
         // Hover should not reveal controls
-        final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
         await gesture.addPointer(location: Offset.zero);
         await gesture.moveTo(tester.getCenter(find.byType(CommsUserCard)));
         await tester.pumpAndSettle();
@@ -775,41 +767,138 @@ void main() {
       },
     );
 
-    testWidgets(
-      'user connected to the same room can interact with cards',
-      (tester) async {
-        final l10n = await pump(
-          tester,
-          item: tile(id: 'tile-room-A', isLocal: false),
-          overrides: [
-            activeChatProvider.overrideWith(
-              () => _FakeActiveChatNotifier(
-                const ActiveChatState(selectedChatUUID: 'chat-room-A', selectedSub: 0),
+    testWidgets('user connected to the same room can interact with cards', (
+      tester,
+    ) async {
+      final l10n = await pump(
+        tester,
+        item: tile(id: 'tile-room-A', isLocal: false),
+        overrides: [
+          activeChatProvider.overrideWith(
+            () => _FakeActiveChatNotifier(
+              const ActiveChatState(
+                selectedChatUUID: 'chat-room-A',
+                selectedSub: 0,
               ),
             ),
-          ],
-          commsState: const CommsState(
-            connected: true,
-            currentChatUUID: 'chat-room-A',
-            currentSub: 0,
           ),
-        );
+        ],
+        commsState: const CommsState(
+          connected: true,
+          currentChatUUID: 'chat-room-A',
+          currentSub: 0,
+        ),
+      );
 
-        // Hover reveals controls
-        final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        await gesture.addPointer(location: Offset.zero);
-        await gesture.moveTo(tester.getCenter(find.byType(CommsUserCard)));
-        await tester.pumpAndSettle();
+      // Hover reveals controls
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: Offset.zero);
+      await gesture.moveTo(tester.getCenter(find.byType(CommsUserCard)));
+      await tester.pumpAndSettle();
 
-        expect(find.byTooltip(l10n.commsPin), findsOneWidget);
-        expect(find.byTooltip(l10n.commsFullScreen), findsOneWidget);
+      expect(find.byTooltip(l10n.commsPin), findsOneWidget);
+      expect(find.byTooltip(l10n.commsFullScreen), findsOneWidget);
 
-        // Tap opens menu
-        await tester.tap(find.byType(CommsUserCard));
-        await tester.pump(kDoubleTapTimeout);
-        await tester.pumpAndSettle();
-        expect(find.text(l10n.commsMuteUser), findsOneWidget);
-      },
-    );
+      // Tap opens menu
+      await tester.tap(find.byType(CommsUserCard));
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.commsMuteUser), findsOneWidget);
+    });
+  });
+
+  group('profile gradient', () {
+    List<Color>? cardGradientColors(WidgetTester tester) {
+      for (final container in tester.widgetList<Container>(
+        find.byType(Container),
+      )) {
+        final decoration = container.decoration;
+        if (decoration is BoxDecoration &&
+            decoration.gradient is LinearGradient &&
+            decoration.shape != BoxShape.circle) {
+          return (decoration.gradient as LinearGradient).colors;
+        }
+      }
+      return null;
+    }
+
+    testWidgets('card background uses the participant avatar palette', (
+      tester,
+    ) async {
+      const userUUID = 'u-gradient-1';
+      await pump(tester, item: tile(userUUID: userUUID));
+
+      final expected = Avatar.gradientColorsFor(seed: userUUID);
+      final colors = cardGradientColors(tester);
+      expect(colors, isNotNull);
+      expect(colors!.length, expected.length);
+      for (var i = 0; i < expected.length; i++) {
+        expect(colors[i].r, expected[i].r);
+        expect(colors[i].g, expected[i].g);
+        expect(colors[i].b, expected[i].b);
+      }
+    });
+
+    testWidgets('different participants get different card palettes', (
+      tester,
+    ) async {
+      await pump(tester, item: tile(userUUID: 'alice-uuid'));
+      final alice = cardGradientColors(tester);
+
+      await pump(tester, item: tile(userUUID: 'bob-uuid-zzzz'));
+      final bob = cardGradientColors(tester);
+
+      expect(alice, isNotNull);
+      expect(bob, isNotNull);
+      expect(alice, isNot(equals(bob)));
+    });
+
+    testWidgets('uses extracted picture colors when a PFP exists', (
+      tester,
+    ) async {
+      const userUUID = 'u-with-pfp';
+      const pfpUUID = 'pfp-teal';
+      const extracted = [Color(0xFF0F766E), Color(0xFF2DD4BF)];
+
+      await pump(
+        tester,
+        item: tile(userUUID: userUUID),
+        users: {
+          userUUID: const UserModel(
+            uuid: userUUID,
+            name: 'Teal',
+            profilePictureUUID: pfpUUID,
+          ),
+        },
+        overrides: [
+          avatarBackdropGradientProvider.overrideWith(
+            (ref, args) async => args.pfpUUID == pfpUUID ? extracted : null,
+          ),
+        ],
+      );
+
+      final colors = cardGradientColors(tester);
+      expect(colors, isNotNull);
+      expect(colors!.length, extracted.length);
+      for (var i = 0; i < extracted.length; i++) {
+        expect(colors[i].r, extracted[i].r);
+        expect(colors[i].g, extracted[i].g);
+        expect(colors[i].b, extracted[i].b);
+      }
+    });
+
+    testWidgets('avatar is seeded with the user UUID', (tester) async {
+      const userUUID = 'seeded-user';
+      await pump(
+        tester,
+        item: tile(userUUID: userUUID),
+        users: {
+          userUUID: const UserModel(uuid: userUUID, name: 'Ada', surname: 'L'),
+        },
+      );
+
+      final avatar = tester.widget<Avatar>(find.byType(Avatar));
+      expect(avatar.seedKey, userUUID);
+    });
   });
 }

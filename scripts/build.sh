@@ -290,6 +290,9 @@ if [ "$CLEAN_BUILD" -eq 1 ]; then
   flutter pub get
 fi
 
+# 5. Compose the launcher icons
+bash "$SCRIPT_DIR/sync-icons.sh"
+
 build_desktop_updater_zip() {
   local du_platform="$1" input_path="$2" package_id="$3"
   if [ "${BRANCH:-development}" != "production" ]; then
@@ -338,12 +341,41 @@ seed_install_identity_marker() {
   echo "✅ [DESKTOP-UPDATER] Seeded install identity marker (packageId=$APP_ID)."
 }
 
+# Writes the portable helper policy Linux/Windows install helpers require.
+# desktop_updater only generates one for macOS, so without this file clients
+# fail every install ("packaged helper policy identity rejected" on Linux,
+# "Required install metadata file is unavailable" on Windows).
+generate_helper_policy() {
+  local du_platform="$1" bundle_dir="$2"
+  if [ -z "${APP_ID:-}" ]; then
+    echo "❌ [DESKTOP-UPDATER] APP_ID empty; cannot generate the $du_platform helper policy." >&2
+    exit 1
+  fi
+  if [ ! -d "$bundle_dir" ]; then
+    echo "❌ [DESKTOP-UPDATER] Bundle not found: $bundle_dir; cannot generate the $du_platform helper policy." >&2
+    exit 1
+  fi
+  echo "🔐 [DESKTOP-UPDATER] Generating $du_platform helper policy..."
+  # A missing policy means the released client cannot auto-update at all, so a
+  # generation failure must abort the build instead of shipping a broken bundle.
+  dart run "$ROOT_DIR/tool/generate_helper_policy.dart" \
+    --platform "$du_platform" \
+    --bundle "$bundle_dir" \
+    --app-id "$APP_ID" || {
+    echo "❌ [DESKTOP-UPDATER] Helper policy generation failed for $du_platform; aborting build." >&2
+    exit 1
+  }
+  echo "✅ [DESKTOP-UPDATER] Helper policy ready for $du_platform."
+}
+
 build_linux() {
   echo "🐧 Building Linux for $APP_NAME..."
   flutter build linux --release
 
   # Ensure helper binaries retain executable permissions
   find "$ROOT_DIR/build/linux/x64/release/bundle" -type f -name "desktop-updater-helper" -exec chmod 755 {} + 2>/dev/null || true
+
+  generate_helper_policy "linux" "$ROOT_DIR/build/linux/x64/release/bundle"
 
   if [ "$SKIP_PACKAGING" -eq 0 ]; then
     echo "📦 Packaging Linux distributables..."
@@ -378,6 +410,8 @@ build_linux() {
 build_windows() {
   echo "🪟 Building Windows for $APP_NAME..."
   flutter build windows --release
+
+  generate_helper_policy "windows" "$ROOT_DIR/build/windows/x64/runner/Release"
 
   if [ "$SKIP_PACKAGING" -eq 0 ]; then
     echo "📦 Packaging Windows distributables..."
@@ -484,12 +518,16 @@ build_ios() {
 
 build_web() {
   echo "🌐 Building Web for $APP_NAME..."
-  flutter build web --release
+  # Regenerate web/sqflite_sw.js and web/sqlite3.wasm when the package changed
+  (cd "$ROOT_DIR" && dart run sqflite_common_ffi_web:setup)
+  # Wasm build with a JavaScript fallback for browsers without WasmGC support.
+  flutter build web --release --wasm
 
-  # Copy public static assets (e.g., .well-known/assetlinks.json) if present
+  # Copy public static assets (e.g., .well-known/assetlinks.json) if present.
+  # The trailing `/.` also copies hidden entries such as `.well-known`.
   if [ -d "$ROOT_DIR/public" ]; then
     echo "  📄 Copying public/ static assets into build/web/..."
-    cp -R "$ROOT_DIR/public"/* "$ROOT_DIR/build/web/" 2>/dev/null || true
+    cp -R "$ROOT_DIR/public"/. "$ROOT_DIR/build/web/"
   fi
 
   if is_format_selected "zip"; then

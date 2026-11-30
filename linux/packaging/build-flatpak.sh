@@ -151,10 +151,14 @@ cat > "$TMP/app.yml" <<'YAML'
       CARGO_NET_OFFLINE: 'true'
   build-commands:
   - mkdir -p .pub-cache/git/cache
-  - git clone --mirror .pub-cache/git/packages-6d1ac673669f9cbc32709710b49fea8cc1b65e22
+  - git clone --mirror .pub-cache/git/packages-__PACKAGES_COMMIT__
     .pub-cache/git/cache/packages-b342751d12bf48476b832db27399ed42cd2b5cae
   - git -C .pub-cache/git/cache/packages-b342751d12bf48476b832db27399ed42cd2b5cae
     remote set-url origin https://github.com/Novyse/packages.git
+  - git clone --mirror .pub-cache/git/webview_core-__WEBVIEW_COMMIT__
+    .pub-cache/git/cache/webview_core-__WEBVIEW_CACHE_HASH__
+  - git -C .pub-cache/git/cache/webview_core-__WEBVIEW_CACHE_HASH__
+    remote set-url origin __WEBVIEW_URL__
   - mkdir -p /app/bin
   - printf '%s\n' '#!/bin/sh' 'export RUSTUP_HOME=/var/lib/rustup' 'export CARGO_HOME=/run/build/novyse/cargo'
     'export CARGO_NET_OFFLINE=true' 'export RUSTUP_TOOLCHAIN=__RUST_VERSION__' 'if [ "$1" =
@@ -166,6 +170,9 @@ cat > "$TMP/app.yml" <<'YAML'
   - cp pubspec.lock pubspec.lock.flathub
   - flutter pub get --offline
   - mv pubspec.lock.flathub pubspec.lock
+  - mkdir -p "$PUB_CACHE/hosted/pub.dev/livekit_ffi-__LK_VERSION__"
+  - python3 -m zipfile -e flutter-deps/livekit-ffi.zip "$PUB_CACHE/hosted/pub.dev/livekit_ffi-__LK_VERSION__"
+  - test -f "$PUB_CACHE/hosted/pub.dev/livekit_ffi-__LK_VERSION__/liblivekit_ffi.so"
   - flutter build linux --release --no-pub
   - rm -f /app/bin/rustup
   - mkdir -p /app/novyse
@@ -180,12 +187,30 @@ cat > "$TMP/app.yml" <<'YAML'
     "/app/share/icons/hicolor/${s}x${s}/apps/${FLATPAK_ID}.png"; done
   - install -Dm644 linux/packaging/icons/hicolor/scalable/apps/novyse.svg /app/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
   sources:
+  - type: file
+    only-arches:
+      - x86_64
+    url: __LK_BASE__/build-x86_64-unknown-linux-gnu.zip
+    sha256: __SHA_LK_X64__
+    dest: flutter-deps
+    dest-filename: livekit-ffi.zip
+  - type: file
+    only-arches:
+      - aarch64
+    url: __LK_BASE__/build-aarch64-unknown-linux-gnu.zip
+    sha256: __SHA_LK_ARM64__
+    dest: flutter-deps
+    dest-filename: livekit-ffi.zip
   - type: dir
     path: app
   - type: git
     url: https://github.com/Novyse/packages.git
-    commit: 6d1ac673669f9cbc32709710b49fea8cc1b65e22
-    dest: .pub-cache/git/packages-6d1ac673669f9cbc32709710b49fea8cc1b65e22
+    commit: __PACKAGES_COMMIT__
+    dest: .pub-cache/git/packages-__PACKAGES_COMMIT__
+  - type: git
+    url: __WEBVIEW_URL__
+    commit: __WEBVIEW_COMMIT__
+    dest: .pub-cache/git/webview_core-__WEBVIEW_COMMIT__
 YAML
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
@@ -195,7 +220,7 @@ FLUTPAK="${FLUTPAK:-$(command -v flutpak || true)}"
 if [[ -z "$FLUTPAK" ]]; then
   FLUTPAK="$TMP/flutpak"
   curl -fsSL -o "$FLUTPAK" \
-    https://github.com/o-murphy/flutpak/releases/download/v0.8.6/flutpak-linux-x64
+    https://github.com/o-murphy/flutpak/releases/download/v0.9.0/flutpak-linux-x64
   chmod +x "$FLUTPAK"
 fi
 
@@ -223,6 +248,36 @@ FLUTTER_OPAQUE_REF="$(awk '
   echo "ERROR: cannot resolve Rust package versions from pubspec.lock" >&2
   exit 1
 }
+sed -i "s/__PACKAGES_COMMIT__/$FLUTTER_OPAQUE_REF/g" "$TMP/app.yml"
+
+WEBVIEW_SOURCE="$(awk '
+  /^  webview_core:/ { found=1; next }
+  found && /^  [^ ]/ { exit }
+  found && /^    source:/ { gsub(/"/, "", $2); print $2; exit }
+' pubspec.lock)"
+if [[ "$WEBVIEW_SOURCE" == "git" ]]; then
+  WEBVIEW_URL="$(awk '
+    /^  webview_core:/ { found=1; next }
+    found && /^  [^ ]/ { exit }
+    found && /^      url:/ { gsub(/"/, "", $2); print $2; exit }
+  ' pubspec.lock)"
+  WEBVIEW_COMMIT="$(awk '
+    /^  webview_core:/ { found=1; next }
+    found && /^  [^ ]/ { exit }
+    found && /^      resolved-ref:/ { gsub(/"/, "", $2); print $2; exit }
+  ' pubspec.lock)"
+  [[ -n "$WEBVIEW_URL" && -n "$WEBVIEW_COMMIT" ]] || {
+    echo "ERROR: cannot read webview_core Git source from pubspec.lock" >&2
+    exit 1
+  }
+  WEBVIEW_CACHE_HASH="$(printf '%s' "$WEBVIEW_URL" | sha1sum | awk '{print $1}')"
+  sed -i "s|__WEBVIEW_URL__|$WEBVIEW_URL|g; \
+          s/__WEBVIEW_COMMIT__/$WEBVIEW_COMMIT/g; \
+          s/__WEBVIEW_CACHE_HASH__/$WEBVIEW_CACHE_HASH/g" "$TMP/app.yml"
+else
+  sed -i '/# __WEBVIEW_BEGIN__/,/# __WEBVIEW_END__/d' "$TMP/app.yml"
+fi
+
 SN_DIR="$PUB_CACHE_DIR/hosted/pub.dev/super_native_extensions-$SN_VERSION"
 FO_DIR="$PUB_CACHE_DIR/git/packages-$FLUTTER_OPAQUE_REF/auth-sdk/flutter/flutter_opaque"
 for f in "$SN_DIR/rust/Cargo.lock" "$FO_DIR/rust/Cargo.lock" \
@@ -260,6 +315,19 @@ SHA_ARM64="$(curl -fsSL "$LIBWEBRTC_BASE/$LIBWEBRTC_VERSION/libwebrtc-linux-arm6
 [[ "$SHA_X64" =~ ^[0-9a-f]{64}$ && "$SHA_ARM64" =~ ^[0-9a-f]{64}$ ]] || {
   echo "ERROR: cannot fetch libwebrtc checksums" >&2; exit 1;
 }
+
+LK_VERSION="$(awk '
+  $0 == "  livekit_ffi:" { found=1; next }
+  found && /^    version:/ { gsub(/"/, "", $2); print $2; exit }
+' pubspec.lock)"
+[[ -n "$LK_VERSION" ]] || { echo "ERROR: cannot read livekit_ffi version" >&2; exit 1; }
+LK_BASE="https://github.com/livekit/rust-sdks/releases/download/livekit-ffi/v$LK_VERSION"
+SHA_LK_X64="$(curl -fsSL "$LK_BASE/build-x86_64-unknown-linux-gnu.zip.sha256" | awk '{print $1}')"
+SHA_LK_ARM64="$(curl -fsSL "$LK_BASE/build-aarch64-unknown-linux-gnu.zip.sha256" | awk '{print $1}')"
+[[ "$SHA_LK_X64" =~ ^[0-9a-f]{64}$ && "$SHA_LK_ARM64" =~ ^[0-9a-f]{64}$ ]] || {
+  echo "ERROR: cannot fetch livekit_ffi checksums" >&2; exit 1;
+}
+sed -i "s|__LK_BASE__|$LK_BASE|g; s/__LK_VERSION__/$LK_VERSION/g; s/__SHA_LK_X64__/$SHA_LK_X64/g; s/__SHA_LK_ARM64__/$SHA_LK_ARM64/g" "$TMP/app.yml"
 
 # Cargo source generator: pulled on demand, pinned by commit + sha256.
 CARGO_GENERATOR="$TMP/cache/cargo_generator.py"
@@ -381,7 +449,7 @@ cp "$TMP/out/generated"/rustup-*.json "$TMP/" 2>/dev/null || true
 # is type: dir, that first Git source is actually Novyse/packages. Restore its
 # pinned commit and drop the bogus tag.
 APP_HEAD="$(git rev-parse HEAD)"
-PACKAGES_COMMIT="6d1ac673669f9cbc32709710b49fea8cc1b65e22"
+PACKAGES_COMMIT="$FLUTTER_OPAQUE_REF"
 sed -i "s/commit: $APP_HEAD/commit: $PACKAGES_COMMIT/g; /tag: $APP_HEAD/d" "$TMP/$APP_ID.yml"
 
 # Remove Flutter's patch and use the dart shim instead.

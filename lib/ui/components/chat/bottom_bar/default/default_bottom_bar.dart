@@ -1,12 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/edit_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/files_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/mention_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/reply_bar.dart';
-import 'package:novyse/ui/components/chat/bottom_bar/attach_menu/attach_menu_overlay.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/left_button_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/message_send_handler.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/middle_bar_bottom_bar.dart';
@@ -21,10 +20,8 @@ class DefaultBottomBar extends ConsumerStatefulWidget {
   const DefaultBottomBar({
     super.key,
     required this.chatUUID,
+    required this.focusNode,
     this.subID = 0,
-    this.onToggleAttachMenu,
-    this.isAttachMenuOpen = false,
-    this.onCloseAttachMenu,
     this.onToggleEmojiMenu,
     this.isEmojiMenuOpen = false,
     this.onCloseEmojiMenu,
@@ -32,9 +29,7 @@ class DefaultBottomBar extends ConsumerStatefulWidget {
 
   final String chatUUID;
   final int subID;
-  final VoidCallback? onToggleAttachMenu;
-  final bool isAttachMenuOpen;
-  final VoidCallback? onCloseAttachMenu;
+  final FocusNode focusNode;
   final VoidCallback? onToggleEmojiMenu;
   final bool isEmojiMenuOpen;
   final VoidCallback? onCloseEmojiMenu;
@@ -44,18 +39,16 @@ class DefaultBottomBar extends ConsumerStatefulWidget {
 }
 
 class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
-  final FocusNode _focusNode = FocusNode();
-  final LayerLink _attachMenuLink = LayerLink();
   final LayerLink _emojiMenuLink = LayerLink();
-  OverlayEntry? _attachMenuEntry;
   OverlayEntry? _emojiMenuEntry;
   bool _isSending = false;
   TextEditingController? _textController;
 
+  FocusNode get _focusNode => widget.focusNode;
+
   @override
   void initState() {
     super.initState();
-    // Initialize the shared controller with draft text if needed
     final draftText = ref
         .read(chatDraftProvider(widget.chatUUID))
         .newMessageText;
@@ -64,21 +57,10 @@ class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
       _textController!.text = draftText;
     }
     _textController!.addListener(_onControllerChanged);
-    _focusNode.addListener(_onFocusChanged);
   }
 
   void _onControllerChanged() {
     if (mounted) setState(() {});
-  }
-
-  /// Closes the attach/emoji menus when the text input gains focus,
-  void _onFocusChanged() {
-    if (_focusNode.hasFocus && widget.isAttachMenuOpen) {
-      widget.onCloseAttachMenu?.call();
-    }
-    if (_focusNode.hasFocus && widget.isEmojiMenuOpen) {
-      widget.onCloseEmojiMenu?.call();
-    }
   }
 
   @override
@@ -97,12 +79,6 @@ class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
         _textController!.text = draftText;
       }
     }
-    if (widget.isAttachMenuOpen != oldWidget.isAttachMenuOpen ||
-        widget.chatUUID != oldWidget.chatUUID) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _syncAttachMenuOverlay(),
-      );
-    }
     if (widget.isEmojiMenuOpen != oldWidget.isEmojiMenuOpen ||
         widget.chatUUID != oldWidget.chatUUID) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -110,45 +86,15 @@ class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
       );
     }
     if (oldWidget.chatUUID != widget.chatUUID && widget.isEmojiMenuOpen) {
-      // Chat switched while menu open: parent closes it via state reset,
-      // but ensure a stale overlay never lingers.
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _syncEmojiMenuOverlay(),
       );
     }
   }
 
-  void _syncAttachMenuOverlay() {
-    if (!mounted) return;
-    if (widget.isAttachMenuOpen) {
-      _showAttachMenuOverlay();
-    } else {
-      _hideAttachMenuOverlay();
-    }
-  }
-
-  void _showAttachMenuOverlay() {
-    if (_attachMenuEntry != null) return;
-    final overlay = Overlay.maybeOf(context);
-    if (overlay == null) return;
-    _attachMenuEntry = OverlayEntry(
-      builder: (context) => AttachMenuOverlay(
-        link: _attachMenuLink,
-        chatUUID: widget.chatUUID,
-        onClose: () => widget.onCloseAttachMenu?.call(),
-      ),
-    );
-    overlay.insert(_attachMenuEntry!);
-  }
-
-  void _hideAttachMenuOverlay() {
-    _attachMenuEntry?.remove();
-    _attachMenuEntry = null;
-  }
-
   void _syncEmojiMenuOverlay() {
     if (!mounted) return;
-    // Mobile uses the inline panel in build(); only desktop/web use Overlay.
+    // Mobile uses ChatBottomPanelContainer; only desktop/web use Overlay.
     if (currentPlatform == AppPlatform.mobile) {
       _hideEmojiMenuOverlay();
       return;
@@ -192,8 +138,6 @@ class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
         gif: gif,
       );
     } catch (_) {
-      // Queue errors are already logged; keep the menu open on failure
-      // so the user can retry.
       return;
     }
     widget.onCloseEmojiMenu?.call();
@@ -201,12 +145,9 @@ class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
 
   @override
   void dispose() {
-    _hideAttachMenuOverlay();
     _hideEmojiMenuOverlay();
     _textController?.removeListener(_onControllerChanged);
-    _focusNode.removeListener(_onFocusChanged);
     _textController = null;
-    _focusNode.dispose();
     super.dispose();
   }
 
@@ -235,7 +176,6 @@ class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
     final hasText = textController.text.trim().isNotEmpty;
     final hasFiles = draftState.files.isNotEmpty;
 
-    // Automatically focus the input field when entering edit or reply mode
     ref.listen<ChatDraftState>(chatDraftProvider(chatUUID), (previous, next) {
       if ((previous?.editingMessage?.id != next.editingMessage?.id &&
               next.editingMessage != null) ||
@@ -251,30 +191,17 @@ class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Mention Bar
         MentionBar(chatUUID: chatUUID, focusNode: _focusNode),
-
-        // Edit Bar (Priority over Reply)
         EditBar(chatUUID: chatUUID),
-
-        // Reply Bar
         ReplyBar(chatUUID: chatUUID),
-
-        // Files Bar (Draft attachments & edit files)
         FilesBar(chatUUID: chatUUID),
-
-        // Input Row
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            CompositedTransformTarget(
-              link: _attachMenuLink,
-              child: LeftButtonBottomBar(
-                isRecording: recorderState.isRecording,
-                isAttachMenuOpen: widget.isAttachMenuOpen,
-                onToggleAttachMenu: widget.onToggleAttachMenu,
-                onCancelRecording: () => recorderNotifier.cancelRecording(),
-              ),
+            LeftButtonBottomBar(
+              chatUUID: chatUUID,
+              isRecording: recorderState.isRecording,
+              onCancelRecording: () => recorderNotifier.cancelRecording(),
             ),
             const SizedBox(width: FloatingConsts.pillSpacing),
             Expanded(
@@ -308,17 +235,6 @@ class _DefaultBottomBarState extends ConsumerState<DefaultBottomBar> {
             ),
           ],
         ),
-
-        // Mobile: inline emoji menu panel above the keyboard area.
-        // Desktop/web use the floating overlay instead (see _syncEmojiMenuOverlay).
-        if (widget.isEmojiMenuOpen &&
-            currentPlatform == AppPlatform.mobile) ...[
-          const SizedBox(height: FloatingConsts.bottomGap),
-          EmojiMenuPanel(
-            textController: textController,
-            onSelectGif: _handleSelectGif,
-          ),
-        ],
       ],
     );
   }

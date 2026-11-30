@@ -72,6 +72,7 @@ void main() {
         'theme_selector',
         'theme_mode',
         'surface_mode',
+        'app_icon_editor',
         'input_device',
         'output_device',
         'mute_mic_with_speaker',
@@ -84,6 +85,16 @@ void main() {
         'share_custom_fps',
         'share_custom_bitrate',
         'hifi_audio',
+        'avatar',
+        'first_name',
+        'last_name',
+        'biography',
+        'birthday',
+        'name_color',
+        'banner_color',
+        'card_color',
+        'profile_banner',
+        'card_gif',
         'logout',
         'delete_profile',
         'password',
@@ -157,6 +168,53 @@ void main() {
           expect(item.supportedOS.length, AppOS.values.length, reason: item.id);
         }
       }
+    });
+
+    test('account profile page splits info and media sections', () {
+      final page = SettingsCatalog.findCategory('account')!.pages
+          .singleWhere((p) => p.id == 'account_profile');
+      expect(page.groups.map((g) => g.id).toList(), [
+        'profile_fields',
+        'profile_bio',
+        'profile_more',
+        'profile_media',
+      ]);
+
+      final fields = page.groups[0].items;
+      expect(fields.map((i) => i.id).toList(), [
+        'first_name',
+        'last_name',
+        'birthday',
+      ]);
+      expect(fields.every((i) => !i.disabled), isTrue);
+
+      final bio = page.groups[1].items;
+      expect(bio.map((i) => i.id).toList(), ['biography']);
+      expect(bio.single.disabled, isFalse);
+
+      final more = page.groups[2].items;
+      expect(more.map((i) => i.id).toList(), [
+        'bio_status',
+        'name_color',
+        'banner_color',
+        'card_color',
+        'linked_contacts',
+      ]);
+      expect(more.map((i) => i.disabled).toList(), [
+        true,
+        false,
+        false,
+        false,
+        true,
+      ]);
+
+      final media = page.groups[3].items;
+      expect(media.map((i) => i.id).toList(), [
+        'avatar',
+        'profile_banner',
+        'card_gif',
+      ]);
+      expect(media.every((i) => !i.disabled), isTrue);
     });
 
     test('loose category items follow the wiki layout', () {
@@ -282,16 +340,15 @@ void main() {
       expect(info.pages.where((p) => p.id == 'licenses'), isEmpty);
     });
 
-    test('legal external links carry a url and no action', () {
+    test('legal documents open from bundled assets through actions', () {
       final info = SettingsCatalog.findCategory('info')!;
       final legal = info.pages.firstWhere((p) => p.id == 'legal');
       final items = {for (final i in legal.groups.first.items) i.id: i};
       for (final id in ['privacy_policy', 'terms_of_service']) {
         final item = items[id]!;
-        expect(item.component, SettingComponent.externalLink, reason: id);
-        expect(item.actionId, isNull, reason: id);
-        expect(item.externalUrl, isNotNull, reason: id);
-        expect(item.externalUrl, isNotEmpty, reason: id);
+        expect(item.component, SettingComponent.action, reason: id);
+        expect(item.actionId, isNotNull, reason: id);
+        expect(item.externalUrl, isNull, reason: id);
       }
       // Internal licence rows still go through actions.
       expect(items['app_license']!.component, SettingComponent.action);

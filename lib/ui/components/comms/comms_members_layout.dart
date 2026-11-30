@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_fullscreen.dart';
 import 'package:novyse/core/comms/comms_models.dart';
@@ -67,6 +67,25 @@ class _CommsMembersLayoutState extends ConsumerState<CommsMembersLayout> {
       _syncScheduled = false;
       if (!mounted) return;
       _syncFullscreen(fullscreenTile, fullscreenId);
+      _fullscreenOverlay?.markNeedsBuild();
+    });
+  }
+
+  /// Drops a pin or a fullscreen that points at a tile that no longer exists.
+  void _clearStaleView({String? pinnedId, String? fullscreenId}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final notifier = ref.read(commsProvider.notifier);
+      final current = ref.read(commsProvider);
+
+      if (pinnedId != null && current.pinnedStreamId == pinnedId) {
+        notifier.unpin();
+      }
+
+      if (fullscreenId != null && current.fullscreenStreamId == fullscreenId) {
+        notifier.exitFullscreen();
+      }
     });
   }
 
@@ -136,8 +155,7 @@ class _CommsMembersLayoutState extends ConsumerState<CommsMembersLayout> {
                 height: double.infinity,
                 child: CommsUserCard(
                   tile: tile,
-                  isPinned:
-                      ref.read(commsProvider).pinnedStreamId == tile.id,
+                  isPinned: ref.read(commsProvider).pinnedStreamId == tile.id,
                   isFullScreen: true,
                   onPin: () =>
                       ref.read(commsProvider.notifier).togglePin(tile.id),
@@ -194,18 +212,41 @@ class _CommsMembersLayoutState extends ConsumerState<CommsMembersLayout> {
     // Sync OS fullscreen + overlay outside of build.
     _scheduleSync(fullscreenTile, fullscreenId);
 
+    // A pinned or fullscreen tile can leave the grid: an activity is closed, a
+    // share stops, a participant goes. The id must not outlive the tile, or
+    // the room stays pinned to nothing and looks empty. It is cleared after
+    // the frame, and until then the grid paints every tile it has.
+    final pinnedTile = pinnedId == null
+        ? null
+        : widget.tiles.where((t) => t.id == pinnedId).firstOrNull;
+    final fullscreenGone = fullscreenId != null && fullscreenTile == null;
+
+    if ((pinnedId != null && pinnedTile == null) || fullscreenGone) {
+      _clearStaleView(
+        pinnedId: pinnedTile == null ? pinnedId : null,
+        fullscreenId: fullscreenGone ? fullscreenId : null,
+      );
+    }
+
     // Filter tiles if a specific stream is pinned
-    final activeTiles = (pinnedId != null)
-        ? widget.tiles.where((t) => t.id == pinnedId).toList()
-        : widget.tiles;
+    final activeTiles = pinnedTile != null ? [pinnedTile] : widget.tiles;
 
     if (activeTiles.isEmpty) {
       return _buildEmptyState(context);
     }
 
+    // An activity tile in fullscreen is rendered by the overlay only: building
+    // it twice would mount two sandboxes, and therefore two plugins, for the
+    // same instance.
+    final visibleTiles = fullscreenId == null
+        ? activeTiles
+        : activeTiles
+              .where((tile) => tile.id != fullscreenId || !tile.isActivity)
+              .toList();
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final totalElements = activeTiles.length;
+        final totalElements = visibleTiles.length;
         final availableWidth = constraints.maxWidth;
         final availableHeight = constraints.maxHeight;
 
@@ -261,9 +302,14 @@ class _CommsMembersLayoutState extends ConsumerState<CommsMembersLayout> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: margin,
                     runSpacing: margin,
-                    children: activeTiles.map((tile) {
+                    children: visibleTiles.map((tile) {
+                      final baseWidth = targetWidth.clamp(
+                        math.min(140.0, availableWidth),
+                        math.max(1.0, availableWidth),
+                      );
+
                       return SizedBox(
-                        width: targetWidth.clamp(140.0, availableWidth),
+                        width: baseWidth.toDouble(),
                         height: targetHeight.clamp(100.0, availableHeight),
                         child: CommsUserCard(
                           key: ValueKey(tile.id),

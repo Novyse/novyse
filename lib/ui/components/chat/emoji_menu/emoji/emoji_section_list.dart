@@ -1,7 +1,8 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/emoji/emoji_category.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/emoji/emoji_recents_store.dart';
@@ -213,7 +214,7 @@ class _EmojiSectionListState extends ConsumerState<EmojiSectionList> {
         children: [
           for (final v in variants)
             InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               onTap: () =>
                   Navigator.of(context, rootNavigator: true).pop(v.emoji),
               child: Padding(
@@ -272,7 +273,7 @@ class _EmojiSectionListState extends ConsumerState<EmojiSectionList> {
           filled: true,
           fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             borderSide: BorderSide.none,
           ),
           contentPadding: const EdgeInsets.symmetric(
@@ -325,7 +326,9 @@ class _EmojiSectionListState extends ConsumerState<EmojiSectionList> {
                               final hasTones =
                                   emoji.skinVariations?.isNotEmpty ?? false;
                               return InkWell(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                                 onTap: () => widget.onSelect(emoji.emoji),
                                 onLongPress: hasTones
                                     ? () => _showSkinTonePicker(emoji)
@@ -509,23 +512,23 @@ class _CategoryToolbarState extends State<_CategoryToolbar> {
                     Padding(
                       padding: const EdgeInsets.only(right: 4),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
+                        customBorder: const CircleBorder(),
                         onTap: () => widget.onTap(category),
                         child: Container(
-                          width: 36,
+                          width: 32,
                           height: 32,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: category == active
-                                ? colorScheme.primaryContainer
+                                ? colorScheme.primary
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
+                            shape: BoxShape.circle,
                           ),
                           child: AppHugeIcon(
                             icon: category.icon,
                             size: 18,
                             color: category == active
-                                ? colorScheme.onPrimaryContainer
+                                ? colorScheme.onPrimary
                                 : colorScheme.onSurfaceVariant,
                           ),
                         ),

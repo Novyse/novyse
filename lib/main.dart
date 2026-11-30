@@ -4,20 +4,22 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:keyboard_controller/keyboard_controller.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/appicon/app_icon_binder.dart';
 import 'package:novyse/core/config/global.dart';
 import 'package:novyse/core/events/global_event_receiver.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/notifications/fcm_service.dart';
 import 'package:novyse/core/notifications/notification_binder.dart';
 import 'package:novyse/core/notifications/notification_manager.dart';
 import 'package:novyse/core/share/share_intent_binder.dart';
 import 'package:novyse/core/shortcuts/app_shortcuts_wrapper.dart';
 import 'package:novyse/core/updater/app_updater.dart';
-import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_recents_store.dart';
 import 'package:novyse/ui/components/window/desktop_tray_controller.dart';
 import 'package:novyse/ui/components/window/desktop_window_controller.dart';
@@ -29,6 +31,7 @@ import 'package:shared_preferences_linux/shared_preferences_linux.dart';
 import 'package:shared_preferences_windows/shared_preferences_windows.dart';
 
 import 'core/auth/onboarding_manager.dart';
+import 'core/chat/chat_audio_handler.dart';
 import 'core/router/router.dart';
 import 'core/settings/settings_controller.dart';
 import 'core/themes/themes.dart';
@@ -39,9 +42,7 @@ Future<void> _initDesktopWindow({bool startHidden = false}) async {
 }
 
 Future<void> _initFirebase() async {
-  final mobileOrWeb =
-      kIsWeb || currentOS == AppOS.android || currentOS == AppOS.ios;
-  if (!mobileOrWeb) return;
+  if (!FcmService.instance.isSupported) return;
   try {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp();
@@ -65,6 +66,7 @@ void main(List<String> args) async {
     }
   }
   await initializeDateFormatting();
+  await ChatAudioBackground.init();
   final startHidden = args.contains('--hidden');
   await _initDesktopWindow(startHidden: startHidden);
   await recoverPendingDesktopInstall();
@@ -115,12 +117,16 @@ class MyApp extends ConsumerWidget {
       ),
       themeMode: themeModeFromSetting(settings['appearance.themeMode']),
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => GlobalEventReceiver(
-        child: NotificationBinder(
-          child: ShareIntentBinder(
-            child: DesktopWindowFrame(
-              child: AppShortcutsWrapper(
-                child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => KeyboardScope(
+        child: GlobalEventReceiver(
+          child: NotificationBinder(
+            child: ShareIntentBinder(
+              child: AppIconBinder(
+                child: DesktopWindowFrame(
+                  child: AppShortcutsWrapper(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
               ),
             ),
           ),

@@ -6,8 +6,10 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/comms/comms_audio.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_models.dart';
+import 'package:novyse/core/plugins/activity_controller.dart';
+import 'package:novyse/core/plugins/models/activity_instance.dart';
 import 'package:novyse/core/services/api_gateway.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/active_chat_store.dart';
 
 /// Aggregated view data for a specific room (chatUUID, sub).
 @immutable
@@ -49,6 +51,12 @@ class CommsRoomViewData {
       Object.hash(isConnectedToThisRoom, isLoading, Object.hashAll(tiles));
 }
 
+/// Whether a screen-share publication still gets a tile.
+bool sharePublicationHasTile({
+  required bool videoHidden,
+  required bool muted,
+}) => videoHidden || !muted;
+
 typedef CommsRoomKey = ({String chatUUID, int sub});
 
 /// Family AutoDispose Notifier provider for room participants and tiles.
@@ -67,16 +75,22 @@ class CommsDataNotifier
     });
 
     final commsState = ref.watch(commsProvider);
-    final isMatch = commsState.isRoomMatch(arg.chatUUID, arg.sub);
+    final activities = ref.watch(activityControllerProvider);
+
+    final isMatch = ref.watch(commsRoomConnectedProvider(arg));
 
     if (isMatch && commsState.room != null) {
       _stopPolling();
       return _buildTilesFromLiveRoom(
         commsState.room!,
         commsState.speakingParticipants,
+        activities: activities.isRoom(arg.chatUUID, arg.sub)
+            ? activities.instances
+            : const [],
         remoteVolumes: commsState.remoteVolumes,
         localMuted: commsState.localMuted,
         outputEnabled: commsState.isAudioOutputEnabled,
+        hiddenShareVideoSids: commsState.hiddenShareVideoSids,
       );
     } else {
       _startPolling();
@@ -117,38 +131,43 @@ class CommsDataNotifier
       final remoteData = CommsRoomRemoteData.fromApi(
         result.room,
         result.participants,
+        rawActivities: result.activities,
       );
 
-      final localUserUUID = ref.read(userStoreProvider).localUserUUID;
-
+      // A room watched from outside is whatever the server says it is: the
+      // account's own session can be a participant (another device), and
+      // hiding it left the room with nothing but its activities.
       final tiles = <CommsTileItem>[
         for (final uuid in remoteData.participantUserUUIDs)
           CommsTileItem(
             id: uuid,
             userUUID: uuid,
             isScreenShare: false,
-            isLocal: uuid == localUserUUID,
+            isLocal: false,
             videoTrack: null,
             isSpeaking: false,
             isRemoteMuted: false,
           ),
         for (final share in remoteData.screenShares)
           CommsTileItem(
-            id: share.trackSid,
+            id: screenShareTileId(share.trackSid),
             userUUID: share.ownerUUID,
             isScreenShare: true,
-            isLocal: share.ownerUUID == localUserUUID,
-            videoTrack: null,
             trackSid: share.trackSid,
-            isSpeaking: false,
-            isRemoteMuted: false,
+          ),
+        for (final activity in remoteData.activities)
+          CommsTileItem(
+            id: 'activity:${activity.instanceId}',
+            userUUID: '',
+            activity: activity,
           ),
       ];
 
       _lastTiles = tiles;
+
       state = CommsRoomViewData(
         isConnectedToThisRoom: false,
-        tiles: tiles,
+        tiles: _lastTiles,
         isLoading: false,
       );
     } catch (e) {
@@ -159,11 +178,20 @@ class CommsDataNotifier
   CommsRoomViewData _buildTilesFromLiveRoom(
     Room room,
     Set<String> speakingParticipants, {
+    List<ActivityInstance> activities = const [],
     Map<String, double> remoteVolumes = const {},
     Map<String, bool> localMuted = const {},
     bool outputEnabled = true,
+    Set<String> hiddenShareVideoSids = const {},
   }) {
-    final tiles = <CommsTileItem>[];
+    final tiles = <CommsTileItem>[
+      for (final instance in activities)
+        CommsTileItem(
+          id: 'activity:${instance.instanceId}',
+          userUUID: '',
+          activity: instance,
+        ),
+    ];
 
     final participants = <Participant>[
       if (room.localParticipant != null) room.localParticipant!,
@@ -190,7 +218,8 @@ class CommsDataNotifier
           .where((p) => p.source == TrackSource.microphone)
           .firstOrNull;
       final remoteSelfMuted =
-          !isLocal && ((micPub?.muted ?? false) || !participant.isMicrophoneEnabled());
+          !isLocal &&
+          ((micPub?.muted ?? false) || !participant.isMicrophoneEnabled());
 
       final volKey = identity;
       final locallyMuted = !isLocal && (localMuted[volKey] ?? false);
@@ -220,10 +249,17 @@ class CommsDataNotifier
       );
 
       for (final screenPub in screenPubs) {
+        if (!sharePublicationHasTile(
+          videoHidden: hiddenShareVideoSids.contains(screenPub.sid),
+          muted: screenPub.muted,
+        )) {
+          continue;
+        }
+
         final shareVolKey = screenPub.sid;
         tiles.add(
           CommsTileItem(
-            id: screenPub.sid,
+            id: screenShareTileId(screenPub.sid),
             userUUID: userUUID,
             isScreenShare: true,
             isLocal: isLocal,
@@ -256,3 +292,26 @@ final commsDataProvider =
       CommsRoomViewData,
       CommsRoomKey
     >(CommsDataNotifier.new);
+
+/// Whether we are connected to the given room.
+final commsRoomConnectedProvider = Provider.autoDispose
+    .family<bool, CommsRoomKey>(
+      (ref, room) => ref.watch(
+        commsProvider.select((s) => s.isRoomMatch(room.chatUUID, room.sub)),
+      ),
+    );
+
+/// Whether we are connected to the room open in the chat view.
+final activeCommsRoomConnectedProvider = Provider.autoDispose<bool>((ref) {
+  final activeChat = ref.watch(activeChatProvider);
+  final chatUUID = activeChat.selectedChatUUID;
+  if (chatUUID == null) {
+    return ref.watch(commsProvider.select((s) => s.connected));
+  }
+  return ref.watch(
+    commsRoomConnectedProvider((
+      chatUUID: chatUUID,
+      sub: activeChat.selectedSub,
+    )),
+  );
+});

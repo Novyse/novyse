@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/app_localizations.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
@@ -116,13 +116,20 @@ void main() {
         );
         addTearDown(container.dispose);
 
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
         await tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
-            child: const MaterialApp(
+            child: MaterialApp(
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(body: DefaultBottomBar(chatUUID: 'group-1')),
+              home: Scaffold(
+                body: DefaultBottomBar(
+                  chatUUID: 'group-1',
+                  focusNode: focusNode,
+                ),
+              ),
             ),
           ),
         );
@@ -206,13 +213,17 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
+          child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: DefaultBottomBar(chatUUID: 'dm-1')),
+            home: Scaffold(
+              body: DefaultBottomBar(chatUUID: 'dm-1', focusNode: focusNode),
+            ),
           ),
         ),
       );

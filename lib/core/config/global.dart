@@ -10,7 +10,7 @@ const String appName = branch == 'production' ? 'Novyse' : 'Novyse.dev';
 const String appDescription =
     'Next-Gen Communications. Connect, collaborate, and communicate securely.';
 
-const String appVersion = '1.3.2-20261030.1';
+const String appVersion = '1.4.0-20261130.0';
 
 /// Human-readable update channel for the active deployment branch.
 const String updateChannel = branch == 'development' ? 'dev' : branch;
@@ -83,7 +83,8 @@ String getDomain(String subdomain) {
 
 final String apiBaseUrl = 'https://${getDomain('api')}';
 final String authBaseUrl = 'https://${getDomain('auth')}';
-final String socketBaseUrl = 'wss://${getDomain('io')}';
+final String realtimeBaseUrl =
+    'wss://${getDomain('realtime')}/connection/websocket';
 
 // Web URLs
 
@@ -96,8 +97,6 @@ const String tinyAppUrl = 'https://vyse.me';
 const String landingPageUrl = 'https://www.novyse.com';
 const String downloadPageUrl = 'https://www.novyse.com#download';
 const String statusPageUrl = 'https://status.novyse.com';
-const String privacyPolicyUrl = '$landingPageUrl/legal/privacy-policy';
-const String tosUrl = '$landingPageUrl/legal/terms-of-service';
 
 // Third-party keys
 

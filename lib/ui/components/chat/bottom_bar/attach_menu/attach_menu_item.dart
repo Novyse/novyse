@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
 /// Actions of the message-type (attach) menu.
@@ -58,7 +59,6 @@ class AttachMenuItem extends StatelessWidget {
     required this.enabled,
     required this.onPressed,
     this.axis = Axis.horizontal,
-    this.iconOnly = false,
   });
 
   final AttachMenuAction action;
@@ -67,7 +67,6 @@ class AttachMenuItem extends StatelessWidget {
   final bool enabled;
   final VoidCallback onPressed;
   final Axis axis;
-  final bool iconOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -76,29 +75,6 @@ class AttachMenuItem extends StatelessWidget {
     final iconColor = enabled
         ? colorScheme.onSurface
         : colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
-
-    if (iconOnly) {
-      return Tooltip(
-        message: label,
-        child: Opacity(
-          opacity: enabled ? 1.0 : 0.45,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: enabled ? onPressed : null,
-              borderRadius: BorderRadius.circular(20),
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Center(
-                  child: AppHugeIcon(icon: icon, size: 20, color: iconColor),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
 
     final content = axis == Axis.horizontal
         ? Column(
@@ -128,7 +104,7 @@ class AttachMenuItem extends StatelessWidget {
 
     final button = InkWell(
       onTap: enabled ? onPressed : null,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Padding(
         padding: axis == Axis.horizontal
             ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)

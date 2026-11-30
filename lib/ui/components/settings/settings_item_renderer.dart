@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:novyse/core/comms/devices/comms_bitrate_options.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
@@ -10,20 +10,30 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_actions.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
+import 'package:novyse/core/stores/profile_draft_store.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
+import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/pages/app/settings/active_devices_page.dart';
 import 'package:novyse/pages/app/settings/api_keys_page.dart';
+import 'package:novyse/pages/app/settings/app_icon_editor_page.dart';
 import 'package:novyse/pages/app/settings/password_page.dart';
 import 'package:novyse/pages/app/settings/settings_catalog_page.dart';
+import 'package:novyse/ui/components/datetime/datetime_picker.dart';
 import 'package:novyse/ui/components/number/number_stepper.dart';
+import 'package:novyse/ui/components/settings/avatar_upload_sheet.dart';
+import 'package:novyse/ui/components/settings/banner_upload_sheet.dart';
+import 'package:novyse/ui/components/settings/card_gif_upload_sheet.dart';
 import 'package:novyse/ui/components/settings/qr_login_scanner_modal.dart';
 import 'package:novyse/ui/components/settings/settings_base_row.dart';
+import 'package:novyse/ui/components/settings/settings_color_row.dart';
+import 'package:novyse/ui/components/settings/settings_datetime_row.dart';
 import 'package:novyse/ui/components/settings/settings_external_link_row.dart';
 import 'package:novyse/ui/components/settings/settings_modal_row.dart';
 import 'package:novyse/ui/components/settings/settings_navigation_row.dart';
 import 'package:novyse/ui/components/settings/settings_sheets.dart';
 import 'package:novyse/ui/components/settings/settings_switch_row.dart';
+import 'package:novyse/ui/components/settings/settings_text_input_row.dart';
 import 'package:novyse/ui/components/settings/settings_value_row.dart';
 import 'package:novyse/ui/components/status/status_message.dart';
 
@@ -100,7 +110,6 @@ class SettingsItemRenderer extends ConsumerWidget {
       case SettingComponent.multiSelect:
       case SettingComponent.slider:
       case SettingComponent.textInput:
-      case SettingComponent.colorPicker:
         final raw = settingKey == null
             ? null
             : ref.watch(settingValueProvider(settingKey));
@@ -116,6 +125,57 @@ class SettingsItemRenderer extends ConsumerWidget {
             subtitle: subtitleOrNull,
             valueText: valueText,
             onTap: isDisabled ? null : () => _openSheet(context, ref),
+          ),
+        );
+
+      case SettingComponent.dateTime:
+        final dateMode = switch (item.dateTimeMode ??
+            SettingDateTimeMode.dateTime) {
+          SettingDateTimeMode.date => DatetimePickerMode.date,
+          SettingDateTimeMode.time => DatetimePickerMode.time,
+          SettingDateTimeMode.dateTime => DatetimePickerMode.dateTime,
+        };
+        return wrapDisabled(
+          SettingsDatetimeRow(
+            icon: item.icon,
+            title: title,
+            subtitle: subtitleOrNull,
+            mode: dateMode,
+            value: item.dateTimeValue?.call(ref),
+            yearsBack: item.yearsBack ?? 50,
+            yearsForward: item.yearsForward ?? 50,
+            notSetLabel: context.l10n.settingsCommonNotSet,
+            clearTooltip: context.l10n.settingsCommonRemove,
+            confirmLabel: context.l10n.settingsCommonConfirm,
+            cancelLabel: context.l10n.settingsCommonCancel,
+            onChanged: isDisabled || item.onDateTimeChanged == null
+                ? null
+                : (value) => item.onDateTimeChanged!(ref, value),
+            onCleared: isDisabled || item.onDateTimeCleared == null
+                ? null
+                : () => item.onDateTimeCleared!(ref),
+          ),
+        );
+
+      case SettingComponent.colorPicker:
+        final color = item.colorValue?.call(ref) ?? const SettingColorValue();
+        return wrapDisabled(
+          SettingsColorRow(
+            icon: item.icon,
+            title: title,
+            subtitle: subtitleOrNull,
+            value: color.gradient,
+            angle: color.angle,
+            notSetLabel: context.l10n.settingsCommonNotSet,
+            clearTooltip: context.l10n.settingsCommonRemove,
+            gradientPreviewText: color.previewText,
+            onChanged: isDisabled || item.onColorChanged == null
+                ? null
+                : (gradient, angle) =>
+                      item.onColorChanged!(ref, gradient, angle),
+            onCleared: isDisabled || item.onColorCleared == null
+                ? null
+                : () => item.onColorCleared!(ref),
           ),
         );
 
@@ -181,6 +241,49 @@ class SettingsItemRenderer extends ConsumerWidget {
 
       case SettingComponent.hotkey:
       case SettingComponent.custom:
+        if (item.customRendererId == 'profileFirstName' ||
+            item.customRendererId == 'profileLastName' ||
+            item.customRendererId == 'profileBiography') {
+          final localUser = ref.watch(localUserProvider);
+          final draft = ref.watch(profileDraftProvider);
+          final draftNotifier = ref.read(profileDraftProvider.notifier);
+          final String initial;
+          final int minLines;
+          final int maxLines;
+          final ValueChanged<String> onChanged;
+          switch (item.customRendererId) {
+            case 'profileBiography':
+              initial = draft.biography ?? localUser?.biography ?? '';
+              minLines = 1;
+              maxLines = 10;
+              onChanged = draftNotifier.setBiography;
+            case 'profileLastName':
+              initial = draft.surname ?? localUser?.surname ?? '';
+              minLines = 1;
+              maxLines = 1;
+              onChanged = draftNotifier.setSurname;
+            default:
+              initial = draft.name ?? localUser?.name ?? '';
+              minLines = 1;
+              maxLines = 1;
+              onChanged = draftNotifier.setName;
+          }
+          return wrapDisabled(
+            Padding(
+              padding: const EdgeInsets.all(15),
+              child: SettingsTextInputRow(
+                key: ValueKey('${item.id}:${draft.revision}'),
+                title: title,
+                initialValue: initial,
+                hintText: subtitleOrNull,
+                minLines: minLines,
+                maxLines: maxLines,
+                textCapitalization: TextCapitalization.words,
+                onChanged: onChanged,
+              ),
+            ),
+          );
+        }
         if (!isDisabled && item.customRendererId == 'passwordManager') {
           return SettingsNavigationRow(
             icon: item.icon,
@@ -220,6 +323,33 @@ class SettingsItemRenderer extends ConsumerWidget {
             subtitle: subtitleOrNull,
             onTap: () => unawaited(showQrLoginScannerModal(context)),
           );
+        }
+        if (!isDisabled && item.customRendererId == 'avatarEditor') {
+          return SettingsModalRow(
+            icon: item.icon,
+            title: title,
+            subtitle: subtitleOrNull,
+            onTap: () => unawaited(showAvatarUploadSheet(context)),
+          );
+        }
+        if (!isDisabled && item.customRendererId == 'bannerEditor') {
+          return SettingsModalRow(
+            icon: item.icon,
+            title: title,
+            subtitle: subtitleOrNull,
+            onTap: () => unawaited(showBannerUploadSheet(context)),
+          );
+        }
+        if (!isDisabled && item.customRendererId == 'cardGifEditor') {
+          return SettingsModalRow(
+            icon: item.icon,
+            title: title,
+            subtitle: subtitleOrNull,
+            onTap: () => unawaited(showCardGifUploadSheet(context)),
+          );
+        }
+        if (item.customRendererId == 'appIconEditor') {
+          return wrapDisabled(const AppIconGlyphList());
         }
         final raw = settingKey == null
             ? null
@@ -276,6 +406,8 @@ class SettingsItemRenderer extends ConsumerWidget {
         const directActions = {
           'openLicenses',
           'openAppLicense',
+          'openPrivacyPolicy',
+          'openTermsOfService',
           'checkUpdates',
         };
         if (directActions.contains(item.actionId)) {
@@ -363,8 +495,6 @@ class SettingsItemRenderer extends ConsumerWidget {
         showSettingsSliderSheet(context: context, ref: ref, item: item);
       case SettingComponent.textInput:
         showSettingsTextSheet(context: context, ref: ref, item: item);
-      case SettingComponent.colorPicker:
-        showSettingsColorSheet(context: context, ref: ref, item: item);
       default:
         break;
     }

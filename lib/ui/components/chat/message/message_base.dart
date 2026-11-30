@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_action_methods.dart';
 import 'package:novyse/core/chat/message_file.dart';
 import 'package:novyse/core/chat/message_format.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/avatar/avatar.dart';
 import 'package:novyse/ui/components/chat/message/message_audio.dart';
 import 'package:novyse/ui/components/chat/message/message_file.dart';
@@ -222,7 +223,7 @@ class _MessageBaseState extends ConsumerState<MessageBase> {
 
     final widgets = <Widget>[];
 
-    // Group files by type for rendering (mirrors React Native groupBy pattern)
+    // Group files by type for rendering
     final images = files
         .where((f) => f.isImage && !f.mimeType.contains('gif'))
         .toList();
@@ -482,11 +483,7 @@ class _MessageBaseState extends ConsumerState<MessageBase> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final maxBubbleWidth = (screenWidth - 64).clamp(120.0, screenWidth * 0.6);
 
-    final senderName = senderUser?.displayName.isNotEmpty == true
-        ? senderUser!.displayName
-        : (senderUser?.handle?.isNotEmpty == true
-              ? '@${senderUser!.handle}'
-              : (senderUser?.name ?? ''));
+    final senderName = senderUser?.displayLabel ?? '';
 
     final hasBeenRead =
         isSender &&
@@ -564,20 +561,20 @@ class _MessageBaseState extends ConsumerState<MessageBase> {
                             ),
                             onLongPress: gestures.handleLongPress,
                             onDoubleTap: widget.onDoubleTap,
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(AppRadius.bg),
                             child: Container(
                               decoration: BoxDecoration(
                                 color: isSender
                                     ? colorScheme.primary
                                     : colorScheme.surfaceContainerHighest,
                                 borderRadius: BorderRadius.only(
-                                  topLeft: const Radius.circular(18),
-                                  topRight: const Radius.circular(18),
+                                  topLeft: const Radius.circular(AppRadius.bg),
+                                  topRight: const Radius.circular(AppRadius.bg),
                                   bottomLeft: Radius.circular(
-                                    isSender ? 18 : 4,
+                                    isSender ? AppRadius.bg : AppRadius.xsm,
                                   ),
                                   bottomRight: Radius.circular(
-                                    isSender ? 4 : 18,
+                                    isSender ? AppRadius.xsm : AppRadius.bg,
                                   ),
                                 ),
                               ),

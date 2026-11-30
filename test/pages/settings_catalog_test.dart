@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/config/global.dart' as config;
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
@@ -507,7 +507,7 @@ void main() {
     await tester.tap(find.text('Delete Profile'));
     await tester.pumpAndSettle();
 
-    // Dedicated sheet ported from the development DeleteAccount modal.
+    // Dedicated sheet.
     expect(find.text('Delete Account'), findsOneWidget);
     expect(
       find.text('Type your username testuser to confirm.'),

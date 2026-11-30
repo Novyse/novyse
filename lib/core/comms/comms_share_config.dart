@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show Helper;
 import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 
@@ -20,11 +21,21 @@ class ScreenShareConfig {
   /// Per-share max video bitrate in kbps. Null keeps the preset bitrate.
   final int? maxBitrateKbps;
 
+  /// Whether the captured frame composites the sharer's OS pointer.
+  final bool showCursor;
+
+  /// Opt-in multi-layer publish. Off by default everywhere: a single stream
+  /// encodes once instead of one encoder per layer. Honoured in custom mode
+  /// only, where the sub-layers cascade from the selected quality.
+  final bool simulcast;
+
   const ScreenShareConfig({
     this.mode = CommsMediaConstraints.defaultShareMode,
     this.customQuality = CommsMediaConstraints.defaultShareCustomQuality,
     this.customFps = CommsMediaConstraints.defaultShareCustomFps,
     this.maxBitrateKbps,
+    this.showCursor = true,
+    this.simulcast = false,
   });
 
   /// Defaults snapshot read from the settings map.
@@ -61,12 +72,16 @@ class ScreenShareConfig {
     String? customQuality,
     String? customFps,
     int? maxBitrateKbps,
+    bool? showCursor,
+    bool? simulcast,
   }) {
     return ScreenShareConfig(
       mode: mode ?? this.mode,
       customQuality: customQuality ?? this.customQuality,
       customFps: customFps ?? this.customFps,
       maxBitrateKbps: maxBitrateKbps ?? this.maxBitrateKbps,
+      showCursor: showCursor ?? this.showCursor,
+      simulcast: simulcast ?? this.simulcast,
     );
   }
 
@@ -74,8 +89,9 @@ class ScreenShareConfig {
   String resolveEffectiveQuality({int? sourceWidth, int? sourceHeight}) {
     final preset = ScreenSharePreset.fromId(mode);
     final rawQuality = switch (preset) {
-      ScreenSharePreset.custom =>
-        CommsMediaConstraints.resolveVideoQuality(customQuality),
+      ScreenSharePreset.custom => CommsMediaConstraints.resolveVideoQuality(
+        customQuality,
+      ),
       _ => preset.quality,
     };
     if (preset != ScreenSharePreset.custom &&
@@ -109,8 +125,10 @@ class ScreenShareConfig {
   double resolveMaxFrameRate() {
     final preset = ScreenSharePreset.fromId(mode);
     return switch (preset) {
-      ScreenSharePreset.custom =>
-        CommsMediaConstraints.resolveVideoFps('', customFps).toDouble(),
+      ScreenSharePreset.custom => CommsMediaConstraints.resolveVideoFps(
+        '',
+        customFps,
+      ).toDouble(),
       _ => preset.fps.toDouble(),
     };
   }
@@ -121,6 +139,8 @@ class ScreenShareConfig {
     int? sourceWidth,
     int? sourceHeight,
   }) {
+    Helper.screenCaptureShowCursor = showCursor;
+
     return ScreenShareCaptureOptions(
       sourceId: sourceId,
       captureScreenAudio: captureScreenAudio,
@@ -132,7 +152,8 @@ class ScreenShareConfig {
     );
   }
 
-  /// Publish options: explicit top encoding + 3-tier simulcast sub-layers.
+  /// Publish options: one stream by default, sub-layers only when simulcast is
+  /// explicitly enabled in custom mode (they cascade from [resolveEffectiveQuality]).
   VideoPublishOptions publishOptions({int? sourceWidth, int? sourceHeight}) {
     final params = resolveParams(
       sourceWidth: sourceWidth,
@@ -143,15 +164,17 @@ class ScreenShareConfig {
       sourceHeight: sourceHeight,
     );
     final fps = resolveMaxFrameRate().round();
-    final subLayers = CommsMediaConstraints.shareSimulcastLayersFor(
-      quality,
-      fps,
-    );
+    final useSimulcast =
+        simulcast &&
+        CommsMediaConstraints.resolveShareMode(mode) ==
+            CommsMediaConstraints.shareCustom;
     return VideoPublishOptions(
-      simulcast: true,
-      videoCodec: 'vp8',
+      simulcast: useSimulcast,
+      videoCodec: 'h264',
       screenShareEncoding: params.encoding,
-      screenShareSimulcastLayers: subLayers,
+      screenShareSimulcastLayers: useSimulcast
+          ? CommsMediaConstraints.shareSimulcastLayersFor(quality, fps)
+          : const [],
       degradationPreference: DegradationPreference.maintainResolution,
     );
   }
@@ -162,9 +185,17 @@ class ScreenShareConfig {
       other.mode == mode &&
       other.customQuality == customQuality &&
       other.customFps == customFps &&
-      other.maxBitrateKbps == maxBitrateKbps;
+      other.maxBitrateKbps == maxBitrateKbps &&
+      other.showCursor == showCursor &&
+      other.simulcast == simulcast;
 
   @override
-  int get hashCode =>
-      Object.hash(mode, customQuality, customFps, maxBitrateKbps);
+  int get hashCode => Object.hash(
+    mode,
+    customQuality,
+    customFps,
+    maxBitrateKbps,
+    showCursor,
+    simulcast,
+  );
 }

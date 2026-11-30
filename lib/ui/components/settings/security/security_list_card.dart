@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
@@ -44,7 +44,7 @@ class SecurityListCard extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.bg),
         side: BorderSide(
           color: isCurrent ? colors.primary : colors.outlineVariant,
         ),
@@ -62,7 +62,7 @@ class SecurityListCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: (active ? colors.primary : colors.onSurfaceVariant)
                         .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   alignment: Alignment.center,
                   child: AppHugeIcon(
@@ -100,7 +100,7 @@ class SecurityListCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
                     child: Text(
                       currentLabel ?? '',

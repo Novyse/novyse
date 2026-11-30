@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/devices/comms_bitrate_options.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/comms/devices/comms_quality_options.dart';
@@ -21,6 +21,8 @@ class ScreenShareQualityFields extends StatelessWidget {
   final ValueChanged<String> onQualityChanged;
   final ValueChanged<String> onFpsChanged;
   final ValueChanged<int>? onBitrateChanged;
+  final bool simulcast;
+  final ValueChanged<bool>? onSimulcastChanged;
 
   const ScreenShareQualityFields({
     super.key,
@@ -34,13 +36,16 @@ class ScreenShareQualityFields extends StatelessWidget {
     required this.onQualityChanged,
     required this.onFpsChanged,
     this.onBitrateChanged,
+    this.simulcast = false,
+    this.onSimulcastChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final isCustom = CommsMediaConstraints.resolveShareMode(mode) ==
+    final isCustom =
+        CommsMediaConstraints.resolveShareMode(mode) ==
         CommsMediaConstraints.shareCustom;
 
     final resolvedQuality = _qualityOrDefault(customQuality);
@@ -63,12 +68,12 @@ class ScreenShareQualityFields extends StatelessWidget {
       quality: resolvedQuality,
       isPremium: isPremium,
     );
-    final errorText = customBitrateError ??
+    final errorText =
+        customBitrateError ??
         switch (bitrateError) {
           CommsBitrateError.none ||
           CommsBitrateError.belowMin ||
-          CommsBitrateError.aboveMax =>
-            null,
+          CommsBitrateError.aboveMax => null,
           CommsBitrateError.premiumLimit =>
             l10n.screenShareBitratePremiumLimitError,
         };
@@ -121,6 +126,40 @@ class ScreenShareQualityFields extends StatelessWidget {
             ],
             onChanged: onFpsChanged,
           ),
+          if (onSimulcastChanged != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Checkbox(
+                  value: simulcast,
+                  onChanged: (val) => onSimulcastChanged!(val ?? false),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.screenShareSimulcast,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      Text(
+                        l10n.screenShareSimulcastHint,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (onBitrateChanged != null) ...[
             const SizedBox(height: 12),
             Text(

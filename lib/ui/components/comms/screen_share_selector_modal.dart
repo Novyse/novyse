@@ -2,14 +2,15 @@ import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:io' as io;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:livekit_client/livekit_client.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/comms/devices/comms_bitrate_options.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/comms/devices/comms_screenshare_android.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/comms/screen_share_quality_fields.dart';
 import 'package:novyse/ui/components/comms/screen_share_source_thumbnail.dart';
@@ -45,9 +46,9 @@ class ScreenShareSetupResult {
 /// - Desktop with enumerator (X11 Linux, macOS, Windows): custom section
 ///   listing every screen/window, then per-share video settings (prefilled
 ///   from the settings defaults) and the audio toggle.
-/// - Native-picker platforms (Wayland Linux, web, mobile): the OS picker is
-///   requested automatically on open, then a preview of the chosen source is
-///   shown with the same video settings + audio toggle below.
+/// - Native-picker platforms (Wayland Linux, web, mobile): the preview area
+///   offers the button that opens the OS picker, then shows the chosen source
+///   with the same video settings + audio/cursor toggles below.
 ///
 /// Nothing here writes to settings: the choices become the per-share
 /// [ScreenShareConfig] used for that share only.
@@ -111,6 +112,9 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
     fps: widget.initial.customFps,
   );
   late bool _userCustomizedBitrate = widget.initial.maxBitrateKbps != null;
+  late bool _showCursor = ScreenSharePreset.fromId(widget.initial.mode)
+      .showCursor;
+  late bool _simulcast = widget.initial.simulcast;
 
   // Custom-picker flow.
   ScreenShareType _selectedType = ScreenShareType.screen;
@@ -142,7 +146,6 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
       _loadSources();
     } else {
       _loading = false;
-      _requestCapture();
     }
   }
 
@@ -161,6 +164,8 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
     customQuality: _quality,
     customFps: _fps,
     maxBitrateKbps: _isCustomMode ? _bitrateKbps : null,
+    showCursor: _showCursor,
+    simulcast: _simulcast,
   );
 
   /// Validation result for the current bitrate, checked before starting.
@@ -362,6 +367,7 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
           onModeChanged: (v) {
             setState(() {
               _mode = v;
+              _showCursor = ScreenSharePreset.fromId(v).showCursor;
               _updateBitrateForSelection(forceDefault: true);
             });
             _syncPreviewOptions();
@@ -387,6 +393,8 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
             });
             _syncPreviewOptions();
           },
+          simulcast: _simulcast,
+          onSimulcastChanged: (v) => setState(() => _simulcast = v),
         ),
         const SizedBox(height: 12),
 
@@ -403,6 +411,26 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
               Text(
                 l10n.screenShareIncludeSystemAudio,
                 style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
+              ),
+            ],
+          ),
+
+        // Native-picker captures (Wayland portal, web, mobile) always carry the
+        // compositor's cursor, so the choice is offered only where the desktop
+        // capturer honours it.
+        if (_custom)
+          Row(
+            children: [
+              Checkbox(
+                value: _showCursor,
+                onChanged: (val) => setState(() => _showCursor = val ?? false),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  l10n.screenShareIncludeCursor,
+                  style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
+                ),
               ),
             ],
           ),
@@ -510,14 +538,14 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
 
               return Material(
                 type: MaterialType.transparency,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.bg),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => setState(() => _selectedSource = source),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.bg),
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadius.bg),
                       border: Border.all(
                         color: isSelected
                             ? colorScheme.primary
@@ -563,7 +591,7 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
         Container(
           height: 260,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
               color: colorScheme.outline.withValues(alpha: 0.12),
             ),
@@ -572,7 +600,7 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
           clipBehavior: Clip.antiAlias,
           child: _captureLoading
               ? const Center(child: CircularProgressIndicator())
-              : _captureFailed || _previewVideo == null
+              : _previewVideo == null
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -585,17 +613,21 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
                           color: Colors.white24,
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          l10n.screenShareCaptureFailed,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Colors.white70,
+                        if (_captureFailed) ...[
+                          Text(
+                            l10n.screenShareCaptureFailed,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Colors.white70,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
+                          const SizedBox(height: 12),
+                        ],
                         AppButton(
-                          label: l10n.screenShareRetry,
+                          label: _captureFailed
+                              ? l10n.screenShareRetry
+                              : l10n.screenSharePickSource,
                           onPressed: _requestCapture,
                         ),
                       ],
@@ -604,15 +636,17 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
                 )
               : VideoTrackRenderer(_previewVideo!, fit: VideoViewFit.cover),
         ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: _captureLoading ? null : _requestCapture,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: Text(l10n.screenShareChangeSource),
+        if (_previewVideo != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _captureLoading ? null : _requestCapture,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(l10n.screenShareChangeSource),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/comms/screen_share_thumbnails.dart';
 
 /// Static thumbnail of a single desktop source (screen or window):
@@ -11,6 +12,7 @@ class ScreenShareSourceThumbnail extends StatelessWidget {
     this.expand = false,
     this.size = 56.0,
     this.isSelected = false,
+    this.showLabel = true,
   });
 
   final DesktopCapturerSource source;
@@ -18,6 +20,10 @@ class ScreenShareSourceThumbnail extends StatelessWidget {
   final double size;
 
   final bool isSelected;
+
+  /// Whether the source name is drawn under the preview. Callers that already
+  /// label the source next to it (the row picker) turn it off.
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +56,7 @@ class ScreenShareSourceThumbnail extends StatelessWidget {
     final thumbnailBox = expand
         ? Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               child: thumbnail,
             ),
           )
@@ -58,29 +64,33 @@ class ScreenShareSourceThumbnail extends StatelessWidget {
             width: size,
             height: size * 9 / 16,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               child: thumbnail,
             ),
           );
 
-    return Column(
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         thumbnailBox,
-        const SizedBox(height: 6),
-        Text(
-          source.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: expand ? TextAlign.center : TextAlign.left,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+        if (showLabel) ...[
+          const SizedBox(height: 6),
+          Text(
+            source.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: expand ? TextAlign.center : TextAlign.left,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+            ),
           ),
-        ),
+        ],
       ],
     );
+
+    return expand ? content : SizedBox(width: size, child: content);
   }
 }

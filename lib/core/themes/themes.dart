@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'scrollbar_tokens.dart';
 
@@ -10,6 +10,14 @@ class AppColors {
   static const Color warning = Color(0xFFFFC857);
   static const Color danger = Color(0xFFE45757);
   static const Color info = Color(0xFF2D9CDB);
+}
+
+class AppRadius {
+  static const double xsm = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double bg = 16;
+  static const double lg = 24;
 }
 
 /// A named seed. Presets are hardcoded; [AppPalette.custom] is the hook for
@@ -191,21 +199,23 @@ class AppTheme {
         filled: true,
         fillColor: scheme.surfaceContainerHighest,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.bg),
           borderSide: BorderSide.none,
         ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           foregroundColor: scheme.onPrimary,
           backgroundColor: scheme.primary,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadius.bg),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         ),
@@ -219,7 +229,9 @@ class AppTheme {
         dragHandleColor: scheme.outline,
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.lg),
+          ),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -228,7 +240,7 @@ class AppTheme {
         elevation: 0,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),

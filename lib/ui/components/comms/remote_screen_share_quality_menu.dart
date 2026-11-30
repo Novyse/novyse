@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:livekit_client/livekit_client.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/l10n/l10n.dart';
@@ -24,6 +24,9 @@ class RemoteQualityOption {
     this.width,
   });
 
+  /// Whether there is anything to choose for [simulcasted] publications.
+  static bool canChooseQuality(bool? simulcasted) => simulcasted ?? true;
+
   /// Resolves the actual published qualities for a remote screen-share publication.
   /// Always includes 'auto' first, followed by the real published layers (e.g. 1080p, 720p, 480p).
   static List<RemoteQualityOption> resolveOptions({
@@ -31,11 +34,11 @@ class RemoteQualityOption {
     required AppLocalizations l10n,
   }) {
     final options = <RemoteQualityOption>[
-      RemoteQualityOption(
-        id: 'auto',
-        label: l10n.screenShareQualityAuto,
-      ),
+      RemoteQualityOption(id: 'auto', label: l10n.screenShareQualityAuto),
     ];
+
+    // Single-layer publication: nothing to cascade, no invented resolutions.
+    if (pub != null && !pub.simulcasted) return options;
 
     int? highH;
     int? medH;
@@ -122,29 +125,26 @@ class RemoteQualityOption {
 
       final (medQuality, lowQuality) = switch (topH) {
         >= 2160 => (
-            CommsMediaConstraints.video2k,
-            CommsMediaConstraints.video1080p
-          ),
+          CommsMediaConstraints.video2k,
+          CommsMediaConstraints.video1080p,
+        ),
         >= 1440 => (
-            CommsMediaConstraints.video1080p,
-            CommsMediaConstraints.video720p
-          ),
+          CommsMediaConstraints.video1080p,
+          CommsMediaConstraints.video720p,
+        ),
         >= 1080 => (
-            CommsMediaConstraints.video720p,
-            CommsMediaConstraints.video480p
-          ),
+          CommsMediaConstraints.video720p,
+          CommsMediaConstraints.video480p,
+        ),
         >= 720 => (
-            CommsMediaConstraints.video480p,
-            CommsMediaConstraints.video360p
-          ),
+          CommsMediaConstraints.video480p,
+          CommsMediaConstraints.video360p,
+        ),
         >= 480 => (
-            CommsMediaConstraints.video360p,
-            CommsMediaConstraints.video240p
-          ),
-        _ => (
-            CommsMediaConstraints.video720p,
-            CommsMediaConstraints.video480p
-          ),
+          CommsMediaConstraints.video360p,
+          CommsMediaConstraints.video240p,
+        ),
+        _ => (CommsMediaConstraints.video720p, CommsMediaConstraints.video480p),
       };
 
       highH = topH > 0 ? topH : 1080;
@@ -204,10 +204,7 @@ Future<void> showRemoteScreenShareQualityMenu({
   final l10n = AppLocalizations.of(context)!;
   final comms = ref.read(commsProvider.notifier);
   final pub = comms.findRemoteTrackPublication(trackSid);
-  final options = RemoteQualityOption.resolveOptions(
-    pub: pub,
-    l10n: l10n,
-  );
+  final options = RemoteQualityOption.resolveOptions(pub: pub, l10n: l10n);
   final current =
       ref.read(commsProvider).remoteScreenShareQualities[trackSid] ?? 'auto';
 

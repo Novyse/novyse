@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/ui/components/chat/chat_list_app_menu.dart';
 import 'package:novyse/ui/components/effects/progressive_opacity_background.dart';
@@ -17,6 +17,11 @@ class ChatListAppBar extends StatelessWidget {
     required this.onCloseSearch,
     required this.onNewChat,
     this.footer,
+    this.selecting = false,
+    this.selectedCount = 0,
+    this.selectedPinned = false,
+    this.onCloseSelection,
+    this.onTogglePinSelected,
   });
 
   final bool searching;
@@ -27,11 +32,67 @@ class ChatListAppBar extends StatelessWidget {
   final VoidCallback onCloseSearch;
   final VoidCallback onNewChat;
   final Widget? footer;
+  final bool selecting;
+  final int selectedCount;
+  final bool selectedPinned;
+  final VoidCallback? onCloseSelection;
+  final VoidCallback? onTogglePinSelected;
 
   @override
   Widget build(BuildContext context) {
     final Widget content;
-    if (searching) {
+    if (selecting) {
+      final l10n = AppLocalizations.of(context)!;
+
+      content = Row(
+        children: [
+          FloatingPill(
+            padding: FloatingConsts.iconPillPadding,
+            child: FloatingIconButton(
+              icon: const AppHugeIcon(icon: HugeIcons.strokeRoundedCancel01),
+              tooltip: l10n.cancel,
+              onPressed: onCloseSelection,
+            ),
+          ),
+          const SizedBox(width: FloatingConsts.pillSpacing),
+          Expanded(
+            child: FloatingPill(
+              radius: FloatingConsts.centralRadius,
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                FloatingConsts.barInset,
+                FloatingConsts.barInset,
+                FloatingConsts.barInset,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.selectedCount(selectedCount),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  FloatingIconButton(
+                    icon: AppHugeIcon(
+                      icon: selectedPinned
+                          ? HugeIcons.strokeRoundedPinOff
+                          : HugeIcons.strokeRoundedPin02,
+                    ),
+                    tooltip: selectedPinned ? l10n.unpin : l10n.pin,
+                    onPressed: onTogglePinSelected,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    } else if (searching) {
       final l10n = AppLocalizations.of(context)!;
       final hasQuery = searchController.text.isNotEmpty;
 

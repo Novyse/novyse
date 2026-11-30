@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:novyse/core/auth/qr_login_scanner.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
@@ -429,7 +430,7 @@ class _ScannerStatusCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Column(
@@ -523,14 +524,14 @@ class _ScannerOverlayPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final background = Path()..addRect(Offset.zero & size);
     final cutout = Path()
-      ..addRRect(RRect.fromRectAndRadius(window, const Radius.circular(24)));
+      ..addRRect(RRect.fromRectAndRadius(window, const Radius.circular(AppRadius.lg)));
     canvas.drawPath(
       Path.combine(PathOperation.difference, background, cutout),
       Paint()..color = Colors.black.withValues(alpha: 0.58),
     );
 
     canvas.drawRRect(
-      RRect.fromRectAndRadius(window, const Radius.circular(24)),
+      RRect.fromRectAndRadius(window, const Radius.circular(AppRadius.lg)),
       Paint()
         ..color = Colors.white.withValues(alpha: 0.35)
         ..style = PaintingStyle.stroke
