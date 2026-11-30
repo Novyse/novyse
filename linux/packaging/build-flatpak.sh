@@ -155,6 +155,10 @@ cat > "$TMP/app.yml" <<'YAML'
     .pub-cache/git/cache/packages-b342751d12bf48476b832db27399ed42cd2b5cae
   - git -C .pub-cache/git/cache/packages-b342751d12bf48476b832db27399ed42cd2b5cae
     remote set-url origin https://github.com/Novyse/packages.git
+  - git clone --mirror .pub-cache/git/webview_core-__WEBVIEW_COMMIT__
+    .pub-cache/git/cache/webview_core-__WEBVIEW_CACHE_HASH__
+  - git -C .pub-cache/git/cache/webview_core-__WEBVIEW_CACHE_HASH__
+    remote set-url origin __WEBVIEW_URL__
   - mkdir -p /app/bin
   - printf '%s\n' '#!/bin/sh' 'export RUSTUP_HOME=/var/lib/rustup' 'export CARGO_HOME=/run/build/novyse/cargo'
     'export CARGO_NET_OFFLINE=true' 'export RUSTUP_TOOLCHAIN=__RUST_VERSION__' 'if [ "$1" =
@@ -203,6 +207,10 @@ cat > "$TMP/app.yml" <<'YAML'
     url: https://github.com/Novyse/packages.git
     commit: __PACKAGES_COMMIT__
     dest: .pub-cache/git/packages-__PACKAGES_COMMIT__
+  - type: git
+    url: __WEBVIEW_URL__
+    commit: __WEBVIEW_COMMIT__
+    dest: .pub-cache/git/webview_core-__WEBVIEW_COMMIT__
 YAML
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
@@ -241,6 +249,35 @@ FLUTTER_OPAQUE_REF="$(awk '
   exit 1
 }
 sed -i "s/__PACKAGES_COMMIT__/$FLUTTER_OPAQUE_REF/g" "$TMP/app.yml"
+
+WEBVIEW_SOURCE="$(awk '
+  /^  webview_core:/ { found=1; next }
+  found && /^  [^ ]/ { exit }
+  found && /^    source:/ { gsub(/"/, "", $2); print $2; exit }
+' pubspec.lock)"
+if [[ "$WEBVIEW_SOURCE" == "git" ]]; then
+  WEBVIEW_URL="$(awk '
+    /^  webview_core:/ { found=1; next }
+    found && /^  [^ ]/ { exit }
+    found && /^      url:/ { gsub(/"/, "", $2); print $2; exit }
+  ' pubspec.lock)"
+  WEBVIEW_COMMIT="$(awk '
+    /^  webview_core:/ { found=1; next }
+    found && /^  [^ ]/ { exit }
+    found && /^      resolved-ref:/ { gsub(/"/, "", $2); print $2; exit }
+  ' pubspec.lock)"
+  [[ -n "$WEBVIEW_URL" && -n "$WEBVIEW_COMMIT" ]] || {
+    echo "ERROR: cannot read webview_core Git source from pubspec.lock" >&2
+    exit 1
+  }
+  WEBVIEW_CACHE_HASH="$(printf '%s' "$WEBVIEW_URL" | sha1sum | awk '{print $1}')"
+  sed -i "s|__WEBVIEW_URL__|$WEBVIEW_URL|g; \
+          s/__WEBVIEW_COMMIT__/$WEBVIEW_COMMIT/g; \
+          s/__WEBVIEW_CACHE_HASH__/$WEBVIEW_CACHE_HASH/g" "$TMP/app.yml"
+else
+  sed -i '/# __WEBVIEW_BEGIN__/,/# __WEBVIEW_END__/d' "$TMP/app.yml"
+fi
+
 SN_DIR="$PUB_CACHE_DIR/hosted/pub.dev/super_native_extensions-$SN_VERSION"
 FO_DIR="$PUB_CACHE_DIR/git/packages-$FLUTTER_OPAQUE_REF/auth-sdk/flutter/flutter_opaque"
 for f in "$SN_DIR/rust/Cargo.lock" "$FO_DIR/rust/Cargo.lock" \
