@@ -6,7 +6,6 @@ import 'comms_fullscreen_io_stub.dart'
     if (dart.library.io) 'comms_fullscreen_io.dart'
     as ioimpl;
 import 'comms_fullscreen_stub.dart'
-    // `dart.library.html` is false under Wasm; js_interop keeps web fullscreen live.
     if (dart.library.js_interop) 'comms_fullscreen_web.dart'
     as webimpl;
 

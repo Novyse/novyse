@@ -143,17 +143,14 @@ Future<void> showAppMenu({
     if (!completer.isCompleted) completer.complete();
   }
 
-  // Own the barrier GestureDetector so web HtmlElementViews (e.g. LiveKit
-  // tiles) cannot steal dismiss / menu pointer events.
   entry = OverlayEntry(
     builder: (entryContext) => PointerInterceptor(
       child: Stack(
         children: [
           Positioned.fill(
-            child: GestureDetector(
+            child: Listener(
               behavior: HitTestBehavior.opaque,
-              onTap: close,
-              onSecondaryTapUp: (_) => close(),
+              onPointerDown: (_) => close(),
               child: const SizedBox.expand(),
             ),
           ),
