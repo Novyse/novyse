@@ -2144,10 +2144,11 @@ packages:
   webview_core:
     dependency: "direct main"
     description:
-      name: webview_core
-      sha256: fd08e38644efef31932d73bf0b2e2ec0e5f76d37cedd26adc2de3df24f03f84e
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: main
+      resolved-ref: c998dca2328a90116d2c8d32a0c64481a3831722
+      url: "https://github.com/SamueleOrazioDurante/webview_core.git"
+    source: git
     version: "1.1.0"
   win32:
     dependency: transitive
