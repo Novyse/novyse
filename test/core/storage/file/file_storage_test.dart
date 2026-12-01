@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/storage/file/file.dart';
 import 'package:novyse/core/storage/file/playable_uri.dart';
 import 'package:novyse/core/storage/file/waveform_decoder_native.dart';
 import 'package:novyse/core/storage/file/waveform_generator.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -262,6 +265,155 @@ void main() {
       // Register transfer and cancel
       S3Adapter.cancel('test-uuid-non-existent');
       expect(S3Adapter.isActive('test-uuid-non-existent'), isFalse);
+    });
+  });
+
+  group('FileStorage isolation and lifecycle', () {
+    late Directory root;
+    final storage = FileStorage.instance;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('novyse_files_test');
+      storage
+        ..setCustomStoragePath(root.path)
+        ..setCurrentUser('user-1');
+    });
+
+    tearDown(() {
+      storage
+        ..setCustomStoragePath(null)
+        ..setCurrentUser(null);
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+
+    test('writes files under the current user folder', () async {
+      await storage.save.byBytes([1, 2, 3], 'photo.bin');
+
+      expect(File(p.join(root.path, 'user-1', 'photo.bin')).existsSync(), isTrue);
+      expect(File(p.join(root.path, 'photo.bin')).existsSync(), isFalse);
+      expect(await storage.getBytes('photo.bin'), [1, 2, 3]);
+    });
+
+    test('generates a key when none is given', () async {
+      final result = await storage.save.byBytes([1]);
+
+      expect(result.ref, isNotEmpty);
+      expect(await storage.exists(result.ref), isTrue);
+    });
+
+    test('rejects empty bytes', () async {
+      expect(storage.save.byBytes([]), throwsArgumentError);
+    });
+
+    test('copies an existing file with save.byUri', () async {
+      final source = File(p.join(root.path, 'source.txt'))
+        ..writeAsStringSync('hello');
+
+      final result = await storage.save.byUri(source.uri.toString(), 'copy.txt');
+
+      expect(result.size, 5);
+      expect(await storage.getBytes('copy.txt'), 'hello'.codeUnits);
+    });
+
+    test('save.byUri keeps the basename and overwrites', () async {
+      final first = File(p.join(root.path, 'a.txt'))..writeAsStringSync('one');
+      final second = File(p.join(root.path, 'b.txt'))..writeAsStringSync('two');
+
+      await storage.save.byUri(first.uri.toString());
+      final result = await storage.save.byUri(second.uri.toString(), 'a.txt');
+
+      expect(result.ref, 'a.txt');
+      expect(await storage.getBytes('a.txt'), 'two'.codeUnits);
+    });
+
+    test('save.byUri rejects empty and missing sources', () async {
+      expect(storage.save.byUri(''), throwsArgumentError);
+      expect(
+        storage.save.byUri(p.join(root.path, 'missing.txt')),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+
+    test('read resolves references, paths and file uris', () async {
+      await storage.save.byBytes([1], 'a.bin');
+      final file = File(p.join(root.path, 'abs.txt'))..writeAsStringSync('x');
+
+      final fromRef = await storage.read('a.bin');
+      expect(fromRef, startsWith('file://'));
+      expect(File.fromUri(Uri.parse(fromRef!)).existsSync(), isTrue);
+
+      expect(await storage.read(file.path), file.uri.toString());
+      expect(await storage.read('file://${file.path}'), file.uri.toString());
+    });
+
+    test('read reports empty, missing and missing-path references', () async {
+      expect(await storage.read(''), isNull);
+      expect(await storage.read('missing.bin'), isNull);
+      expect(await storage.read(p.join(root.path, 'nope.txt')), isNull);
+    });
+
+    test('getBytes reads paths and reports failures', () async {
+      final file = File(p.join(root.path, 'abs.bin'))..writeAsBytesSync([7]);
+
+      expect(await storage.getBytes(file.path), [7]);
+      expect(await storage.getBytes(''), isNull);
+      expect(await storage.getBytes('missing.bin'), isNull);
+      expect(storage.getBytesSync('missing.bin'), isNull);
+    });
+
+    test('getSize reports empty and missing references', () async {
+      expect(await storage.getSize(''), isNull);
+      expect(await storage.getSize('missing.bin'), isNull);
+    });
+
+    test('delete reports empty and missing references', () async {
+      expect(await storage.delete(''), isFalse);
+      expect(await storage.delete('missing.bin'), isFalse);
+    });
+
+    test('scopes the files to the current user', () async {
+      await storage.save.byBytes([1], 'shared.bin');
+      expect(await storage.exists('shared.bin'), isTrue);
+
+      storage.setCurrentUser('user-2');
+      expect(await storage.exists('shared.bin'), isFalse);
+      expect(storage.currentUserUUID, 'user-2');
+
+      storage.setCurrentUser('user-1');
+      expect(await storage.exists('shared.bin'), isTrue);
+      expect(storage.currentUserUUID, 'user-1');
+    });
+
+    test('clearForUser removes only that account folder', () async {
+      await storage.save.byBytes([1], 'mine.bin');
+      storage.setCurrentUser('user-2');
+      await storage.save.byBytes([2], 'theirs.bin');
+      storage.setCurrentUser('user-1');
+
+      await storage.clearForUser('user-2');
+
+      expect(storage.currentUserUUID, 'user-1');
+      expect(await storage.exists('mine.bin'), isTrue);
+      expect(
+        File(p.join(root.path, 'user-2', 'theirs.bin')).existsSync(),
+        isFalse,
+      );
+    });
+
+    test('clearAll empties the current scope but keeps the folder', () async {
+      await storage.save.byBytes([1], 'a.bin');
+
+      await storage.clearAll();
+
+      expect(await storage.exists('a.bin'), isFalse);
+      expect(Directory(p.join(root.path, 'user-1')).existsSync(), isTrue);
+    });
+
+    test('the provider exposes the singleton', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(container.read(fileStorageProvider), same(FileStorage.instance));
     });
   });
 }
