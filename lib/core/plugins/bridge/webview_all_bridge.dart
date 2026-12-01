@@ -35,6 +35,9 @@ class WebViewAllPluginBridge extends PluginBridge {
     instanceId: instanceId,
   );
 
+  /// The sandbox widget, created once per controller.
+  WebViewWidget? _sandbox;
+
   bool _disposed = false;
 
   /// True once the plugin has called the host at least once: before that the
@@ -114,6 +117,7 @@ class WebViewAllPluginBridge extends PluginBridge {
     if (_disposed || controller == null) return const SizedBox.shrink();
 
     final build = _pendingBuild;
+    final sandbox = _sandbox ??= WebViewWidget(controller: controller);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -128,7 +132,7 @@ class WebViewAllPluginBridge extends PluginBridge {
           });
         }
 
-        return WebViewWidget(controller: controller);
+        return sandbox;
       },
     );
   }
