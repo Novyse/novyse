@@ -6,6 +6,68 @@ import 'package:novyse/ui/components/responsiveOverlay/responsive_overlay.dart';
 
 enum _MenuLevel { main, formatting }
 
+/// Body of the link dialog. It owns its controller so the field survives the
+/// dismiss animation: disposing it right after `show` returns would make the
+/// still-visible TextField use a disposed controller.
+class _LinkDialog extends StatefulWidget {
+  const _LinkDialog({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  State<_LinkDialog> createState() => _LinkDialogState();
+}
+
+class _LinkDialogState extends State<_LinkDialog> {
+  final TextEditingController _url = TextEditingController();
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _url,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: widget.l10n.linkUrlHint,
+            labelText: 'URL',
+          ),
+          keyboardType: TextInputType.url,
+          onSubmitted: (value) => navigator.pop(value.trim()),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: widget.l10n.cancel,
+                onPressed: () => navigator.pop(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppButton(
+                label: widget.l10n.apply,
+                onPressed: () => navigator.pop(_url.text.trim()),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 /// A rich context selection toolbar with an encapsulated formatting submenu for Desktop/Web,
 /// and flat formatting options directly for Mobile.
 class ChatContextMenu extends StatefulWidget {
@@ -101,53 +163,13 @@ class _ChatContextMenuState extends State<ChatContextMenu> {
         ? text.substring(selection.start, selection.end)
         : '';
 
-    final urlController = TextEditingController();
     final l10n = AppLocalizations.of(context)!;
 
     final url = await ResponsiveOverlay.show<String>(
       context: context,
       title: l10n.formatLink,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: urlController,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: l10n.linkUrlHint,
-              labelText: 'URL',
-            ),
-            keyboardType: TextInputType.url,
-            onSubmitted: (value) =>
-                Navigator.of(context, rootNavigator: true).pop(value.trim()),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: l10n.cancel,
-                  onPressed: () =>
-                      Navigator.of(context, rootNavigator: true).pop(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AppButton(
-                  label: l10n.apply,
-                  onPressed: () => Navigator.of(
-                    context,
-                    rootNavigator: true,
-                  ).pop(urlController.text.trim()),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      child: _LinkDialog(l10n: l10n),
     );
-    urlController.dispose();
 
     if (url != null && url.isNotEmpty) {
       final linkText = selectedText.isNotEmpty ? selectedText : url;
