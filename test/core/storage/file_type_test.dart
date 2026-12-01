@@ -155,6 +155,22 @@ void main() {
     });
   });
 
+  group('isGifFileName', () {
+    test('matches the gif extension regardless of casing', () {
+      expect(isGifFileName('face.gif'), isTrue);
+      expect(isGifFileName('FACE.GIF'), isTrue);
+      expect(isGifFileName('/tmp/dir/anim.Gif'), isTrue);
+    });
+
+    test('ignores other extensions and names without one', () {
+      expect(isGifFileName('face.png'), isFalse);
+      expect(isGifFileName('gif'), isFalse);
+      expect(isGifFileName('a.gif.png'), isFalse);
+      expect(isGifFileName('file.'), isFalse);
+      expect(isGifFileName(''), isFalse);
+    });
+  });
+
   group('extensionFromMime', () {
     test('resolves a known extension', () {
       expect(extensionFromMime('image/png'), 'png');

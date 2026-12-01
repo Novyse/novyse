@@ -65,6 +65,7 @@ dependencies:
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
   mime: ^2.1.0
+  image: ^4.10.1
   photo_view: ^0.15.0
   open_file: ^4.0.0
   hugeicons: ^1.1.7
@@ -106,8 +107,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  # Used by tool/gen_launcher_icons.dart (pure-Dart icon compositor).
-  image: ^4.10.1
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

@@ -172,6 +172,13 @@ String getMimeTypeByName(String fileName, {List<int>? headerBytes}) {
   return mime.lookupMimeType(path, headerBytes: headerBytes) ?? defaultMimeType;
 }
 
+/// True when [name] ends with a GIF extension.
+bool isGifFileName(String name) {
+  final dot = name.lastIndexOf('.');
+  if (dot < 0 || dot == name.length - 1) return false;
+  return name.substring(dot + 1).trim().toLowerCase() == 'gif';
+}
+
 /// True when [mimeType]/[name] identify audio, voice or video content.
 bool isMediaFile({String? mimeType, String? name}) {
   final fileName = name ?? '';

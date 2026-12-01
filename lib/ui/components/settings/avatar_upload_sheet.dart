@@ -117,15 +117,22 @@ class _AvatarUploadSheetState extends ConsumerState<AvatarUploadSheet> {
     setState(() => _uploading = true);
     final PickedFileAsset cropped;
     try {
-      final bytesOut = await cropImageBytes(
-        Uint8List.fromList(bytes),
-        selection.normalized,
-      );
+      final isGif = isGifFileName(file.name);
+      final bytesOut = isGif
+          ? await cropGifBytes(Uint8List.fromList(bytes), selection.normalized)
+          : await cropImageBytes(
+              Uint8List.fromList(bytes),
+              selection.normalized,
+            );
+      if (bytesOut == null) {
+        throw StateError('Crop produced no image bytes.');
+      }
+      final extension = isGif ? 'gif' : 'png';
       cropped = PickedFileAsset(
-        name: croppedFileName(file.name),
+        name: croppedFileName(file.name, extension: extension),
         size: bytesOut.length,
         bytes: bytesOut,
-        extension: 'png',
+        extension: extension,
       );
     } catch (_) {
       if (!mounted) return;
@@ -233,6 +240,7 @@ class _AvatarUploadSheetState extends ConsumerState<AvatarUploadSheet> {
             child: Avatar(
               uuid: user?.profilePictureUUID,
               name: displayName,
+              seedKey: user?.uuid,
               size: 120,
             ),
           ),

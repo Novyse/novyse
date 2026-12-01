@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -69,6 +70,8 @@ class _ImageCropGuideState extends State<ImageCropGuide> {
   static const double _hitSlop = 10;
 
   ui.Image? _image;
+  ui.Codec? _codec;
+  Timer? _frameTimer;
   Rect? _crop;
   int _loadGeneration = 0;
   ImageCropHandle? _drag;
@@ -97,33 +100,73 @@ class _ImageCropGuideState extends State<ImageCropGuide> {
 
   @override
   void dispose() {
-    _image?.dispose();
+    _releaseFrames();
     super.dispose();
+  }
+
+  void _releaseFrames() {
+    _frameTimer?.cancel();
+    _frameTimer = null;
+    _image?.dispose();
+    _image = null;
+    _codec?.dispose();
+    _codec = null;
   }
 
   Future<void> _load() async {
     final generation = ++_loadGeneration;
     final bytes = widget.bytes;
+    _frameTimer?.cancel();
     try {
       final codec = await ui.instantiateImageCodec(bytes);
       final frame = await codec.getNextFrame();
-      codec.dispose();
       if (!mounted || generation != _loadGeneration) {
         frame.image.dispose();
+        codec.dispose();
         return;
       }
-      _image?.dispose();
+      _releaseFrames();
+      _codec = codec;
       _image = frame.image;
       _resetCrop();
+      _scheduleFrame(frame.duration);
     } catch (_) {
       if (!mounted || generation != _loadGeneration) return;
-      _image?.dispose();
-      setState(() {
-        _image = null;
-        _crop = null;
-      });
+      _releaseFrames();
+      setState(() => _crop = null);
       widget.onError?.call();
     }
+  }
+
+  /// Keeps an animated image (GIF, animated WebP) playing while the guide is
+  /// open, so the crop is chosen on the real animation and not on frame one.
+  void _scheduleFrame(Duration duration) {
+    _frameTimer?.cancel();
+    final codec = _codec;
+    if (codec == null || codec.frameCount <= 1) return;
+    final delay = duration > Duration.zero
+        ? duration
+        : const Duration(milliseconds: 100);
+    _frameTimer = Timer(delay, _showNextFrame);
+  }
+
+  Future<void> _showNextFrame() async {
+    final codec = _codec;
+    if (!mounted || codec == null) return;
+    final generation = _loadGeneration;
+    final ui.FrameInfo frame;
+    try {
+      frame = await codec.getNextFrame();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || generation != _loadGeneration) {
+      frame.image.dispose();
+      return;
+    }
+    _image?.dispose();
+    setState(() => _image = frame.image);
+    _scheduleFrame(frame.duration);
   }
 
   void _resetCrop() {

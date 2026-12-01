@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
@@ -166,9 +167,8 @@ void main() {
           ),
           // The file itself is irrelevant here: only the remove action
           // is exercised, so the URI resolves to nothing.
-          profilePictureUriProvider(
-            'banner-1',
-          ).overrideWith((ref) async => null),
+          profilePictureUriProvider('banner-1')
+              .overrideWith((ref) async => null),
         ],
         child: MaterialApp(
           localizationsDelegates: localizationsDelegates,
@@ -214,15 +214,9 @@ void main() {
       ProviderScope(
         overrides: [
           localUserProvider.overrideWithValue(
-            const UserModel(
-              uuid: 'u1',
-              name: 'Ada',
-              cardPictureUUID: 'card-1',
-            ),
+            const UserModel(uuid: 'u1', name: 'Ada', cardPictureUUID: 'card-1'),
           ),
-          profilePictureUriProvider(
-            'card-1',
-          ).overrideWith((ref) async => null),
+          profilePictureUriProvider('card-1').overrideWith((ref) async => null),
         ],
         child: MaterialApp(
           localizationsDelegates: localizationsDelegates,
@@ -327,6 +321,69 @@ void main() {
     frame.image.dispose();
   });
 
+  testWidgets('a GIF avatar is cropped frame by frame and stays a GIF', (
+    tester,
+  ) async {
+    PickedFileAsset? uploaded;
+    final gif = Uint8List.fromList(_animatedGif());
+    final image = PickedFileAsset(
+      name: 'face.gif',
+      size: gif.length,
+      bytes: gif,
+      extension: 'gif',
+    );
+
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showAvatarUploadSheet(
+                context,
+                pickImage: () async => image,
+                uploadImage: (asset) async {
+                  uploaded = asset;
+                  return true;
+                },
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Choose image'));
+    await tester.pump();
+    await tester.runAsync(_flushImages);
+    await tester.pump();
+
+    // A GIF goes through the cropper like any other image.
+    expect(find.byType(ImageCropGuide), findsOneWidget);
+    expect(find.text('face.gif'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Upload'));
+    await tester.tap(find.text('Upload'));
+    await tester.pump();
+    await tester.runAsync(_flushImages);
+    await tester.pump();
+    await tester.runAsync(_flushImages);
+    await tester.pump();
+
+    expect(uploaded?.name, 'face.gif');
+    final cropped = img.decodeGif(Uint8List.fromList(uploaded!.bytes!));
+    expect(cropped, isNotNull);
+    // Same format as the source, cropped to the square guide (4×2 → 2×2).
+    expect(cropped!.width, 2);
+    expect(cropped.height, 2);
+    expect(cropped.numFrames, 2);
+    expect(cropped.frames[0].frameDuration, 80);
+    expect(cropped.frames[1].frameDuration, 120);
+  });
+
   testWidgets('a file past the size limit cannot be uploaded', (tester) async {
     var uploads = 0;
     final image = PickedFileAsset(
@@ -367,6 +424,18 @@ void main() {
     expect(find.text('Change avatar'), findsOneWidget);
     expect(find.textContaining('Maximum allowed'), findsOneWidget);
   });
+}
+
+/// A 4×2 animated GIF: two frames with different colors and durations.
+Uint8List _animatedGif() {
+  final first = img.Image(width: 4, height: 2);
+  img.fill(first, color: img.ColorRgb8(255, 0, 0));
+  first.frameDuration = 80;
+  final second = img.Image(width: 4, height: 2);
+  img.fill(second, color: img.ColorRgb8(0, 0, 255));
+  second.frameDuration = 120;
+  first.addFrame(second);
+  return Uint8List.fromList(img.encodeGif(first));
 }
 
 /// Keeps the test from importing the service just for the byte ceiling.
