@@ -230,6 +230,7 @@ class _MentionBarState extends ConsumerState<MentionBar> {
                           Avatar(
                             uuid: member.profilePictureUUID,
                             name: member.displayName,
+                            seedKey: member.uuid,
                             size: avatarSize,
                           ),
                           const SizedBox(

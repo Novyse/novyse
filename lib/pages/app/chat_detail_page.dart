@@ -434,7 +434,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
         subtitle: subtitleText,
         subtitleHighlighted: chat.type == 'DM' && metadata.isOnline,
         avatarUuid: metadata.profilePictureUUID,
-        seedKey: chatUUID,
+        seedKey: metadata.avatarSeed,
         isOnline: metadata.isOnline,
         isSavedMessages: metadata.isSavedMessages,
         chatType: chat.type,

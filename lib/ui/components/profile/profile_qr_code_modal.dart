@@ -14,6 +14,7 @@ Future<void> showProfileQrCodeModal(
   BuildContext context, {
   required String username,
   String? profilePictureUUID,
+  String? seedKey,
 }) {
   return ResponsiveOverlay.show<void>(
     context: context,
@@ -21,15 +22,21 @@ Future<void> showProfileQrCodeModal(
     child: _ProfileQrCodeBody(
       username: username,
       profilePictureUUID: profilePictureUUID,
+      seedKey: seedKey,
     ),
   );
 }
 
 class _ProfileQrCodeBody extends StatefulWidget {
-  const _ProfileQrCodeBody({required this.username, this.profilePictureUUID});
+  const _ProfileQrCodeBody({
+    required this.username,
+    this.profilePictureUUID,
+    this.seedKey,
+  });
 
   final String username;
   final String? profilePictureUUID;
+  final String? seedKey;
 
   @override
   State<_ProfileQrCodeBody> createState() => _ProfileQrCodeBodyState();
@@ -68,6 +75,7 @@ class _ProfileQrCodeBodyState extends State<_ProfileQrCodeBody> {
         Avatar(
           uuid: widget.profilePictureUUID,
           name: widget.username,
+          seedKey: widget.seedKey,
           size: 80,
           isOnline: false,
         ),

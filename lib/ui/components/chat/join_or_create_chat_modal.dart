@@ -156,7 +156,7 @@ class _JoinOrCreateChatModalState extends ConsumerState<JoinOrCreateChatModal> {
               Avatar(
                 uuid: chat.profilePictureUUID,
                 name: chat.name,
-                seedKey: chat.uuid.isNotEmpty ? chat.uuid : chat.name,
+                seedKey: chat.uuid,
                 size: 84,
                 type: chat.type,
               ),

@@ -98,7 +98,7 @@ class OverviewMemberRow extends StatelessWidget {
             Avatar(
               uuid: pfp,
               name: name,
-              seedKey: uuid ?? name,
+              seedKey: uuid,
               size: 44,
               isOnline: isOnline,
               type: 'USER',
@@ -181,7 +181,7 @@ class OverviewMemberRow extends StatelessWidget {
           Avatar(
             uuid: user?.profilePictureUUID,
             name: name,
-            seedKey: uuid.isNotEmpty ? uuid : name,
+            seedKey: uuid,
             size: 64,
             isOnline: user?.isOnline == true,
             type: 'USER',

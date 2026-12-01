@@ -7,6 +7,7 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/ui/components/avatar/avatar.dart';
 import 'package:novyse/ui/components/chat/chat_list_item.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
@@ -112,6 +113,7 @@ void main() {
 
     expect(find.text('Alice'), findsOneWidget);
     expect(find.textContaining('Ci vediamo dopo!'), findsOneWidget);
+    expect(tester.widget<Avatar>(find.byType(Avatar)).seedKey, 'user-alice');
   });
 
   testWidgets(

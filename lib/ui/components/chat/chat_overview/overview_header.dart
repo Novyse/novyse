@@ -39,7 +39,7 @@ class OverviewHeaderBlock extends StatelessWidget {
         Avatar(
           uuid: metadata.profilePictureUUID,
           name: metadata.name,
-          seedKey: chat.uuid,
+          seedKey: metadata.avatarSeed,
           size: 104,
           isOnline: metadata.isOnline,
           isSavedMessages: metadata.isSavedMessages,

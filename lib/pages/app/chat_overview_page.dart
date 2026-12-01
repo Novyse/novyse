@@ -330,7 +330,7 @@ class _ChatOverviewPageState extends ConsumerState<ChatOverviewPage> {
                 subtitle: appBarSubtitle,
                 subtitleHighlighted: appBarSubtitleHighlighted,
                 avatarUuid: metadata.profilePictureUUID,
-                seedKey: widget.chatUUID,
+                seedKey: metadata.avatarSeed,
                 isOnline: metadata.isOnline,
                 isSavedMessages: metadata.isSavedMessages,
                 chatType: chat.type,

@@ -18,6 +18,7 @@ class ResolvedChatMetadata {
   final bool isOnline;
   final bool isSavedMessages;
   final String? otherUserUUID;
+  final String? avatarSeed;
 
   const ResolvedChatMetadata({
     required this.name,
@@ -25,6 +26,7 @@ class ResolvedChatMetadata {
     this.isOnline = false,
     this.isSavedMessages = false,
     this.otherUserUUID,
+    required this.avatarSeed,
   });
 }
 
@@ -49,6 +51,7 @@ ResolvedChatMetadata resolveChatMetadata({
         isOnline: false,
         isSavedMessages: true,
         otherUserUUID: localUserUUID,
+        avatarSeed: localUserUUID,
       );
     }
 
@@ -72,6 +75,7 @@ ResolvedChatMetadata resolveChatMetadata({
       isOnline: otherUser?.isOnline == true,
       isSavedMessages: false,
       otherUserUUID: otherUUID,
+      avatarSeed: otherUUID,
     );
   }
 
@@ -91,6 +95,7 @@ ResolvedChatMetadata resolveChatMetadata({
     profilePictureUUID: chat.profilePictureUUID,
     isOnline: false,
     isSavedMessages: false,
+    avatarSeed: chat.uuid,
   );
 }
 
@@ -212,7 +217,7 @@ class ChatListItem extends ConsumerWidget {
                   Avatar(
                     uuid: metadata.profilePictureUUID,
                     name: metadata.name,
-                    seedKey: chat.uuid.isNotEmpty ? chat.uuid : metadata.name,
+                    seedKey: metadata.avatarSeed,
                     size: 48,
                     isOnline: metadata.isOnline,
                     isSavedMessages: metadata.isSavedMessages,

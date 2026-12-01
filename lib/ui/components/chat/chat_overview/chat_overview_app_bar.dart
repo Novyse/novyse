@@ -23,7 +23,7 @@ class ChatOverviewAppBar extends StatelessWidget {
   final String subtitle;
   final bool subtitleHighlighted;
   final String? avatarUuid;
-  final String seedKey;
+  final String? seedKey;
   final bool isOnline;
   final bool isSavedMessages;
   final String? chatType;

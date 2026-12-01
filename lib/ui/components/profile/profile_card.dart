@@ -223,6 +223,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
                     child: _QrButton(
                       username: rawHandle,
                       profilePictureUUID: localUser?.profilePictureUUID,
+                      seedKey: localUser?.uuid,
                     ),
                   ),
                   Positioned(
@@ -231,6 +232,7 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
                     child: Avatar(
                       uuid: localUser?.profilePictureUUID,
                       name: displayName,
+                      seedKey: localUser?.uuid,
                       size: _kAvatarSize,
                       isOnline: false,
                     ),
@@ -327,10 +329,15 @@ class _ProfileName extends StatelessWidget {
 }
 
 class _QrButton extends StatelessWidget {
-  const _QrButton({required this.username, this.profilePictureUUID});
+  const _QrButton({
+    required this.username,
+    this.profilePictureUUID,
+    this.seedKey,
+  });
 
   final String username;
   final String? profilePictureUUID;
+  final String? seedKey;
 
   @override
   Widget build(BuildContext context) {
@@ -344,6 +351,7 @@ class _QrButton extends StatelessWidget {
           context,
           username: username,
           profilePictureUUID: profilePictureUUID,
+          seedKey: seedKey,
         ),
         child: const Padding(
           padding: EdgeInsets.all(8),

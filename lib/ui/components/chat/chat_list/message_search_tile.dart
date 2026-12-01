@@ -29,14 +29,16 @@ class MessageSearchTile extends ConsumerWidget {
     final userState = ref.watch(userStoreProvider);
     final users = userState.users;
 
-    final chatName = chat == null
-        ? l10n.chatUnknown
+    final metadata = chat == null
+        ? null
         : resolveChatMetadata(
             chat: chat,
             localUserUUID: userState.localUserUUID,
             users: users,
             l10n: l10n,
-          ).name;
+          );
+    final chatName = metadata?.name ?? l10n.chatUnknown;
+    final seedKey = metadata?.avatarSeed ?? chatUUID;
 
     final senderUUID = result['senderUUID']?.toString() ?? '';
     final senderDisplay = users[senderUUID]?.displayName.trim() ?? '';
@@ -64,7 +66,7 @@ class MessageSearchTile extends ConsumerWidget {
               Avatar(
                 uuid: chat?.profilePictureUUID,
                 name: chatName,
-                seedKey: chatUUID.isNotEmpty ? chatUUID : chatName,
+                seedKey: seedKey,
                 size: 44,
                 type: chat?.type,
               ),

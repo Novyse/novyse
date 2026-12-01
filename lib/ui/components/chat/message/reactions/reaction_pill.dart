@@ -83,7 +83,7 @@ class ReactionPill extends ConsumerWidget {
                               child: Avatar(
                                 uuid: user?.profilePictureUUID,
                                 name: user?.name,
-                                seedKey: user?.uuid ?? displayedAvatars[i],
+                                seedKey: displayedAvatars[i],
                                 size: 14,
                               ),
                             );
