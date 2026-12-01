@@ -471,7 +471,6 @@ class _CommsUserCardState extends ConsumerState<CommsUserCard> {
       widget.isFullScreen ? 0 : _tileRadius,
     );
 
-
     if (isCommsConnected) _sandboxStarted = true;
     final showSandbox = _sandboxStarted;
 
@@ -524,7 +523,6 @@ class _CommsUserCardState extends ConsumerState<CommsUserCard> {
                               onCommand: (command) {
                                 final comms = ref.read(commsProvider.notifier);
 
-
                                 switch (command.kind) {
                                   case ActivityCommandKind.fullscreen:
                                     comms.setFullscreen(widget.tile.id);
@@ -563,29 +561,31 @@ class _CommsUserCardState extends ConsumerState<CommsUserCard> {
                         Positioned(
                           left: 10,
                           bottom: 10,
-                          child: AnimatedOpacity(
-                            opacity: widget.isFullScreen
-                                ? controlsOpacity
-                                : 1.0,
-                            duration: const Duration(milliseconds: 150),
-                            child: FloatingPill(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 7,
-                              ),
-                              enforceMinSize: false,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 160,
+                          child: IgnorePointer(
+                            child: AnimatedOpacity(
+                              opacity: widget.isFullScreen
+                                  ? controlsOpacity
+                                  : 1.0,
+                              duration: const Duration(milliseconds: 150),
+                              child: FloatingPill(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
                                 ),
-                                child: Text(
-                                  badgeLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: colorScheme.onSurface,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                                enforceMinSize: false,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 160,
+                                  ),
+                                  child: Text(
+                                    badgeLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: colorScheme.onSurface,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ),
                               ),
