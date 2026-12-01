@@ -247,8 +247,8 @@ class _CommsMembersLayoutState extends ConsumerState<CommsMembersLayout> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final totalElements = visibleTiles.length;
-        final availableWidth = constraints.maxWidth;
-        final availableHeight = constraints.maxHeight;
+        final availableWidth = math.max(0.0, constraints.maxWidth);
+        final availableHeight = math.max(0.0, constraints.maxHeight);
 
         final isPortrait = availableHeight > availableWidth;
 
@@ -278,9 +278,14 @@ class _CommsMembersLayoutState extends ConsumerState<CommsMembersLayout> {
         }
 
         const margin = 8.0;
-        final cellWidth =
-            (availableWidth - (numColumns + 1) * margin) / numColumns;
-        final cellHeight = (availableHeight - (numRows + 1) * margin) / numRows;
+        final cellWidth = math.max(
+          0.0,
+          (availableWidth - (numColumns + 1) * margin) / numColumns,
+        );
+        final cellHeight = math.max(
+          0.0,
+          (availableHeight - (numRows + 1) * margin) / numRows,
+        );
 
         // Keep 16:9 aspect ratio or adapt to fill nicely
         const cardAspectRatio = 16 / 9;
@@ -303,14 +308,20 @@ class _CommsMembersLayoutState extends ConsumerState<CommsMembersLayout> {
                     spacing: margin,
                     runSpacing: margin,
                     children: visibleTiles.map((tile) {
+                      final minWidth = math.min(140.0, availableWidth);
+                      final minHeight = math.min(100.0, availableHeight);
+
                       final baseWidth = targetWidth.clamp(
-                        math.min(140.0, availableWidth),
-                        math.max(1.0, availableWidth),
+                        minWidth,
+                        math.max(minWidth, availableWidth),
                       );
 
                       return SizedBox(
                         width: baseWidth.toDouble(),
-                        height: targetHeight.clamp(100.0, availableHeight),
+                        height: targetHeight.clamp(
+                          minHeight,
+                          math.max(minHeight, availableHeight),
+                        ),
                         child: CommsUserCard(
                           key: ValueKey(tile.id),
                           tile: tile,

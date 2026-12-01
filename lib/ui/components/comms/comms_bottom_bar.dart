@@ -144,107 +144,112 @@ class CommsBottomBar extends ConsumerWidget {
 
     return FloatingPill(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 1. Microphone toggle
-          _buildControlButton(
-            icon: commsState.isAudioEnabled
-                ? HugeIcons.strokeRoundedMic02
-                : HugeIcons.strokeRoundedMicOff02,
-            tooltip: commsState.isAudioEnabled
-                ? l10n.commsMuteMic
-                : l10n.commsUnmuteMic,
-            backgroundColor: !commsState.isAudioEnabled
-                ? status.danger
-                : idleBg,
-            iconColor: !commsState.isAudioEnabled ? Colors.white : idleIcon,
-            onPressed: controller.toggleAudio,
-          ),
-          const SizedBox(width: 8),
-
-          // 2. Camera toggle
-          _buildControlButton(
-            icon: commsState.isVideoEnabled
-                ? HugeIcons.strokeRoundedVideo02
-                : HugeIcons.strokeRoundedVideoOff,
-            tooltip: commsState.isVideoEnabled
-                ? l10n.commsTurnOffCamera
-                : l10n.commsTurnOnCamera,
-            backgroundColor: commsState.isVideoEnabled
-                ? scheme.primary
-                : idleBg,
-            iconColor: commsState.isVideoEnabled ? scheme.onPrimary : idleIcon,
-            onPressed: controller.toggleVideo,
-          ),
-          const SizedBox(width: 8),
-
-          // 3. Speaker Output (Deafen) toggle
-          _buildControlButton(
-            icon: commsState.isAudioOutputEnabled
-                ? HugeIcons.strokeRoundedVolumeHigh
-                : HugeIcons.strokeRoundedVolumeOff,
-            tooltip: commsState.isAudioOutputEnabled
-                ? l10n.commsDeafen
-                : l10n.commsUndeafen,
-            backgroundColor: !commsState.isAudioOutputEnabled
-                ? status.danger
-                : idleBg,
-            iconColor: !commsState.isAudioOutputEnabled
-                ? Colors.white
-                : idleIcon,
-            onPressed: controller.toggleAudioOutput,
-          ),
-          const SizedBox(width: 8),
-
-          // 4. Screen share
-          _buildControlButton(
-            icon: HugeIcons.strokeRoundedComputerScreenShare,
-            tooltip: l10n.commsShareScreen,
-            backgroundColor: idleBg,
-            iconColor: idleIcon,
-            onPressed: () => ScreenShareActions.startShareFlow(context, ref),
-          ),
-          const SizedBox(width: 8),
-
-          // 5. Activities: the store of the plugins
-          if (!readOnly) ...[
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 1. Microphone toggle
             _buildControlButton(
-              icon: HugeIcons.strokeRoundedPuzzle,
-              tooltip: l10n.activitiesOpenStore,
-              backgroundColor: idleBg,
-              iconColor: idleIcon,
-              onPressed: () => unawaited(PluginStoreSheet.show(context)),
+              icon: commsState.isAudioEnabled
+                  ? HugeIcons.strokeRoundedMic02
+                  : HugeIcons.strokeRoundedMicOff02,
+              tooltip: commsState.isAudioEnabled
+                  ? l10n.commsMuteMic
+                  : l10n.commsUnmuteMic,
+              backgroundColor: !commsState.isAudioEnabled
+                  ? status.danger
+                  : idleBg,
+              iconColor: !commsState.isAudioEnabled ? Colors.white : idleIcon,
+              onPressed: controller.toggleAudio,
             ),
             const SizedBox(width: 8),
+
+            // 2. Camera toggle
+            _buildControlButton(
+              icon: commsState.isVideoEnabled
+                  ? HugeIcons.strokeRoundedVideo02
+                  : HugeIcons.strokeRoundedVideoOff,
+              tooltip: commsState.isVideoEnabled
+                  ? l10n.commsTurnOffCamera
+                  : l10n.commsTurnOnCamera,
+              backgroundColor: commsState.isVideoEnabled
+                  ? scheme.primary
+                  : idleBg,
+              iconColor: commsState.isVideoEnabled
+                  ? scheme.onPrimary
+                  : idleIcon,
+              onPressed: controller.toggleVideo,
+            ),
+            const SizedBox(width: 8),
+
+            // 3. Speaker Output (Deafen) toggle
+            _buildControlButton(
+              icon: commsState.isAudioOutputEnabled
+                  ? HugeIcons.strokeRoundedVolumeHigh
+                  : HugeIcons.strokeRoundedVolumeOff,
+              tooltip: commsState.isAudioOutputEnabled
+                  ? l10n.commsDeafen
+                  : l10n.commsUndeafen,
+              backgroundColor: !commsState.isAudioOutputEnabled
+                  ? status.danger
+                  : idleBg,
+              iconColor: !commsState.isAudioOutputEnabled
+                  ? Colors.white
+                  : idleIcon,
+              onPressed: controller.toggleAudioOutput,
+            ),
+            const SizedBox(width: 8),
+
+            // 4. Screen share
+            _buildControlButton(
+              icon: HugeIcons.strokeRoundedComputerScreenShare,
+              tooltip: l10n.commsShareScreen,
+              backgroundColor: idleBg,
+              iconColor: idleIcon,
+              onPressed: () => ScreenShareActions.startShareFlow(context, ref),
+            ),
+            const SizedBox(width: 8),
+
+            // 5. Activities: the store of the plugins
+            if (!readOnly) ...[
+              _buildControlButton(
+                icon: HugeIcons.strokeRoundedPuzzle,
+                tooltip: l10n.activitiesOpenStore,
+                backgroundColor: idleBg,
+                iconColor: idleIcon,
+                onPressed: () => unawaited(PluginStoreSheet.show(context)),
+              ),
+              const SizedBox(width: 8),
+            ],
+
+            // 6. Voice & video settings
+            _buildControlButton(
+              icon: HugeIcons.strokeRoundedSettings01,
+              tooltip: l10n.settings,
+              backgroundColor: idleBg,
+              iconColor: idleIcon,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        const SettingsCategoryPage(categoryId: 'comms'),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+
+            // 7. Leave vocal call button
+            _buildControlButton(
+              icon: HugeIcons.strokeRoundedCall02,
+              tooltip: l10n.commsLeaveRoom,
+              backgroundColor: status.danger,
+              iconColor: Colors.white,
+              onPressed: controller.leave,
+            ),
           ],
-
-          // 6. Voice & video settings
-          _buildControlButton(
-            icon: HugeIcons.strokeRoundedSettings01,
-            tooltip: l10n.settings,
-            backgroundColor: idleBg,
-            iconColor: idleIcon,
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      const SettingsCategoryPage(categoryId: 'comms'),
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-
-          // 7. Leave vocal call button
-          _buildControlButton(
-            icon: HugeIcons.strokeRoundedCall02,
-            tooltip: l10n.commsLeaveRoom,
-            backgroundColor: status.danger,
-            iconColor: Colors.white,
-            onPressed: controller.leave,
-          ),
-        ],
+        ),
       ),
     );
   }
