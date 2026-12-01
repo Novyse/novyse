@@ -6,22 +6,23 @@ import 'package:novyse/ui/components/badge/badge_variants.dart';
 import 'package:novyse/ui/components/badge/user_badge.dart';
 
 /// User badges from `GET /user/profile/badges`.
-final userBadgesProvider =
-    FutureProvider.family<List<UserBadge>, String>((ref, userUUID) async {
+final userBadgesProvider = FutureProvider.family<List<UserBadge>, String>((
+  ref,
+  userUUID,
+) async {
   if (userUUID.isEmpty) return const [];
   try {
     final res = await apiGateway.user.profile.badges.get(userUUID);
     if (!res.success || res.badges == null) return const [];
     return [
       for (final raw in res.badges!)
-        if (raw is Map)
-          UserBadge.fromMap(Map<String, dynamic>.from(raw)),
+        if (raw is Map) UserBadge.fromMap(Map<String, dynamic>.from(raw)),
     ];
-  } catch (_) {
+  } catch (error) {
+    debugPrint('userBadgesProvider($userUUID) failed: $error');
     return const [];
   }
 });
-
 
 class BadgeRenderer extends StatelessWidget {
   const BadgeRenderer({super.key, required this.badge});

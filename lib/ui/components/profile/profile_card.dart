@@ -115,6 +115,11 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
         ? localUser!.country!
         : null;
 
+    final userUUID = localUser?.uuid ?? '';
+    final badges = ref.watch(userBadgesProvider(userUUID)).valueOrNull;
+    final hasBadges = badges != null && badges.isNotEmpty;
+    final hasBirthdayLocation = birthday != null || country != null;
+
     final cardColor = localUser?.cardColor;
     final hasGif =
         localUser?.cardPictureUUID != null &&
@@ -180,17 +185,17 @@ class _ProfileCardState extends ConsumerState<ProfileCard> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Badges(
-                                        userUUID: localUser?.uuid ?? '',
-                                      ),
-                                      const SizedBox(height: 16),
                                       if (biography != null)
                                         _ProfileAboutMe(biography: biography),
                                       if (biography != null &&
-                                          (birthday != null ||
-                                              country != null))
+                                          (hasBadges ||
+                                              hasBirthdayLocation))
                                         const SizedBox(height: 16),
-                                      if (birthday != null || country != null)
+                                      if (hasBadges)
+                                        Badges(userUUID: userUUID),
+                                      if (hasBadges && hasBirthdayLocation)
+                                        const SizedBox(height: 16),
+                                      if (hasBirthdayLocation)
                                         _ProfileBirthdayLocation(
                                           birthday: birthday,
                                           country: country,

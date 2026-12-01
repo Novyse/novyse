@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/pages/app/profile_page.dart';
+import 'package:novyse/ui/components/avatar/avatar.dart';
+import 'package:novyse/ui/components/badge/badges.dart';
+import 'package:novyse/ui/components/badge/user_badge.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
 void main() {
@@ -53,5 +56,47 @@ void main() {
     await tester.tap(qrButton);
     await tester.pumpAndSettle();
     expect(find.text('@MARIOROSSI'), findsOneWidget);
+  });
+
+  testWidgets('ProfilePage shows the badges and a stable avatar color', (
+    tester,
+  ) async {
+    const mockUser = UserModel(
+      uuid: 'user-123',
+      name: 'Mario',
+      birthday: '2000-01-01',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localUserProvider.overrideWithValue(mockUser),
+          userBadgesProvider.overrideWith(
+            (ref, uuid) async => const [
+              UserBadge(
+                id: 'founder',
+                name: 'Founder',
+                color: BadgeColor(type: BadgeColorType.solid, value: '#10B981'),
+              ),
+            ],
+          ),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: localizationsDelegates,
+          supportedLocales: [Locale('en')],
+          home: ProfilePage(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Founder'), findsOneWidget);
+    expect(find.text('01/01/2000'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Founder')).dy,
+      lessThan(tester.getTopLeft(find.text('01/01/2000')).dy),
+    );
+    expect(tester.widget<Avatar>(find.byType(Avatar)).seedKey, 'user-123');
   });
 }
