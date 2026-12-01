@@ -115,31 +115,22 @@ class WebViewAllPluginBridge extends PluginBridge {
 
     final build = _pendingBuild;
 
-    final Widget sandbox;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (build != null &&
+            !_configurationScheduled &&
+            constraints.maxWidth > 0 &&
+            constraints.maxHeight > 0) {
+          _configurationScheduled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _pendingBuild = null;
+            if (!_disposed) unawaited(_configure(controller, build));
+          });
+        }
 
-    if (build == null) {
-      sandbox = WebViewWidget(controller: controller);
-    } else {
-      sandbox = LayoutBuilder(
-        builder: (context, constraints) {
-          // First frame in which the card really has a size: only now does the
-          // native overlay exist, so only now can the document be loaded.
-          if (!_configurationScheduled &&
-              constraints.maxWidth > 0 &&
-              constraints.maxHeight > 0) {
-            _configurationScheduled = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _pendingBuild = null;
-              if (!_disposed) unawaited(_configure(controller, build));
-            });
-          }
-
-          return WebViewWidget(controller: controller);
-        },
-      );
-    }
-
-    return sandbox;
+        return WebViewWidget(controller: controller);
+      },
+    );
   }
 
   @override

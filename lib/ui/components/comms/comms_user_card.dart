@@ -56,6 +56,7 @@ class _CommsUserCardState extends ConsumerState<CommsUserCard> {
   static const _tileRadius = 24.0;
 
   bool _isHovered = false;
+  bool _sandboxStarted = false;
 
   bool _overlayUiVisible = true;
   Timer? _autoHideTimer;
@@ -470,61 +471,9 @@ class _CommsUserCardState extends ConsumerState<CommsUserCard> {
       widget.isFullScreen ? 0 : _tileRadius,
     );
 
-    // Outside the room the activity is a presence, not a place: the card
-    // shows who is running it, with no sandbox mounted and no way to take
-    // part in it. Same frame and same fallback of a participant without a
-    // video, icon in the middle and the name underneath.
-    if (!isCommsConnected) {
-      return Container(
-        key: const ValueKey('comms_user_card_frame'),
-        decoration: BoxDecoration(
-          borderRadius: cardRadius,
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: cardRadius,
-          border: Border.all(
-            color: colorScheme.outline.withValues(alpha: 0.25),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _buildAvatarFallback(
-              null,
-              pluginName,
-              instance.slug,
-              imageUri: entry?.iconUrl,
-            ),
-            Positioned(
-              left: 10,
-              bottom: 10,
-              child: FloatingPill(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                enforceMinSize: false,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(
-                    badgeLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: colorScheme.onSurface,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+
+    if (isCommsConnected) _sandboxStarted = true;
+    final showSandbox = _sandboxStarted;
 
     // An activity card takes no gestures from the room
     return MouseRegion(
@@ -563,41 +512,52 @@ class _CommsUserCardState extends ConsumerState<CommsUserCard> {
                       children: [
                         // The plugin: installs the pinned build and mounts
                         // the sandbox.
-                        ActivityTile(
-                          key: ValueKey(instance.instanceId),
-                          instance: instance,
-                          isPinned: widget.isPinned,
-                          isFullScreen: widget.isFullScreen,
-                          onCommand: (command) {
-                            final comms = ref.read(commsProvider.notifier);
+                        if (showSandbox)
+                          Visibility(
+                            visible: isCommsConnected,
+                            maintainState: true,
+                            child: ActivityTile(
+                              key: ValueKey(instance.instanceId),
+                              instance: instance,
+                              isPinned: widget.isPinned,
+                              isFullScreen: widget.isFullScreen,
+                              onCommand: (command) {
+                                final comms = ref.read(commsProvider.notifier);
 
-                            // The controls live inside the plugin, which is
-                            // why every one of them is a command here.
-                            switch (command.kind) {
-                              case ActivityCommandKind.fullscreen:
-                                comms.setFullscreen(widget.tile.id);
-                              case ActivityCommandKind.restore:
-                                comms.exitFullscreen();
-                              case ActivityCommandKind.close:
-                                close();
-                              case ActivityCommandKind.pin:
-                                if (!widget.isPinned) widget.onPin();
-                              case ActivityCommandKind.unpin:
-                                if (widget.isPinned) widget.onPin();
-                              case ActivityCommandKind.menu:
-                                showCommsUserContextMenu(
-                                  context: context,
-                                  tile: widget.tile,
-                                  displayName: badgeLabel,
-                                  isPinned: widget.isPinned,
-                                  isFullScreen: widget.isFullScreen,
-                                  anchor: command.anchor ?? Offset.zero,
-                                  onPin: widget.onPin,
-                                  onFullScreen: widget.onFullScreen,
-                                );
-                            }
-                          },
-                        ),
+
+                                switch (command.kind) {
+                                  case ActivityCommandKind.fullscreen:
+                                    comms.setFullscreen(widget.tile.id);
+                                  case ActivityCommandKind.restore:
+                                    comms.exitFullscreen();
+                                  case ActivityCommandKind.close:
+                                    close();
+                                  case ActivityCommandKind.pin:
+                                    if (!widget.isPinned) widget.onPin();
+                                  case ActivityCommandKind.unpin:
+                                    if (widget.isPinned) widget.onPin();
+                                  case ActivityCommandKind.menu:
+                                    showCommsUserContextMenu(
+                                      context: context,
+                                      tile: widget.tile,
+                                      displayName: badgeLabel,
+                                      isPinned: widget.isPinned,
+                                      isFullScreen: widget.isFullScreen,
+                                      anchor: command.anchor ?? Offset.zero,
+                                      onPin: widget.onPin,
+                                      onFullScreen: widget.onFullScreen,
+                                    );
+                                }
+                              },
+                            ),
+                          )
+                        else
+                          _buildAvatarFallback(
+                            null,
+                            pluginName,
+                            instance.slug,
+                            imageUri: entry?.iconUrl,
+                          ),
 
                         // Bottom-left: the plugin the tile is running.
                         Positioned(
