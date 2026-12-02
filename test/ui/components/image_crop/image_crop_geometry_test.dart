@@ -1,176 +1,415 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:novyse/ui/components/image_crop/image_crop.dart';
+import 'package:novyse/ui/components/image_crop/image_crop_geometry.dart';
 
 void main() {
-  const wide = Size(200, 100);
-  const square = Size(100, 100);
+  group('cropAspectRatio', () {
+    test('circle and square are always square', () {
+      expect(cropAspectRatio(ImageCropShape.circle, 2), 1);
+      expect(cropAspectRatio(ImageCropShape.square, null), 1);
+    });
+
+    test('rectangle keeps a valid ratio and frees the rest', () {
+      expect(cropAspectRatio(ImageCropShape.rectangle, 1.5), 1.5);
+      expect(cropAspectRatio(ImageCropShape.rectangle, null), isNull);
+      expect(cropAspectRatio(ImageCropShape.rectangle, 0), isNull);
+      expect(cropAspectRatio(ImageCropShape.rectangle, -1), isNull);
+      expect(cropAspectRatio(ImageCropShape.rectangle, double.infinity), isNull);
+    });
+  });
+
+  group('cropHandlePoint', () {
+    const rect = Rect.fromLTWH(10, 20, 100, 50);
+
+    test('maps every handle to its point', () {
+      expect(cropHandlePoint(rect, ImageCropHandle.move), rect.center);
+      expect(cropHandlePoint(rect, ImageCropHandle.north), rect.topCenter);
+      expect(cropHandlePoint(rect, ImageCropHandle.east), rect.centerRight);
+      expect(cropHandlePoint(rect, ImageCropHandle.south), rect.bottomCenter);
+      expect(cropHandlePoint(rect, ImageCropHandle.west), rect.centerLeft);
+      expect(cropHandlePoint(rect, ImageCropHandle.northEast), rect.topRight);
+      expect(cropHandlePoint(rect, ImageCropHandle.northWest), rect.topLeft);
+      expect(cropHandlePoint(rect, ImageCropHandle.southEast), rect.bottomRight);
+      expect(cropHandlePoint(rect, ImageCropHandle.southWest), rect.bottomLeft);
+    });
+
+    test('exposes the four corner handles', () {
+      expect(cropHandles, [
+        ImageCropHandle.northEast,
+        ImageCropHandle.northWest,
+        ImageCropHandle.southEast,
+        ImageCropHandle.southWest,
+      ]);
+    });
+  });
 
   group('initialNormalizedCrop', () {
-    test('circle on a wide image is the centered square', () {
-      final crop = initialNormalizedCrop(wide, shape: ImageCropShape.circle);
-
-      expect(crop.left, closeTo(0.25, 0.001));
-      expect(crop.top, closeTo(0, 0.001));
-      expect(crop.width, closeTo(0.5, 0.001));
-      expect(crop.height, closeTo(1, 0.001));
+    test('a free rectangle starts as the whole image', () {
       expect(
-        crop.width * wide.width,
-        closeTo(crop.height * wide.height, 0.001),
+        initialNormalizedCrop(
+          const Size(200, 100),
+          shape: ImageCropShape.rectangle,
+        ),
+        const Rect.fromLTWH(0, 0, 1, 1),
       );
     });
 
-    test('square ignores a requested ratio and stays 1:1', () {
+    test('an empty image falls back to the whole image', () {
+      expect(
+        initialNormalizedCrop(
+          Size.zero,
+          shape: ImageCropShape.circle,
+        ),
+        const Rect.fromLTWH(0, 0, 1, 1),
+      );
+    });
+
+    test('a wide image is cropped on the sides for a square', () {
       final crop = initialNormalizedCrop(
-        square,
+        const Size(200, 100),
         shape: ImageCropShape.square,
-        aspectRatio: 2,
       );
 
-      expect(crop, const Rect.fromLTWH(0, 0, 1, 1));
-      expect(cropAspectRatio(ImageCropShape.square, 2), 1);
-      expect(cropAspectRatio(ImageCropShape.circle, 2), 1);
+      expect(crop.left, 0.25);
+      expect(crop.width, 0.5);
+      expect(crop.top, 0);
+      expect(crop.height, 1);
     });
 
-    test('rectangle can lock a ratio or cover the whole image', () {
-      final locked = initialNormalizedCrop(
-        square,
+    test('a tall image is cropped on the top and bottom', () {
+      final crop = initialNormalizedCrop(
+        const Size(100, 200),
+        shape: ImageCropShape.square,
+      );
+
+      expect(crop.left, 0);
+      expect(crop.width, 1);
+      expect(crop.top, 0.25);
+      expect(crop.height, 0.5);
+    });
+
+    test('a locked rectangle uses the requested ratio', () {
+      final crop = initialNormalizedCrop(
+        const Size(400, 100),
         shape: ImageCropShape.rectangle,
         aspectRatio: 2,
       );
-      expect(locked.left, closeTo(0, 0.001));
-      expect(locked.top, closeTo(0.25, 0.001));
-      expect(locked.width, closeTo(1, 0.001));
-      expect(locked.height, closeTo(0.5, 0.001));
 
-      final free = initialNormalizedCrop(wide, shape: ImageCropShape.rectangle);
-      expect(free, const Rect.fromLTWH(0, 0, 1, 1));
-      expect(cropAspectRatio(ImageCropShape.rectangle, null), isNull);
+      expect(crop.width, 0.5);
+      expect(crop.height, 1);
+      expect(crop.left, 0.25);
     });
   });
 
   group('applyCropDrag', () {
-    final circle = normalizedToImagePixels(
-      initialNormalizedCrop(wide, shape: ImageCropShape.circle),
-      wide,
-    );
+    const bounds = Size(200, 100);
 
-    test('move stays inside the image', () {
+    test('handles an empty bounds', () {
+      const crop = Rect.fromLTWH(0, 0, 10, 10);
+      expect(
+        applyCropDrag(
+          crop: crop,
+          bounds: Size.zero,
+          handle: ImageCropHandle.move,
+          delta: const Offset(5, 5),
+        ),
+        crop,
+      );
+    });
+
+    test('moves the crop without leaving the bounds', () {
       final moved = applyCropDrag(
-        crop: circle,
-        bounds: wide,
+        crop: const Rect.fromLTWH(10, 10, 40, 20),
+        bounds: bounds,
         handle: ImageCropHandle.move,
-        delta: const Offset(-1000, 40),
-        aspectRatio: 1,
+        delta: const Offset(20, 5),
       );
 
-      expect(moved.left, closeTo(0, 0.001));
-      expect(moved.top, closeTo(0, 0.001));
-      expect(moved.width, closeTo(100, 0.001));
-      expect(moved.height, closeTo(100, 0.001));
-      expect(moved.right, lessThanOrEqualTo(wide.width));
-      expect(moved.bottom, lessThanOrEqualTo(wide.height));
+      expect(moved, const Rect.fromLTWH(30, 15, 40, 20));
+
+      final clamped = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 20),
+        bounds: bounds,
+        handle: ImageCropHandle.move,
+        delta: const Offset(-100, -100),
+      );
+      expect(clamped, const Rect.fromLTWH(0, 0, 40, 20));
     });
 
-    test('resizing a circle keeps the ratio and the image bounds', () {
-      final shrunk = applyCropDrag(
-        crop: circle,
-        bounds: wide,
-        handle: ImageCropHandle.east,
-        delta: const Offset(-40, 0),
-        aspectRatio: 1,
-        minWidth: 12,
-        minHeight: 12,
-      );
-
-      expect(shrunk.width, closeTo(shrunk.height, 0.001));
-      expect(shrunk.width, closeTo(60, 0.001));
-      expect(shrunk.left, greaterThanOrEqualTo(0));
-      expect(shrunk.top, greaterThanOrEqualTo(0));
-      expect(shrunk.right, lessThanOrEqualTo(wide.width));
-      expect(shrunk.bottom, lessThanOrEqualTo(wide.height));
-
-      final blocked = applyCropDrag(
-        crop: circle,
-        bounds: wide,
-        handle: ImageCropHandle.east,
-        delta: const Offset(80, 0),
-        aspectRatio: 1,
-      );
-      expect(blocked.width, closeTo(100, 0.001));
-      expect(blocked.height, closeTo(100, 0.001));
-      expect(blocked.right, lessThanOrEqualTo(wide.width));
-    });
-
-    test('a free rectangle changes ratio from an edge', () {
-      const crop = Rect.fromLTWH(10, 10, 40, 30);
+    test('resizes from the south east corner with a free ratio', () {
       final resized = applyCropDrag(
-        crop: crop,
-        bounds: square,
-        handle: ImageCropHandle.east,
-        delta: const Offset(20, 0),
-      );
-
-      expect(resized.left, closeTo(10, 0.001));
-      expect(resized.top, closeTo(10, 0.001));
-      expect(resized.width, closeTo(60, 0.001));
-      expect(resized.height, closeTo(30, 0.001));
-    });
-
-    test('a locked rectangle keeps its ratio while resizing', () {
-      const crop = Rect.fromLTWH(0, 25, 100, 50);
-      final resized = applyCropDrag(
-        crop: crop,
-        bounds: square,
+        crop: const Rect.fromLTWH(10, 10, 40, 30),
+        bounds: bounds,
         handle: ImageCropHandle.southEast,
-        delta: const Offset(-20, -20),
-        aspectRatio: 2,
-        minWidth: 10,
-        minHeight: 10,
+        delta: const Offset(10, 10),
+        minWidth: 5,
+        minHeight: 5,
       );
 
-      expect(resized.width / resized.height, closeTo(2, 0.02));
-      expect(resized.left, greaterThanOrEqualTo(0));
-      expect(resized.top, greaterThanOrEqualTo(0));
-      expect(resized.right, lessThanOrEqualTo(square.width));
-      expect(resized.bottom, lessThanOrEqualTo(square.height));
+      expect(resized.width, 50);
+      expect(resized.height, 40);
+      expect(resized.left, 10);
+      expect(resized.top, 10);
+    });
+
+    test('resizes from the north west corner', () {
+      final resized = applyCropDrag(
+        crop: const Rect.fromLTWH(50, 40, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.northWest,
+        delta: const Offset(-10, -10),
+        minWidth: 5,
+        minHeight: 5,
+      );
+
+      expect(resized.width, 50);
+      expect(resized.height, 40);
+      expect(resized.right, 90);
+      expect(resized.bottom, 70);
+    });
+
+    test('edge drags keep the other axis', () {
+      final east = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.east,
+        delta: const Offset(10, 50),
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(east.width, 50);
+      expect(east.height, 30);
+
+      final south = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.south,
+        delta: const Offset(50, 10),
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(south.width, 40);
+      expect(south.height, 40);
+
+      final north = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 20, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.north,
+        delta: const Offset(0, -10),
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(north.height, 40);
+
+      final west = applyCropDrag(
+        crop: const Rect.fromLTWH(20, 10, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.west,
+        delta: const Offset(-10, 0),
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(west.width, 50);
+    });
+
+    test('a locked ratio stays locked on a corner drag', () {
+      final resized = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 40),
+        bounds: bounds,
+        handle: ImageCropHandle.southEast,
+        delta: const Offset(20, 0),
+        aspectRatio: 1,
+        minWidth: 5,
+        minHeight: 5,
+      );
+
+      expect(resized.width, closeTo(resized.height, 0.001));
+    });
+
+    test('a locked ratio on a horizontal edge derives the height', () {
+      final resized = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 20),
+        bounds: bounds,
+        handle: ImageCropHandle.east,
+        delta: const Offset(10, 0),
+        aspectRatio: 2,
+        minWidth: 5,
+        minHeight: 5,
+      );
+
+      expect(resized.width, closeTo(resized.height * 2, 0.001));
+    });
+
+    test('a locked ratio on a vertical edge derives the width', () {
+      final resized = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 20),
+        bounds: bounds,
+        handle: ImageCropHandle.south,
+        delta: const Offset(0, 10),
+        aspectRatio: 2,
+        minWidth: 5,
+        minHeight: 5,
+      );
+
+      expect(resized.width, closeTo(resized.height * 2, 0.001));
+    });
+
+    test('honours the minimum size', () {
+      final resized = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.southEast,
+        delta: const Offset(-100, -100),
+        minWidth: 20,
+        minHeight: 15,
+      );
+
+      expect(resized.width, greaterThanOrEqualTo(20));
+      expect(resized.height, greaterThanOrEqualTo(15));
+    });
+
+    test('honours the maximum size and stays inside', () {
+      final resized = applyCropDrag(
+        crop: const Rect.fromLTWH(150, 50, 40, 40),
+        bounds: bounds,
+        handle: ImageCropHandle.southEast,
+        delta: const Offset(500, 500),
+        minWidth: 5,
+        minHeight: 5,
+      );
+
+      expect(resized.right, lessThanOrEqualTo(bounds.width));
+      expect(resized.bottom, lessThanOrEqualTo(bounds.height));
     });
   });
 
-  test(
-    'corner handles use a diagonal resize cursor and the inside uses move',
-    () {
-      expect(
-        cropHandleCursor(ImageCropHandle.northWest),
-        SystemMouseCursors.resizeUpLeftDownRight,
-      );
-      expect(
-        cropHandleCursor(ImageCropHandle.southEast),
-        SystemMouseCursors.resizeUpLeftDownRight,
-      );
-      expect(
-        cropHandleCursor(ImageCropHandle.northEast),
-        SystemMouseCursors.resizeUpRightDownLeft,
-      );
-      expect(
-        cropHandleCursor(ImageCropHandle.southWest),
-        SystemMouseCursors.resizeUpRightDownLeft,
-      );
-      expect(cropHandleCursor(ImageCropHandle.move), SystemMouseCursors.move);
-      expect(cropHandleCursor(null), SystemMouseCursors.basic);
-    },
-  );
+  group('cropMinSide', () {
+    test('falls back to one for an empty image', () {
+      expect(cropMinSide(Size.zero), 1);
+      expect(cropMinSide(const Size(-1, 10)), 1);
+    });
 
-  test('every shape uses the same four corner handles', () {
-    expect(cropHandles, [
-      ImageCropHandle.northEast,
-      ImageCropHandle.northWest,
-      ImageCropHandle.southEast,
-      ImageCropHandle.southWest,
-    ]);
-    expect(
-      cropHandlePoint(const Rect.fromLTWH(0, 0, 100, 100), cropHandles.first),
-      const Offset(100, 0),
-    );
+    test('uses a fraction of the shortest side', () {
+      expect(cropMinSide(const Size(100, 50), fraction: 0.2), 10);
+      expect(cropMinSide(const Size(100, 50), fraction: 0), 1);
+    });
+  });
+
+  group('fittedImageRect', () {
+    test('lays a wide image across the viewport', () {
+      final rect = fittedImageRect(const Size(200, 100), const Size(400, 100));
+
+      expect(rect.width, 200);
+      expect(rect.height, 50);
+      expect(rect.center, const Offset(100, 50));
+    });
+
+    test('lays a tall image down the viewport', () {
+      final rect = fittedImageRect(const Size(200, 100), const Size(100, 400));
+
+      expect(rect.width, 25);
+      expect(rect.height, 100);
+    });
+
+    test('respects the padding', () {
+      final rect = fittedImageRect(
+        const Size(200, 100),
+        const Size(100, 100),
+        padding: 10,
+      );
+
+      expect(rect.left, greaterThanOrEqualTo(10));
+      expect(rect.top, greaterThanOrEqualTo(10));
+      expect(rect.right, lessThanOrEqualTo(190));
+      expect(rect.bottom, lessThanOrEqualTo(90));
+    });
+
+    test('returns the inset bounds for an empty image', () {
+      final rect = fittedImageRect(
+        const Size(200, 100),
+        Size.zero,
+        padding: 10,
+      );
+
+      expect(rect, const Rect.fromLTWH(10, 10, 180, 80));
+    });
+
+    test('returns the bounds when the padding swallows it', () {
+      final rect = fittedImageRect(
+        const Size(10, 10),
+        const Size(100, 100),
+        padding: 100,
+      );
+
+      expect(rect.width, 0);
+      expect(rect.height, 0);
+    });
+  });
+
+  group('coordinate conversions', () {
+    const space = Rect.fromLTWH(10, 20, 200, 100);
+
+    test('normalizedToSpace maps into the target rect', () {
+      expect(
+        normalizedToSpace(const Rect.fromLTWH(0.5, 0.5, 0.25, 0.25), space),
+        const Rect.fromLTWH(110, 70, 50, 25),
+      );
+    });
+
+    test('imagePixelsToNormalized and back round-trip', () {
+      const image = Size(400, 200);
+      const pixels = Rect.fromLTWH(100, 50, 200, 100);
+
+      final normalized = imagePixelsToNormalized(pixels, image);
+      expect(normalized, const Rect.fromLTWH(0.25, 0.25, 0.5, 0.5));
+      expect(normalizedToImagePixels(normalized, image), pixels);
+    });
+
+    test('empty images fall back to the whole normalized rect', () {
+      expect(
+        imagePixelsToNormalized(const Rect.fromLTWH(1, 1, 1, 1), Size.zero),
+        const Rect.fromLTWH(0, 0, 1, 1),
+      );
+    });
+  });
+
+  group('pixelCropRect', () {
+    test('floors the origin and ceils the end', () {
+      final rect = pixelCropRect(
+        const Rect.fromLTWH(0.25, 0.3, 0.5, 0.4),
+        400,
+        200,
+      );
+
+      expect(rect, const Rect.fromLTRB(100, 60, 300, 140));
+    });
+
+    test('keeps a degenerate crop at least one pixel wide', () {
+      final rect = pixelCropRect(Rect.zero, 100, 100);
+
+      expect(rect.width, greaterThanOrEqualTo(1));
+      expect(rect.height, greaterThanOrEqualTo(1));
+    });
+
+    test('clamps to the image bounds', () {
+      final rect = pixelCropRect(
+        const Rect.fromLTWH(-1, -1, 3, 3),
+        50,
+        50,
+      );
+
+      expect(rect.left, 0);
+      expect(rect.top, 0);
+      expect(rect.right, lessThanOrEqualTo(50));
+      expect(rect.bottom, lessThanOrEqualTo(50));
+    });
+
+    test('copes with empty dimensions', () {
+      final rect = pixelCropRect(const Rect.fromLTWH(0, 0, 1, 1), 0, 0);
+
+      expect(rect.width, greaterThanOrEqualTo(1));
+      expect(rect.height, greaterThanOrEqualTo(1));
+    });
   });
 }

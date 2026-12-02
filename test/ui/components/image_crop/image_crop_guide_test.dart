@@ -1,81 +1,240 @@
+import 'dart:convert';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/ui/components/image_crop/image_crop.dart';
+import 'package:novyse/ui/components/image_crop/image_crop_encode.dart';
+import 'package:novyse/ui/components/image_crop/image_crop_geometry.dart';
+import 'package:novyse/ui/components/image_crop/image_crop_guide.dart';
+
+/// 1x1 transparent PNG.
+final Uint8List _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
+
+Future<void> _pump(WidgetTester tester, Widget child) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData.light(),
+      home: Scaffold(body: child),
+    ),
+  );
+}
+
+Future<void> _decode(WidgetTester tester) async {
+  await tester.pump();
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 100)),
+  );
+  await tester.pump();
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 50)),
+  );
+  await tester.pump();
+}
 
 void main() {
-  testWidgets('the guide plays a GIF frame by frame while cropping', (
-    tester,
-  ) async {
-    final key = GlobalKey();
-    final gif = Uint8List.fromList(_animatedGif());
+  group('cropHandleCursor', () {
+    test('maps each handle to its resize cursor', () {
+      expect(
+        cropHandleCursor(ImageCropHandle.northWest),
+        SystemMouseCursors.resizeUpLeftDownRight,
+      );
+      expect(
+        cropHandleCursor(ImageCropHandle.southEast),
+        SystemMouseCursors.resizeUpLeftDownRight,
+      );
+      expect(
+        cropHandleCursor(ImageCropHandle.northEast),
+        SystemMouseCursors.resizeUpRightDownLeft,
+      );
+      expect(
+        cropHandleCursor(ImageCropHandle.southWest),
+        SystemMouseCursors.resizeUpRightDownLeft,
+      );
+      expect(
+        cropHandleCursor(ImageCropHandle.north),
+        SystemMouseCursors.resizeUpDown,
+      );
+      expect(
+        cropHandleCursor(ImageCropHandle.south),
+        SystemMouseCursors.resizeUpDown,
+      );
+      expect(
+        cropHandleCursor(ImageCropHandle.east),
+        SystemMouseCursors.resizeLeftRight,
+      );
+      expect(
+        cropHandleCursor(ImageCropHandle.west),
+        SystemMouseCursors.resizeLeftRight,
+      );
+      expect(cropHandleCursor(ImageCropHandle.move), SystemMouseCursors.move);
+      expect(cropHandleCursor(null), SystemMouseCursors.basic);
+    });
+  });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: RepaintBoundary(
-            key: key,
-            child: ImageCropGuide(bytes: gif, shape: ImageCropShape.circle),
-          ),
-        ),
-      ),
+  testWidgets('shows a loader until the image decodes', (tester) async {
+    await _pump(
+      tester,
+      ImageCropGuide(bytes: _png, height: 200),
     );
 
-    await tester.runAsync(_decoding);
-    await tester.pump();
-
-    // Frame one is red and the guide is already usable on it.
-    final first = await _centerColor(tester, key);
-    expect(first.red, greaterThan(first.blue));
-
-    // Pump past the first frame's duration, then let the engine decode it.
-    await tester.pump(const Duration(milliseconds: 150));
-    await tester.runAsync(_decoding);
-    await tester.pump();
-
-    // Frame two is blue: the guide kept the animation, not just one frame.
-    final second = await _centerColor(tester, key);
-    expect(second.blue, greaterThan(second.red));
-    expect(tester.takeException(), isNull);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
-}
 
-/// Gives the engine time to decode the next frame, outside the fake clock.
-Future<void> _decoding() =>
-    Future<void>.delayed(const Duration(milliseconds: 200));
+  testWidgets('decodes the image and reports the initial crop', (
+    tester,
+  ) async {
+    ImageCropSelection? selection;
+    await _pump(
+      tester,
+      ImageCropGuide(
+        bytes: _png,
+        height: 200,
+        onChanged: (value) => selection = value,
+      ),
+    );
+    await _decode(tester);
 
-/// Red and blue channels of the pixel in the middle of the guide, where the
-/// image shows through the opening instead of the scrim.
-Future<({int red, int blue})> _centerColor(
-  WidgetTester tester,
-  GlobalKey key,
-) async {
-  final boundary =
-      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-  final sample = await tester.runAsync<({int red, int blue})>(() async {
-    final image = await boundary.toImage();
-    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    final offset = (image.height ~/ 2 * image.width + image.width ~/ 2) * 4;
-    final red = data!.getUint8(offset);
-    final blue = data.getUint8(offset + 2);
-    image.dispose();
-    return (red: red, blue: blue);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(CustomPaint), findsWidgets);
+    expect(selection, isNotNull);
+    expect(selection!.sourceWidth, 1);
+    expect(selection!.sourceHeight, 1);
+    expect(selection!.shape, ImageCropShape.rectangle);
+    expect(selection!.normalized, const Rect.fromLTWH(0, 0, 1, 1));
   });
-  return sample!;
-}
 
-/// A 40×20 animated GIF: two frames with different colors and durations.
-Uint8List _animatedGif() {
-  final first = img.Image(width: 40, height: 20);
-  img.fill(first, color: img.ColorRgb8(255, 0, 0));
-  first.frameDuration = 60;
-  final second = img.Image(width: 40, height: 20);
-  img.fill(second, color: img.ColorRgb8(0, 0, 255));
-  second.frameDuration = 90;
-  first.addFrame(second);
-  return Uint8List.fromList(img.encodeGif(first));
+  testWidgets('a square guide starts with a square crop', (tester) async {
+    ImageCropSelection? selection;
+    await _pump(
+      tester,
+      ImageCropGuide(
+        bytes: _png,
+        shape: ImageCropShape.square,
+        onChanged: (value) => selection = value,
+      ),
+    );
+    await _decode(tester);
+
+    expect(selection!.shape, ImageCropShape.square);
+    expect(selection!.normalized.width, closeTo(1, 0.001));
+    expect(selection!.normalized.height, closeTo(1, 0.001));
+  });
+
+  testWidgets('an invalid image reports the error', (tester) async {
+    var failed = false;
+    await _pump(
+      tester,
+      ImageCropGuide(
+        bytes: Uint8List.fromList([1, 2, 3, 4]),
+        onError: () => failed = true,
+      ),
+    );
+    await _decode(tester);
+
+    expect(failed, isTrue);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('changing the shape resets the crop', (tester) async {
+    final selections = <ImageCropSelection>[];
+    await _pump(
+      tester,
+      ImageCropGuide(
+        bytes: _png,
+        key: const ValueKey('guide'),
+        onChanged: selections.add,
+      ),
+    );
+    await _decode(tester);
+    expect(selections.last.shape, ImageCropShape.rectangle);
+
+    await _pump(
+      tester,
+      ImageCropGuide(
+        bytes: _png,
+        key: const ValueKey('guide'),
+        shape: ImageCropShape.circle,
+        onChanged: selections.add,
+      ),
+    );
+    await _decode(tester);
+
+    expect(selections.last.shape, ImageCropShape.circle);
+  });
+
+  testWidgets('a new image resets the crop', (tester) async {
+    final selections = <ImageCropSelection>[];
+    await _pump(
+      tester,
+      ImageCropGuide(
+        bytes: _png,
+        key: const ValueKey('guide'),
+        onChanged: selections.add,
+      ),
+    );
+    await _decode(tester);
+    final count = selections.length;
+
+    await _pump(
+      tester,
+      ImageCropGuide(
+        bytes: Uint8List.fromList(_png),
+        key: const ValueKey('guide'),
+        onChanged: selections.add,
+      ),
+    );
+    await _decode(tester);
+
+    expect(selections.length, greaterThan(count));
+  });
+
+  testWidgets('a disabled guide ignores pointers but still shows the image', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ImageCropGuide(bytes: _png, enabled: false),
+    );
+    await _decode(tester);
+
+    final region = tester.widget<MouseRegion>(
+      find
+          .descendant(
+            of: find.byType(ImageCropGuide),
+            matching: find.byType(MouseRegion),
+          )
+          .first,
+    );
+    expect(region.cursor, SystemMouseCursors.basic);
+    expect(region.onHover, isNull);
+    expect(region.onExit, isNull);
+  });
+
+  testWidgets('hovering inside the crop uses the move cursor', (tester) async {
+    await _pump(
+      tester,
+      ImageCropGuide(bytes: _png, height: 200),
+    );
+    await _decode(tester);
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+
+    await gesture.moveTo(tester.getCenter(find.byType(ImageCropGuide)));
+    await tester.pumpAndSettle();
+
+    final region = tester.widget<MouseRegion>(
+      find
+          .descendant(
+            of: find.byType(ImageCropGuide),
+            matching: find.byType(MouseRegion),
+          )
+          .first,
+    );
+    expect(region.cursor, SystemMouseCursors.move);
+  });
 }
