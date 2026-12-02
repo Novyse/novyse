@@ -1,181 +1,374 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novyse/core/storage/database/database.dart';
+import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:novyse/core/stores/user_store.dart';
+
+import '../../helpers/fake_gateway.dart';
+
+class _FakeUsers extends UserNotifier {
+  @override
+  UserStoreState build() => const UserStoreState(localUserUUID: 'me');
+}
+
+ProviderContainer _container() {
+  final c = ProviderContainer(
+    overrides: [userStoreProvider.overrideWith(_FakeUsers.new)],
+  );
+  addTearDown(c.dispose);
+  return c;
+}
+
+void _seed(ProviderContainer c, List<Map<String, dynamic>> chats) {
+  for (final chat in chats) {
+    c.read(chatListProvider.notifier).onNewChat(chat);
+  }
+}
+
+ActiveChatState _state(ProviderContainer c) => c.read(activeChatProvider);
 
 void main() {
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+  tearDown(() => setApiGatewayForTesting(null));
+
+  test('starts without an active chat', () {
+    final c = _container();
+
+    expect(_state(c).hasActiveChat, isFalse);
+    expect(c.read(activeChatDataProvider), isNull);
+    expect(c.read(activeChatDraftProvider), isA<ChatDraftState>());
   });
 
-  late AppDatabase db;
-  late ProviderContainer container;
+  test('selecting a chat restores the per-chat draft view and sub', () {
+    final c = _container();
+    _seed(c, [
+      {'uuid': 'c1', 'name': 'One', 'type': 'GROUP'},
+    ]);
+    c.read(chatDraftProvider('c1').notifier)
+      ..setContentView('vocal')
+      ..setSelectedSub(3);
 
-  setUp(() async {
-    db = AppDatabase.instance;
-    await db.initialize(inMemory: true);
-    await db.clear();
-    container = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
-    );
+    c.read(activeChatProvider.notifier).setSelectedChatUUID('c1');
+
+    expect(_state(c).selectedChatUUID, 'c1');
+    expect(_state(c).selectedSub, 3);
+    expect(_state(c).contentView, 'vocal');
+    expect(_state(c).hasActiveChat, isTrue);
   });
 
-  tearDown(() async {
-    container.dispose();
-    await db.close();
+  test('selecting the same chat twice is a no-op', () {
+    final c = _container();
+    final notifier = c.read(activeChatProvider.notifier)
+      ..setSelectedChatUUID('c1', subOverride: 2);
+
+    final before = _state(c);
+    notifier.setSelectedChatUUID('c1');
+
+    expect(identical(_state(c), before), isTrue);
+    expect(_state(c).selectedSub, 2);
   });
 
-  group('ChatDraftStore & ActiveChatStore Tests', () {
-    test('chatDraftProvider isolates draft state per chat', () {
-      final draft1Notifier = container.read(
-        chatDraftProvider('chat-1').notifier,
-      );
-      final draft2Notifier = container.read(
-        chatDraftProvider('chat-2').notifier,
-      );
+  test('a sub override wins over the stored sub', () {
+    final c = _container();
+    c.read(chatDraftProvider('c1').notifier).setSelectedSub(4);
 
-      draft1Notifier.setText('Draft for chat 1');
-      draft2Notifier.setText('Draft for chat 2');
+    c.read(activeChatProvider.notifier)
+        .setSelectedChatUUID('c1', subOverride: 1);
 
-      expect(
-        container.read(chatDraftProvider('chat-1')).newMessageText,
-        equals('Draft for chat 1'),
-      );
-      expect(
-        container.read(chatDraftProvider('chat-2')).newMessageText,
-        equals('Draft for chat 2'),
-      );
+    expect(_state(c).selectedSub, 1);
+  });
 
-      final testMsg = MessageModel(
-        id: 'msg-10',
-        chatUUID: 'chat-1',
-        userUUID: 'user-1',
-        createdAt: DateTime.now(),
-      );
-      draft1Notifier.setReplyingTo([ChatReplyItem(message: testMsg)]);
-      expect(
-        container.read(chatDraftProvider('chat-1')).replyingTo.first.message.id,
-        equals('msg-10'),
-      );
-      expect(container.read(chatDraftProvider('chat-2')).replyingTo, isEmpty);
-    });
+  test('clearing the chat drops the remote data', () {
+    final c = _container();
+    final notifier = c.read(activeChatProvider.notifier)
+      ..setSelectedChatUUID('c1');
 
-    test(
-      'activeChatProvider manages selection and links to chat data',
-      () async {
-        await db.chat.add({
-          'uuid': 'chat-1',
-          'name': 'Design Chat',
-          'type': 'GROUP',
-        });
+    notifier.setSelectedChatUUID(null);
 
-        await container.read(chatListProvider.notifier).init();
+    expect(_state(c).selectedChatUUID, isNull);
+    expect(_state(c).hasActiveChat, isFalse);
+  });
 
-        final activeNotifier = container.read(activeChatProvider.notifier);
+  test('a null or empty handle clears the selection', () async {
+    final c = _container();
+    final notifier = c.read(activeChatProvider.notifier)
+      ..setSelectedChatUUID('c1');
 
-        expect(container.read(activeChatProvider).hasActiveChat, isFalse);
+    await notifier.setSelectedHandle(null);
+    expect(_state(c).hasActiveChat, isFalse);
 
-        activeNotifier.setSelectedChatUUID('chat-1');
+    notifier.setSelectedChatUUID('c1');
+    await notifier.setSelectedHandle('');
+    expect(_state(c).hasActiveChat, isFalse);
+  });
 
-        expect(
-          container.read(activeChatProvider).selectedChatUUID,
-          equals('chat-1'),
-        );
-        expect(container.read(activeChatProvider).hasActiveChat, isTrue);
+  test('a handle matching a local chat selects it', () async {
+    final c = _container();
+    _seed(c, [
+      {'uuid': 'team', 'name': 'Team', 'type': 'GROUP', 'handle': 'TheTeam'},
+    ]);
 
-        final activeChatData = container.read(activeChatDataProvider);
-        expect(activeChatData?.name, equals('Design Chat'));
+    await c.read(activeChatProvider.notifier).setSelectedHandle('theteam');
 
-        activeNotifier.clear();
-        expect(container.read(activeChatProvider).hasActiveChat, isFalse);
-        expect(container.read(activeChatDataProvider), isNull);
+    expect(_state(c).selectedChatUUID, 'team');
+  });
+
+  test('a DM partner handle selects the conversation', () async {
+    final c = _container();
+    _seed(c, [
+      {
+        'uuid': 'dm',
+        'name': 'DM',
+        'type': 'DM',
+        'members': [
+          {'uuid': 'other', 'handle': 'Bob'},
+        ],
       },
+    ]);
+
+    await c.read(activeChatProvider.notifier).setSelectedHandle('bob');
+
+    expect(_state(c).selectedChatUUID, 'dm');
+  });
+
+  test('repeating the same handle is a no-op', () async {
+    final c = _container();
+    final notifier = c.read(activeChatProvider.notifier);
+    _seed(c, [
+      {'uuid': 'team', 'name': 'Team', 'type': 'GROUP', 'handle': 'team'},
+    ]);
+    await notifier.setSelectedHandle('team');
+
+    await notifier.setSelectedHandle('TEAM');
+
+    expect(_state(c).selectedChatUUID, 'team');
+  });
+
+  test('an unknown handle fetches the remote chat', () async {
+    final c = _container();
+    setApiGatewayForTesting(
+      FakeGateway.always({
+        'uuid': 'remote',
+        'name': 'Bob',
+        'type': 'USER',
+        'handle': 'bob',
+      }),
     );
 
-    test('setSelectedChatUUID restores per-chat contentView from draft', () {
-      final activeNotifier = container.read(activeChatProvider.notifier);
-      final draft = container.read(chatDraftProvider('chat-v').notifier);
-      draft.setContentView('vocal');
-      draft.setSelectedSub(3);
+    await c.read(activeChatProvider.notifier).setSelectedHandle('bob');
 
-      activeNotifier.setSelectedChatUUID('chat-v');
+    expect(_state(c).selectedHandle, 'bob');
+    expect(_state(c).selectedChatUUID, isNull);
+    expect(_state(c).activeRemoteChatData?['uuid'], 'remote');
+    expect(
+      ((_state(c).activeRemoteChatData!['members']) as List).single,
+      {'uuid': 'remote'},
+    );
 
-      final state = container.read(activeChatProvider);
-      expect(state.selectedChatUUID, equals('chat-v'));
-      expect(state.contentView, equals('vocal'));
-      expect(state.selectedSub, equals(3));
-    });
+    final data = c.read(activeChatDataProvider);
+    expect(data?.uuid, 'remote');
+    expect(data?.type, 'USER');
+  });
 
-    test('setScrollToMessageID stores quote range and clears it on null', () {
-      final activeNotifier = container.read(activeChatProvider.notifier);
+  test('a fetched chat that exists locally is selected instead', () async {
+    final c = _container();
+    _seed(c, [
+      {'uuid': 'c1', 'name': 'One', 'type': 'GROUP'},
+    ]);
+    setApiGatewayForTesting(
+      FakeGateway.always({'uuid': 'c1', 'name': 'One', 'type': 'GROUP'}),
+    );
 
-      activeNotifier.setScrollToMessageID('42', rangeStart: 7, rangeEnd: 16);
+    await c.read(activeChatProvider.notifier).setSelectedHandle('known');
 
-      var state = container.read(activeChatProvider);
-      expect(state.scrollToMessageID, equals('42'));
-      expect(state.scrollToRangeStart, equals(7));
-      expect(state.scrollToRangeEnd, equals(16));
+    expect(_state(c).selectedChatUUID, 'c1');
+    expect(_state(c).activeRemoteChatData, isNull);
+  });
 
-      activeNotifier.setScrollToMessageID(null);
+  test('a refused lookup keeps the handle state', () async {
+    final c = _container();
+    setApiGatewayForTesting(FakeGateway.failure());
 
-      state = container.read(activeChatProvider);
-      expect(state.scrollToMessageID, isNull);
-      expect(state.scrollToRangeStart, isNull);
-      expect(state.scrollToRangeEnd, isNull);
-    });
+    await c.read(activeChatProvider.notifier).setSelectedHandle('bob');
 
-    test('clearScrollTarget clears id and ranges together', () {
-      final activeNotifier = container.read(activeChatProvider.notifier);
+    expect(_state(c).selectedHandle, 'bob');
+    expect(_state(c).activeRemoteChatData, isNull);
+  });
 
-      activeNotifier.setScrollToMessageID('99', rangeStart: 1, rangeEnd: 2);
-      activeNotifier.clearScrollTarget();
+  test('a transport error is swallowed', () async {
+    final c = _container();
+    setApiGatewayForTesting(FakeGateway.offline());
 
-      final state = container.read(activeChatProvider);
-      expect(state.scrollToMessageID, isNull);
-      expect(state.scrollToRangeStart, isNull);
-      expect(state.scrollToRangeEnd, isNull);
-    });
+    await c.read(activeChatProvider.notifier).setSelectedHandle('bob');
 
-    test('jumpToMessage sets scroll target with range (reply path)', () {
-      final activeNotifier = container.read(activeChatProvider.notifier);
+    expect(_state(c).selectedHandle, 'bob');
+  });
 
-      activeNotifier.jumpToMessage(100, subID: 0, rangeStart: 7, rangeEnd: 16);
+  test('sub and view changes reach the draft of the active chat', () {
+    final c = _container();
+    _seed(c, [
+      {'uuid': 'c1', 'name': 'One', 'type': 'GROUP'},
+    ]);
+    final notifier = c.read(activeChatProvider.notifier)
+      ..setSelectedChatUUID('c1');
 
-      final state = container.read(activeChatProvider);
-      expect(state.scrollToMessageID, equals('100'));
-      expect(state.scrollToRangeStart, equals(7));
-      expect(state.scrollToRangeEnd, equals(16));
-    });
+    notifier.setSelectedSub(2);
+    notifier.setContentView('vocal');
 
-    test('jumpToMessage switches sub and vocal view (pinned/search path)', () {
-      final activeNotifier = container.read(activeChatProvider.notifier);
+    expect(_state(c).selectedSub, 2);
+    expect(_state(c).contentView, 'vocal');
+    final draft = c.read(chatDraftProvider('c1'));
+    expect(draft.selectedSub, 2);
+    expect(draft.contentView, 'vocal');
+  });
 
-      activeNotifier.setSelectedSub(0);
-      activeNotifier.setContentView('vocal');
+  test('sub and view changes without a chat only touch the state', () {
+    final c = _container();
+    c.read(activeChatProvider.notifier)
+      ..setSelectedSub(5)
+      ..setContentView('both');
 
-      activeNotifier.jumpToMessage('101', subID: 1);
+    expect(_state(c).selectedSub, 5);
+    expect(_state(c).contentView, 'both');
+  });
 
-      final state = container.read(activeChatProvider);
-      expect(state.selectedSub, equals(1));
-      expect(state.contentView, equals('chat'));
-      expect(state.scrollToMessageID, equals('101'));
-      expect(state.scrollToRangeStart, isNull);
-      expect(state.scrollToRangeEnd, isNull);
-    });
+  test('header height is stored', () {
+    final c = _container();
 
-    test('jumpToMessage ignores empty ids', () {
-      final activeNotifier = container.read(activeChatProvider.notifier);
+    c.read(activeChatProvider.notifier).setHeaderHeight(56);
 
-      activeNotifier.jumpToMessage('');
-      expect(container.read(activeChatProvider).scrollToMessageID, isNull);
+    expect(_state(c).headerHeight, 56);
+  });
 
-      activeNotifier.jumpToMessage(null);
-      expect(container.read(activeChatProvider).scrollToMessageID, isNull);
-    });
+  test('scroll targets can be set and cleared', () {
+    final c = _container();
+    final notifier = c.read(activeChatProvider.notifier)
+      ..setScrollToMessageID('42', rangeStart: 1, rangeEnd: 5);
+
+    expect(_state(c).scrollToMessageID, '42');
+    expect(_state(c).scrollToRangeStart, 1);
+    expect(_state(c).scrollToRangeEnd, 5);
+
+    notifier.setScrollToMessageID(null);
+    expect(_state(c).scrollToMessageID, isNull);
+    expect(_state(c).scrollToRangeStart, isNull);
+
+    notifier.setScrollToMessageID('7');
+    notifier.clearScrollTarget();
+    expect(_state(c).scrollToMessageID, isNull);
+    expect(_state(c).scrollToRangeEnd, isNull);
+  });
+
+  test('jumpToMessage ignores an empty id', () {
+    final c = _container();
+
+    c.read(activeChatProvider.notifier).jumpToMessage(null);
+
+    expect(_state(c).scrollToMessageID, isNull);
+  });
+
+  test('jumpToMessage switches sub and leaves the vocal view', () {
+    final c = _container();
+    _seed(c, [
+      {'uuid': 'c1', 'name': 'One', 'type': 'GROUP'},
+    ]);
+    final notifier = c.read(activeChatProvider.notifier)
+      ..setSelectedChatUUID('c1')
+      ..setContentView('vocal')
+      ..setSelectedSub(0);
+
+    notifier.jumpToMessage(7, subID: 2, rangeStart: 1, rangeEnd: 3);
+
+    expect(_state(c).selectedSub, 2);
+    expect(_state(c).contentView, 'chat');
+    expect(_state(c).scrollToMessageID, '7');
+    expect(_state(c).scrollToRangeStart, 1);
+    expect(_state(c).scrollToRangeEnd, 3);
+
+    final draft = c.read(chatDraftProvider('c1'));
+    expect(draft.selectedSub, 2);
+    expect(draft.contentView, 'chat');
+  });
+
+  test('jumpToMessage without a switch keeps the current view', () {
+    final c = _container();
+    _seed(c, [
+      {'uuid': 'c1', 'name': 'One', 'type': 'GROUP'},
+    ]);
+    c.read(activeChatProvider.notifier)
+      ..setSelectedChatUUID('c1')
+      ..setSelectedSub(1);
+
+    c.read(activeChatProvider.notifier).jumpToMessage('9');
+
+    expect(_state(c).selectedSub, 1);
+    expect(_state(c).scrollToMessageID, '9');
+  });
+
+  test('message highlight is stored and cleared', () {
+    final c = _container();
+    final notifier = c.read(activeChatProvider.notifier);
+
+    notifier.setMessageHighlight('id-1');
+    expect(_state(c).messageHighlight, 'id-1');
+
+    notifier.setMessageHighlight(null);
+    expect(_state(c).messageHighlight, isNull);
+  });
+
+  test('clear resets the whole active chat state', () {
+    final c = _container();
+    c.read(activeChatProvider.notifier)
+      ..setSelectedChatUUID('c1')
+      ..setScrollToMessageID('4');
+
+    c.read(activeChatProvider.notifier).clear();
+
+    expect(_state(c).selectedChatUUID, isNull);
+    expect(_state(c).scrollToMessageID, isNull);
+  });
+
+  test('activeChatDataProvider resolves a local chat', () {
+    final c = _container();
+    _seed(c, [
+      {'uuid': 'c1', 'name': 'One', 'type': 'GROUP'},
+    ]);
+    c.read(activeChatProvider.notifier).setSelectedChatUUID('c1');
+
+    expect(c.read(activeChatDataProvider)?.name, 'One');
+  });
+
+  test('activeChatDraftProvider follows the selected chat', () {
+    final c = _container();
+    _seed(c, [
+      {'uuid': 'c1', 'name': 'One', 'type': 'GROUP'},
+    ]);
+    c.read(chatDraftProvider('c1').notifier).setSelectedSub(3);
+    c.read(activeChatProvider.notifier).setSelectedChatUUID('c1');
+
+    expect(c.read(activeChatDraftProvider).selectedSub, 3);
+  });
+
+  test('copyWith clears the nullable fields through the function form', () {
+    const state = ActiveChatState(
+      selectedChatUUID: 'c1',
+      selectedHandle: 'bob',
+      scrollToMessageID: '1',
+      activeRemoteChatData: {'uuid': 'r'},
+    );
+
+    final cleared = state.copyWith(
+      selectedChatUUID: () => null,
+      selectedHandle: () => null,
+      scrollToMessageID: () => null,
+      activeRemoteChatData: () => null,
+    );
+
+    expect(cleared.selectedChatUUID, isNull);
+    expect(cleared.selectedHandle, isNull);
+    expect(cleared.scrollToMessageID, isNull);
+    expect(cleared.activeRemoteChatData, isNull);
+    expect(cleared.selectedSub, 0);
   });
 }

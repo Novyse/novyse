@@ -1,131 +1,323 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
 import 'package:novyse/core/stores/status_store.dart';
 
+final l10n = lookupAppL10n(const Locale('en'));
+
+StatusItem _item(
+  String id, {
+  StatusSource source = StatusSource.general,
+  StatusMessageType type = StatusMessageType.info,
+  Duration? timeout,
+}) => StatusItem(
+  id: id,
+  source: source,
+  type: type,
+  title: 'Title',
+  content: const ['Body'],
+  closable: true,
+  timeout: timeout,
+);
+
 void main() {
   late ProviderContainer container;
+  late StatusNotifier notifier;
 
   setUp(() {
     container = ProviderContainer();
+    addTearDown(container.dispose);
+    notifier = container.read(statusProvider.notifier);
   });
 
-  tearDown(() {
-    container.dispose();
+  StatusState state() => container.read(statusProvider);
+
+  test('starts empty', () {
+    expect(state().activeStatuses, isEmpty);
+    expect(state().primaryStatus, isNull);
+    expect(container.read(activeStatusProvider), isNull);
   });
 
-  group('StatusStore & StatusNotifier Tests', () {
-    test('initial state has no active statuses and primaryStatus is null', () {
-      final state = container.read(statusProvider);
-      expect(state.activeStatuses, isEmpty);
-      expect(state.primaryStatus, isNull);
-      expect(container.read(activeStatusProvider), isNull);
-    });
+  test('shows and updates an item by id', () {
+    notifier.showStatus(_item('a'));
+    expect(state().activeStatuses, hasLength(1));
 
-    test(
-      'priority ordering selects network offline over initSync and socket',
-      () {
-        final notifier = container.read(statusProvider.notifier);
+    notifier.showStatus(_item('a', type: StatusMessageType.danger));
+    expect(state().activeStatuses['a']?.type, StatusMessageType.danger);
+    expect(state().activeStatuses, hasLength(1));
+  });
 
-        // Show socket status (priority 60)
-        notifier.setSocketStatus(isConnected: false, isConnecting: false);
-        expect(
-          container.read(activeStatusProvider)?.source,
-          equals(StatusSource.socket),
-        );
+  test('primary status prefers the higher priority source', () {
+    notifier.showStatus(_item('general'));
+    notifier.showStatus(_item('network', source: StatusSource.network));
 
-        // Show sync status (priority 80)
-        notifier.setSyncProgress(
-          title: 'Syncing',
-          message: 'Loading...',
-          progress: 0.5,
-        );
-        expect(
-          container.read(activeStatusProvider)?.source,
-          equals(StatusSource.initSync),
-        );
+    expect(state().primaryStatus?.id, 'network');
+    expect(container.read(activeStatusProvider)?.id, 'network');
+  });
 
-        // Show offline status (priority 100)
-        notifier.setOffline(true);
-        expect(
-          container.read(activeStatusProvider)?.source,
-          equals(StatusSource.network),
-        );
-
-        // Clear offline status -> falls back to initSync
-        notifier.setOffline(false);
-        expect(
-          container.read(activeStatusProvider)?.source,
-          equals(StatusSource.initSync),
-        );
-
-        // Dismiss sync -> falls back to socket
-        notifier.dismissStatus('sync_status');
-        expect(
-          container.read(activeStatusProvider)?.source,
-          equals(StatusSource.socket),
-        );
-
-        // Connect socket -> no statuses left
-        notifier.setSocketStatus(isConnected: true);
-        expect(container.read(activeStatusProvider), isNull);
-      },
+  test('same-priority items pick the newest', () {
+    notifier.showStatus(
+      StatusItem(
+        id: 'old',
+        source: StatusSource.general,
+        type: StatusMessageType.info,
+        createdAt: DateTime(2026, 1, 1),
+      ),
+    );
+    notifier.showStatus(
+      StatusItem(
+        id: 'new',
+        source: StatusSource.general,
+        type: StatusMessageType.info,
+        createdAt: DateTime(2026, 1, 2),
+      ),
     );
 
-    test('updateProgress modifies existing status item', () {
-      final notifier = container.read(statusProvider.notifier);
+    expect(state().primaryStatus?.id, 'new');
+  });
 
-      notifier.setSyncProgress(
-        title: 'Initial',
-        message: 'Step 1',
-        progress: 0.1,
-      );
+  test('dismiss removes the item and ignores unknown ids', () {
+    notifier.showStatus(_item('a'));
 
-      notifier.updateProgress('sync_status', progress: 0.8, message: 'Step 2');
+    notifier.dismissStatus('missing');
+    expect(state().activeStatuses, hasLength(1));
 
-      final active = container.read(activeStatusProvider);
-      expect(active?.progress, equals(0.8));
-      expect(active?.content, equals(['Step 2']));
-    });
+    notifier.dismissStatus('a');
+    expect(state().activeStatuses, isEmpty);
+  });
 
-    test('clearSource removes all items from a given source', () {
-      final notifier = container.read(statusProvider.notifier);
+  test('a timeout dismisses the item', () async {
+    notifier.showStatus(
+      _item('a', timeout: const Duration(milliseconds: 10)),
+    );
+    expect(state().activeStatuses, hasLength(1));
 
-      notifier.setApiError('Error 1');
-      notifier.setApiError('Error 2');
-      notifier.setOffline(true);
+    await Future<void>.delayed(const Duration(milliseconds: 40));
 
-      expect(container.read(statusProvider).activeStatuses.length, equals(3));
+    expect(state().activeStatuses, isEmpty);
+  });
 
-      notifier.clearSource(StatusSource.apiGateway);
-      expect(container.read(statusProvider).activeStatuses.length, equals(1));
-      expect(
-        container.read(activeStatusProvider)?.source,
-        equals(StatusSource.network),
-      );
-    });
+  test('a non-positive timeout does not schedule anything', () async {
+    notifier.showStatus(_item('a', timeout: Duration.zero));
 
-    test('localized string builders resolve properly against AppLocalizations in English and Italian', () {
-      final l10nEn = lookupAppLocalizations(const Locale('en'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      final item = StatusItem(
-        id: 'test_l10n',
-        source: StatusSource.initSync,
+    expect(state().activeStatuses, hasLength(1));
+  });
+
+  test('replacing an item cancels the previous timer', () async {
+    notifier.showStatus(
+      _item('a', timeout: const Duration(milliseconds: 20)),
+    );
+    notifier.showStatus(
+      _item('a', timeout: const Duration(milliseconds: 500)),
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(state().activeStatuses, hasLength(1));
+  });
+
+  test('updateProgress ignores unknown items and patches the known one', () {
+    notifier.updateProgress('missing', progress: 0.5);
+
+    notifier.showStatus(_item('a'));
+    notifier.updateProgress('a', progress: 0.5, message: 'Half');
+
+    final item = state().activeStatuses['a']!;
+    expect(item.progress, 0.5);
+    expect(item.content, ['Half']);
+  });
+
+  test('updateProgress accepts a localized builder', () {
+    notifier.showStatus(_item('a'));
+
+    notifier.updateProgress(
+      'a',
+      messageBuilder: (_) => 'Built',
+    );
+
+    expect(
+      state().activeStatuses['a']!.contentBuilders!.single(l10n),
+      'Built',
+    );
+  });
+
+  test('updateProgress without a message keeps the builders', () {
+    notifier.showStatus(
+      StatusItem(
+        id: 'a',
+        source: StatusSource.general,
         type: StatusMessageType.info,
-        titleBuilder: (l) => l.syncInitTitle,
-        contentBuilders: [(l) => l.syncProgressMessage(10, 50)],
-      );
+        contentBuilders: [(_) => 'Old'],
+      ),
+    );
 
-      expect(item.titleBuilder!(l10nEn), equals('Account Initialization'));
-      expect(item.contentBuilders!.first(l10nEn), contains('10'));
-      expect(item.contentBuilders!.first(l10nEn), contains('50'));
+    notifier.updateProgress('a', progress: 0.25);
 
-      final l10nIt = lookupAppLocalizations(const Locale('it'));
-      expect(item.titleBuilder!(l10nIt), equals('Inizializzazione Account'));
-      expect(item.contentBuilders!.first(l10nIt), contains('10'));
-      expect(item.contentBuilders!.first(l10nIt), contains('50'));
-    });
+    final item = state().activeStatuses['a']!;
+    expect(item.contentBuilders!.single(l10n), 'Old');
+    expect(item.progress, 0.25);
+  });
+
+  test('clearSource drops only the matching source', () {
+    notifier.showStatus(_item('a', source: StatusSource.network));
+    notifier.showStatus(_item('b', source: StatusSource.general));
+
+    notifier.clearSource(StatusSource.network);
+
+    expect(state().activeStatuses.keys, ['b']);
+  });
+
+  test('clearAll empties every status', () {
+    notifier.showStatus(_item('a'));
+    notifier.showStatus(_item('b'));
+
+    notifier.clearAll();
+
+    expect(state().activeStatuses, isEmpty);
+  });
+
+  test('setOffline shows and clears the network banner', () {
+    notifier.setOffline(true);
+    final item = state().activeStatuses['network_offline']!;
+    expect(item.source, StatusSource.network);
+    expect(item.titleBuilder!(l10n), l10n.networkOfflineTitle);
+
+    notifier.setOffline(false);
+    expect(state().activeStatuses, isEmpty);
+  });
+
+  test('setSocketStatus covers connected, connecting and disconnected', () {
+    notifier.setSocketStatus(isConnected: false, isConnecting: true);
+    var item = state().activeStatuses['socket_status']!;
+    expect(item.type, StatusMessageType.warning);
+    expect(item.titleBuilder!(l10n), l10n.socketConnectingTitle);
+    expect(
+      item.contentBuilders!.single(l10n),
+      l10n.socketConnectingMessage,
+    );
+
+    notifier.setSocketStatus(isConnected: false);
+    item = state().activeStatuses['socket_status']!;
+    expect(item.titleBuilder!(l10n), l10n.socketDisconnectedTitle);
+
+    notifier.setSocketStatus(
+      isConnected: false,
+      message: 'custom',
+      messageBuilder: (_) => 'built',
+    );
+    item = state().activeStatuses['socket_status']!;
+    expect(item.content, ['custom']);
+    expect(item.contentBuilders!.single(l10n), 'built');
+
+    notifier.setSocketStatus(isConnected: true);
+    expect(state().activeStatuses, isEmpty);
+  });
+
+  test('setApiError builds a retryable status', () {
+    var retried = false;
+    notifier.setApiError(
+      'boom',
+      onRetry: () => retried = true,
+    );
+
+    final item = state().activeStatuses.values.single;
+    expect(item.source, StatusSource.apiGateway);
+    expect(item.titleBuilder!(l10n), l10n.apiErrorTitle);
+    expect(item.content, ['boom']);
+    expect(item.actionLabelBuilder!(l10n), l10n.retry);
+
+    item.onAction!();
+    expect(retried, isTrue);
+  });
+
+  test('setApiError honours custom titles and builders', () {
+    notifier.setApiError(
+      'boom',
+      title: 'Custom',
+      messageBuilder: (_) => 'built',
+    );
+
+    final first = state().activeStatuses.values.single;
+    expect(first.title, 'Custom');
+    expect(first.contentBuilders!.single(l10n), 'built');
+
+    notifier.setApiError('again');
+    expect(state().activeStatuses, hasLength(2));
+  });
+
+  test('setSyncProgress shows a progress item', () {
+    notifier.setSyncProgress(
+      title: 'Sync',
+      message: 'Step',
+      progress: 0.4,
+      id: 'custom',
+    );
+
+    final item = state().activeStatuses['custom']!;
+    expect(item.source, StatusSource.initSync);
+    expect(item.title, 'Sync');
+    expect(item.content, ['Step']);
+    expect(item.progress, 0.4);
+
+    notifier.setSyncProgress(messageBuilder: (_) => 'built', progress: 0.6);
+    expect(
+      state().activeStatuses['sync_status']!.contentBuilders!.single(l10n),
+      'built',
+    );
+  });
+
+  test('setSyncError builds the countdown and the retry', () {
+    var retried = false;
+    notifier.setSyncError(
+      'failed',
+      errorBuilder: (_) => 'localized',
+      retryCountdown: 5,
+      onRetry: () => retried = true,
+    );
+
+    final item = state().activeStatuses['sync_status']!;
+    expect(item.type, StatusMessageType.danger);
+    expect(item.titleBuilder!(l10n), l10n.syncErrorTitle);
+    expect(item.contentBuilders, hasLength(2));
+    expect(item.contentBuilders!.last(l10n), l10n.syncRetryCountdown(5));
+    expect(item.actionLabelBuilder!(l10n), l10n.retry);
+    item.onAction!();
+    expect(retried, isTrue);
+
+    notifier.setSyncError('plain');
+    final plain = state().activeStatuses['sync_status']!;
+    expect(plain.content, ['plain']);
+    expect(plain.contentBuilders, isNull);
+    expect(plain.actionLabelBuilder, isNull);
+  });
+
+  test('StatusItem.copyWith keeps the untouched fields', () {
+    final item = _item('a');
+
+    final copy = item.copyWith(progress: 0.5);
+
+    expect(copy.id, 'a');
+    expect(copy.title, 'Title');
+    expect(copy.content, ['Body']);
+    expect(copy.closable, isTrue);
+    expect(copy.progress, 0.5);
+  });
+
+  test('disposing the container cancels the timers', () async {
+    final local = ProviderContainer();
+    local.read(statusProvider.notifier).showStatus(
+      _item('a', timeout: const Duration(milliseconds: 5)),
+    );
+
+    local.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    // The disposed container no longer exposes the provider.
+    expect(() => local.read(statusProvider), throwsStateError);
   });
 }
