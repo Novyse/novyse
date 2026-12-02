@@ -186,32 +186,38 @@ class _FavoriteRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: colorScheme.outline.withValues(alpha: 0.15)),
       ),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: colorScheme.primary.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 2,
           ),
-          child: Icon(Icons.star, color: colorScheme.primary, size: 20),
-        ),
-        title: Text(
-          preview,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-        ),
-        subtitle: Text(
-          subtitleText,
-          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-        ),
-        trailing: IconButton(
-          tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-          icon: const AppHugeIcon(icon: HugeIcons.strokeRoundedStarOff),
-          onPressed: onToggle,
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Icon(Icons.star, color: colorScheme.primary, size: 20),
+          ),
+          title: Text(
+            preview,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          ),
+          subtitle: Text(
+            subtitleText,
+            style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+          ),
+          trailing: IconButton(
+            tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+            icon: const AppHugeIcon(icon: HugeIcons.strokeRoundedStarOff),
+            onPressed: onToggle,
+          ),
         ),
       ),
     );
