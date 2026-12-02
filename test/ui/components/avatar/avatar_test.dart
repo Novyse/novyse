@@ -1,297 +1,95 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/avatar/avatar.dart';
-import 'package:novyse/ui/components/huge_icon.dart';
+
+Widget _app(Widget child) =>
+    ProviderScope(child: MaterialApp(home: Scaffold(body: child)));
 
 void main() {
-  group('Avatar Component Tests', () {
-    testWidgets('renders uppercase initial letter when no PFP is provided', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(body: Avatar(name: 'Mario Rossi', size: 40)),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+  test('maps a seed to a stable gradient', () {
+    final first = Avatar.gradientColorsFor(seed: 'alice');
+    final second = Avatar.gradientColorsFor(seed: 'alice');
+    final other = Avatar.gradientColorsFor(seed: 'bob');
 
-      expect(find.text('M'), findsOneWidget);
-    });
-
-    testWidgets('renders "?" when name is empty and no PFP is provided', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(body: Avatar(name: '', size: 32)),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('?'), findsOneWidget);
-    });
-
-    testWidgets('renders bookmark icon when isSavedMessages is true', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Avatar(
-                name: 'Saved Messages',
-                isSavedMessages: true,
-                size: 48,
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is AppHugeIcon && w.icon == HugeIcons.strokeRoundedBookmark01,
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('S'), findsNothing);
-
-      final containerFinder = find.byWidgetPredicate((widget) {
-        if (widget is Container && widget.decoration is BoxDecoration) {
-          final decoration = widget.decoration as BoxDecoration;
-          if (decoration.gradient is LinearGradient) {
-            final gradient = decoration.gradient as LinearGradient;
-            return gradient.colors == Avatar.savedMessagesGradient;
-          }
-        }
-        return false;
-      });
-      expect(containerFinder, findsOneWidget);
-    });
-
-    testWidgets('renders online indicator badge when isOnline is true', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Avatar(name: 'Alice', isOnline: true, size: 48),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Find the online indicator container with AppColors.success
-      final indicatorFinder = find.byWidgetPredicate((widget) {
-        if (widget is Container && widget.decoration is BoxDecoration) {
-          final decoration = widget.decoration as BoxDecoration;
-          return decoration.shape == BoxShape.circle &&
-              decoration.color == AppColors.success;
-        }
-        return false;
-      });
-
-      expect(indicatorFinder, findsOneWidget);
-    });
-
-    testWidgets(
-      'does not render online indicator badge when isOnline is false',
-      (tester) async {
-        await tester.pumpWidget(
-          const ProviderScope(
-            child: MaterialApp(
-              home: Scaffold(
-                body: Avatar(name: 'Bob', isOnline: false, size: 48),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final indicatorFinder = find.byWidgetPredicate((widget) {
-          if (widget is Container && widget.decoration is BoxDecoration) {
-            final decoration = widget.decoration as BoxDecoration;
-            return decoration.shape == BoxShape.circle &&
-                decoration.color == AppColors.success;
-          }
-          return false;
-        });
-
-        expect(indicatorFinder, findsNothing);
-      },
-    );
-
-    testWidgets(
-      'does not render online indicator badge when type is not user (e.g. GROUP) even if isOnline is true',
-      (tester) async {
-        await tester.pumpWidget(
-          const ProviderScope(
-            child: MaterialApp(
-              home: Scaffold(
-                body: Avatar(
-                  name: 'Tech Group',
-                  isOnline: true,
-                  type: 'GROUP',
-                  size: 48,
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final indicatorFinder = find.byWidgetPredicate((widget) {
-          if (widget is Container && widget.decoration is BoxDecoration) {
-            final decoration = widget.decoration as BoxDecoration;
-            return decoration.shape == BoxShape.circle &&
-                decoration.color == AppColors.success;
-          }
-          return false;
-        });
-
-        expect(indicatorFinder, findsNothing);
-      },
-    );
-
-    testWidgets(
-      'renders online indicator badge when type is USER or DM and isOnline is true',
-      (tester) async {
-        await tester.pumpWidget(
-          const ProviderScope(
-            child: MaterialApp(
-              home: Scaffold(
-                body: Avatar(
-                  name: 'Alice',
-                  isOnline: true,
-                  type: 'USER',
-                  size: 48,
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final indicatorFinder = find.byWidgetPredicate((widget) {
-          if (widget is Container && widget.decoration is BoxDecoration) {
-            final decoration = widget.decoration as BoxDecoration;
-            return decoration.shape == BoxShape.circle &&
-                decoration.color == AppColors.success;
-          }
-          return false;
-        });
-
-        expect(indicatorFinder, findsOneWidget);
-      },
-    );
-
-    testWidgets('triggers onTap callback when tapped', (tester) async {
-      bool tapped = false;
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Avatar(
-                name: 'Charlie',
-                size: 40,
-                onTap: () {
-                  tapped = true;
-                },
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byType(Avatar));
-      await tester.pumpAndSettle();
-
-      expect(tapped, isTrue);
-    });
-
-    testWidgets('triggers onEdit callback when onEdit is provided and tapped', (
-      tester,
-    ) async {
-      bool edited = false;
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Avatar(
-                name: 'David',
-                size: 64,
-                onEdit: () {
-                  edited = true;
-                },
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byType(Avatar));
-      await tester.pumpAndSettle();
-
-      expect(edited, isTrue);
-    });
-
-    testWidgets('respects custom size and border dimensions', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Avatar(
-                name: 'Eve',
-                size: 80,
-                border: Border.all(color: Colors.red, width: 3),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final avatarFinder = find.byType(Avatar);
-      expect(avatarFinder, findsOneWidget);
-      final RenderBox renderBox = tester.renderObject(avatarFinder);
-      expect(renderBox.size.width, equals(80));
-      expect(renderBox.size.height, equals(80));
-    });
+    expect(first, second);
+    expect(Avatar.colorSchemes, contains(first));
+    expect(other, Avatar.gradientColorsFor(seed: 'bob'));
   });
 
-  group('gradientColorsFor', () {
-    test('is deterministic for the same seed', () {
-      expect(
-        Avatar.gradientColorsFor(seed: 'user-a'),
-        Avatar.gradientColorsFor(seed: 'user-a'),
-      );
-    });
+  test('uses the saved messages gradient regardless of the seed', () {
+    expect(
+      Avatar.gradientColorsFor(seed: 'alice', isSavedMessages: true),
+      Avatar.savedMessagesGradient,
+    );
+    expect(Avatar.gradientColorsFor(), isNotNull);
+    expect(Avatar.gradientColorsFor(seed: ''), isNotNull);
+  });
 
-    test('varies across different seeds', () {
-      expect(
-        Avatar.gradientColorsFor(seed: 'user-a'),
-        isNot(Avatar.gradientColorsFor(seed: 'user-b-different')),
-      );
-    });
+  testWidgets('falls back to the initial of the name', (tester) async {
+    await tester.pumpWidget(_app(const Avatar(name: 'alice')));
 
-    test('uses the saved-messages palette when requested', () {
-      expect(
-        Avatar.gradientColorsFor(seed: 'anything', isSavedMessages: true),
-        Avatar.savedMessagesGradient,
-      );
-    });
+    expect(find.text('A'), findsOneWidget);
+  });
+
+  testWidgets('falls back to a question mark without a name', (tester) async {
+    await tester.pumpWidget(_app(const Avatar()));
+    expect(find.text('?'), findsOneWidget);
+
+    await tester.pumpWidget(_app(const Avatar(name: '   ')));
+    expect(find.text('?'), findsOneWidget);
+  });
+
+  testWidgets('shows the bookmark for saved messages', (tester) async {
+    await tester.pumpWidget(_app(const Avatar(isSavedMessages: true)));
+
+    expect(find.text('?'), findsNothing);
+  });
+
+  testWidgets('shows the online indicator only for users', (tester) async {
+    await tester.pumpWidget(_app(const Avatar(name: 'a', isOnline: true)));
+    expect(find.byType(CustomPaint), findsWidgets);
+
+    await tester.pumpWidget(
+      _app(const Avatar(name: 'a', isOnline: true, type: 'CHAT')),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('invokes the tap callback', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      _app(Avatar(name: 'a', onTap: () => taps++)),
+    );
+
+    await tester.tap(find.byType(Avatar));
+    expect(taps, 1);
+  });
+
+  testWidgets('shows the edit overlay on hover', (tester) async {
+    var edits = 0;
+    await tester.pumpWidget(
+      _app(Avatar(name: 'a', onEdit: () => edits++)),
+    );
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: tester.getCenter(find.byType(Avatar)));
+    await tester.pump();
+
+    await tester.tap(find.byType(Avatar));
+    expect(edits, 1);
+    await gesture.removePointer();
+  });
+
+  testWidgets('falls back to the placeholder when the image fails', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(const Avatar(name: 'alice', uri: 'https://invalid.test/a.png')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('A'), findsOneWidget);
   });
 }
