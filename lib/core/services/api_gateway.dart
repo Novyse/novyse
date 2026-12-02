@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api/dio_factory.dart';
@@ -16,8 +17,17 @@ import 'api/modules/user_module.dart';
 
 export 'api/dio_factory.dart' show createDefaultDio;
 
+Gateway _apiGateway = Gateway.instance;
+
 /// Global singleton instance of [Gateway].
-final apiGateway = Gateway.instance;
+Gateway get apiGateway => _apiGateway;
+
+/// Replaces the global gateway, so services with no injection point can run
+/// against a fake transport. Pass `null` to restore the singleton.
+@visibleForTesting
+void setApiGatewayForTesting(Gateway? gateway) {
+  _apiGateway = gateway ?? Gateway.instance;
+}
 
 /// Riverpod provider for accessing the [Gateway].
 final apiGatewayProvider = Provider<Gateway>((ref) => Gateway.instance);
