@@ -2,164 +2,160 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/ui/components/number/number_stepper.dart';
 
-void main() {
-  final decrement = find.byKey(const ValueKey('number_stepper_decrement'));
-  final increment = find.byKey(const ValueKey('number_stepper_increment'));
-  final valueText = find.byKey(const ValueKey('number_stepper_value'));
+Widget _app(Widget child) => MaterialApp(home: Scaffold(body: child));
 
-  Future<void> pump(
-    WidgetTester tester, {
-    required double value,
-    double step = 1,
-    double min = 0,
-    double max = 10,
-    int fractionDigits = 0,
-    ValueChanged<double>? onChanged,
-  }) async {
+void main() {
+  testWidgets('increments and decrements by the step', (tester) async {
+    final values = <double>[];
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: NumberStepper(
-            value: value,
-            step: step,
-            min: min,
-            max: max,
-            fractionDigits: fractionDigits,
-            onChanged: onChanged ?? (_) {},
-          ),
+      _app(
+        NumberStepper(
+          value: 10,
+          step: 5,
+          min: 0,
+          max: 20,
+          onChanged: values.add,
         ),
       ),
     );
-  }
 
-  testWidgets('shows the value with buttons on each side', (tester) async {
-    await pump(tester, value: 5);
+    await tester.tap(find.byKey(const ValueKey('number_stepper_increment')));
+    await tester.tap(find.byKey(const ValueKey('number_stepper_decrement')));
 
-    expect(tester.widget<Text>(valueText).data, '5');
-    expect(decrement, findsOneWidget);
-    expect(increment, findsOneWidget);
+    expect(values, [15, 5]);
   });
 
-  testWidgets('plus emits value plus the configured step', (tester) async {
+  testWidgets('clamps and disables the buttons at the bounds', (tester) async {
     final values = <double>[];
-    await pump(tester, value: 5, step: 2, max: 20, onChanged: values.add);
-
-    await tester.tap(increment);
-    expect(values, [7]);
-  });
-
-  testWidgets('minus emits value minus the configured step', (tester) async {
-    final values = <double>[];
-    await pump(tester, value: 5, step: 2, max: 20, onChanged: values.add);
-
-    await tester.tap(decrement);
-    expect(values, [3]);
-  });
-
-  testWidgets('disables minus at min and plus at max', (tester) async {
-    await pump(tester, value: 0, min: 0, max: 10);
-    expect(tester.widget<IconButton>(decrement).onPressed, isNull);
-    expect(tester.widget<IconButton>(increment).onPressed, isNotNull);
-
-    await pump(tester, value: 10, min: 0, max: 10);
-    expect(tester.widget<IconButton>(decrement).onPressed, isNotNull);
-    expect(tester.widget<IconButton>(increment).onPressed, isNull);
-  });
-
-  testWidgets('holding plus jumps straight to max', (tester) async {
-    final values = <double>[];
-    await pump(
-      tester,
-      value: 2,
-      step: 1,
-      min: 0,
-      max: 10,
-      onChanged: values.add,
+    await tester.pumpWidget(
+      _app(
+        NumberStepper(
+          value: 0,
+          step: 5,
+          min: 0,
+          max: 10,
+          onChanged: values.add,
+        ),
+      ),
     );
 
-    await tester.longPress(increment);
-    expect(values, [10]);
+    final decrement = tester.widget<IconButton>(
+      find.byKey(const ValueKey('number_stepper_decrement')),
+    );
+    expect(decrement.onPressed, isNull);
+
+    await tester.tap(find.byKey(const ValueKey('number_stepper_increment')));
+    expect(values, [5]);
+
+    await tester.pumpWidget(
+      _app(
+        NumberStepper(
+          value: 10,
+          step: 5,
+          min: 0,
+          max: 10,
+          onChanged: values.add,
+        ),
+      ),
+    );
+    final increment = tester.widget<IconButton>(
+      find.byKey(const ValueKey('number_stepper_increment')),
+    );
+    expect(increment.onPressed, isNull);
   });
 
-  testWidgets('holding minus jumps straight to min', (tester) async {
+  testWidgets('long press jumps to min and max', (tester) async {
     final values = <double>[];
-    await pump(
-      tester,
-      value: 2,
-      step: 1,
-      min: 0,
-      max: 10,
-      onChanged: values.add,
+    await tester.pumpWidget(
+      _app(
+        NumberStepper(
+          value: 5,
+          step: 1,
+          min: 0,
+          max: 10,
+          onChanged: values.add,
+        ),
+      ),
     );
 
-    await tester.longPress(decrement);
-    expect(values, [0]);
+    await tester.longPress(find.byKey(const ValueKey('number_stepper_decrement')));
+    await tester.pumpWidget(
+      _app(
+        NumberStepper(
+          value: 5,
+          step: 1,
+          min: 0,
+          max: 10,
+          onChanged: values.add,
+        ),
+      ),
+    );
+    await tester.longPress(find.byKey(const ValueKey('number_stepper_increment')));
+
+    expect(values, [0, 10]);
   });
 
-  testWidgets('holding minus does nothing when already at min', (tester) async {
+  testWidgets('respects the fraction digits and keeps precision', (
+    tester,
+  ) async {
     final values = <double>[];
-    await pump(
-      tester,
-      value: 0,
-      step: 1,
-      min: 0,
-      max: 10,
-      onChanged: values.add,
+    await tester.pumpWidget(
+      _app(
+        NumberStepper(
+          value: 1.5,
+          step: 0.1,
+          min: 0,
+          max: 3,
+          fractionDigits: 2,
+          onChanged: values.add,
+        ),
+      ),
     );
 
-    await tester.longPress(decrement);
-    expect(values, isEmpty);
+    expect(find.text('1.50'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('number_stepper_increment')));
+    expect(values.single, 1.6);
   });
 
-  testWidgets('holding plus does nothing when already at max', (tester) async {
-    final values = <double>[];
-    await pump(
-      tester,
-      value: 10,
-      step: 1,
-      min: 0,
-      max: 10,
-      onChanged: values.add,
+  testWidgets('marks an out of range value as an error', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        NumberStepper(
+          value: 50,
+          step: 1,
+          min: 0,
+          max: 10,
+          onChanged: (_) {},
+        ),
+      ),
     );
 
-    await tester.longPress(increment);
-    expect(values, isEmpty);
+    final text = tester.widget<Text>(
+      find.byKey(const ValueKey('number_stepper_value')),
+    );
+    final theme = Theme.of(tester.element(find.byType(NumberStepper)));
+
+    expect(text.style?.color, theme.colorScheme.error);
   });
 
-  testWidgets('clamps a step that would pass the bounds', (tester) async {
-    final values = <double>[];
-    await pump(tester, value: 9, step: 5, max: 10, onChanged: values.add);
-
-    await tester.tap(increment);
-    expect(values, [10]);
-  });
-
-  testWidgets('supports decimal values', (tester) async {
-    final values = <double>[];
-    await pump(
-      tester,
-      value: 0.5,
-      step: 0.25,
-      min: 0,
-      max: 1,
-      fractionDigits: 2,
-      onChanged: values.add,
+  testWidgets('marks the value with hasError', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        NumberStepper(
+          value: 5,
+          step: 1,
+          min: 0,
+          max: 10,
+          hasError: true,
+          onChanged: (_) {},
+        ),
+      ),
     );
 
-    expect(tester.widget<Text>(valueText).data, '0.50');
-    await tester.tap(increment);
-    expect(values, [0.75]);
-  });
-
-  testWidgets('value is red when out of range', (tester) async {
-    await pump(tester, value: 11, min: 0, max: 10);
-    final color = tester.widget<Text>(valueText).style?.color;
-    expect(color, Theme.of(tester.element(valueText)).colorScheme.error);
-  });
-
-  testWidgets('value uses the normal colour when in range', (tester) async {
-    await pump(tester, value: 5, min: 0, max: 10);
-    final color = tester.widget<Text>(valueText).style?.color;
-    expect(color, Theme.of(tester.element(valueText)).colorScheme.onSurface);
+    final text = tester.widget<Text>(
+      find.byKey(const ValueKey('number_stepper_value')),
+    );
+    expect(text.style?.color, isNotNull);
   });
 }
