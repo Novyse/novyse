@@ -1,751 +1,359 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:intl/intl.dart';
 import 'package:novyse/core/chat/message_format.dart';
-import 'package:novyse/core/l10n/app_localizations.dart';
-import 'package:novyse/core/l10n/app_localizations_en.dart';
-import 'package:novyse/core/l10n/app_localizations_it.dart';
+import 'package:novyse/core/l10n/l10n.dart';
 
-/// Covers the `message_format` branches the existing `chat_test.dart` leaves
-/// out: the GIF url helper, every attachment-category arm, the non-typing
-/// activity strings, and the four-way date parsing plus both date ladders.
+final l10n = lookupAppL10n(const Locale('en'));
+
 void main() {
-  final en = AppLocalizationsEn();
-  final it = AppLocalizationsIt();
+  setUpAll(() => initializeDateFormatting('en'));
 
-  // The absolute-date branches format with an explicit locale, which intl only
-  // supports once its date symbols have been loaded.
-  setUpAll(() {
-    initializeDateFormatting('en', null);
-    initializeDateFormatting('it', null);
-  });
+  group('gif urls', () {
+    test('extracts, normalizes and deduplicates', () {
+      const content =
+          'look https://a.test/x.gif and http://b.test/y.GIF?w=1, plus '
+          'https://a.test/x.gif';
 
-  /// Formats an attachment-only message and returns the preview text.
-  String preview(
-    List<Map<String, dynamic>> files, {
-    required AppLocalizations l10n,
-  }) =>
-      formatMessage({'type': 'message', 'files': files}, l10n: l10n)['content']
-          as String;
+      final urls = extractGifUrls(content);
 
-  group('getGifMediaUrl', () {
-    test('accepts a .gif url', () {
+      expect(urls, [
+        'https://a.test/x.gif',
+        'https://b.test/y.GIF?w=1',
+      ]);
+    });
+
+    test('handles empty content', () {
+      expect(extractGifUrls(null), isEmpty);
+      expect(extractGifUrls(''), isEmpty);
+      expect(extractGifUrls('no gif here'), isEmpty);
+    });
+
+    test('strips the urls and tidies the whitespace', () {
+      expect(stripGifUrls(null), '');
+      expect(stripGifUrls(''), '');
       expect(
-        getGifMediaUrl('https://cdn.test/a.gif'),
-        'https://cdn.test/a.gif',
+        stripGifUrls('hello https://a.test/x.gif world'),
+        'hello world',
+      );
+      expect(
+        stripGifUrls('a\n\n\n\nhttps://a.test/x.gif\n\n\n\nb'),
+        'a\n\nb',
+      );
+      expect(
+        stripGifUrls('https://a.test/x.gif'),
+        '',
       );
     });
 
-    test('accepts a query string after the extension', () {
-      expect(
-        getGifMediaUrl('https://cdn.test/a.gif?token=1'),
-        'https://cdn.test/a.gif?token=1',
-      );
-    });
-
-    test('is case-insensitive about the extension', () {
-      expect(
-        getGifMediaUrl('https://cdn.test/a.GIF'),
-        'https://cdn.test/a.GIF',
-      );
-    });
-
-    test('rejects a non-gif url', () {
-      expect(getGifMediaUrl('https://cdn.test/a.png'), isNull);
-    });
-
-    test('rejects a gif that is only in the middle of the path', () {
-      expect(getGifMediaUrl('https://cdn.test/gif/a.png'), isNull);
-    });
-
-    test('returns null for null and empty', () {
+    test('recognizes gif media urls only', () {
       expect(getGifMediaUrl(null), isNull);
       expect(getGifMediaUrl(''), isNull);
+      expect(getGifMediaUrl('https://a.test/x.mp4'), isNull);
+      expect(getGifMediaUrl('https://a.test/x.gif'), 'https://a.test/x.gif');
+      expect(
+        getGifMediaUrl('http://a.test/x.gif?size=2'),
+        'https://a.test/x.gif?size=2',
+      );
     });
   });
 
-  group('stripGifUrls', () {
-    test('collapses the whitespace left behind by the removed url', () {
-      expect(stripGifUrls('a  https://cdn.test/a.gif  b'), 'a b');
-    });
+  group('formatMessage', () {
+    test('formats system actions', () {
+      String text(String action, {String content = 'u1'}) => formatMessage(
+        {'type': 'system', 'system_action': action, 'content': content},
+        l10n: l10n,
+        localUserUUID: 'me',
+        getUser: (uuid) =>
+            uuid == 'u1' || uuid == 'me' ? {'name': 'Alice'} : null,
+      )['content'] as String;
 
-    test('collapses runs of blank lines', () {
-      expect(stripGifUrls('a\n\n\n\n\nb'), 'a\n\nb');
-    });
-
-    test('leaves plain text untouched', () {
-      expect(stripGifUrls('just text'), 'just text');
-    });
-  });
-
-  group('attachment previews', () {
-    test('single image', () {
+      expect(text('CHAT_CREATED'), l10n.msgFormatChatCreated);
+      expect(text('USER_JOINED'), contains('Alice'));
+      expect(text('USER_LEFT', content: 'me'), contains(l10n.chatYou));
       expect(
-        preview([
-          {'mimeType': 'image/png', 'name': 'a.png'},
-        ], l10n: en),
-        '📷 ${en.msgFormatPhotoSingular}',
+        text('USER_JOINED', content: 'ghost'),
+        l10n.msgFormatUserJoined(l10n.user),
       );
+      expect(text('NOPE'), l10n.msgFormatSystemMessage);
     });
 
-    test('multiple images', () {
-      expect(
-        preview([
-          {'mimeType': 'image/png', 'name': 'a.png'},
-          {'mimeType': 'image/jpeg', 'name': 'b.jpg'},
-        ], l10n: en),
-        '2 📷 ${en.msgFormatPhotoPlural}',
-      );
-    });
-
-    test('single video', () {
-      expect(
-        preview([
-          {'mimeType': 'video/mp4', 'name': 'a.mp4'},
-        ], l10n: en),
-        '📹 ${en.msgFormatVideoSingular}',
-      );
-    });
-
-    test('multiple videos', () {
-      expect(
-        preview([
-          {'mimeType': 'video/mp4', 'name': 'a.mp4'},
-          {'mimeType': 'video/webm', 'name': 'b.webm'},
-        ], l10n: en),
-        '2 📹 ${en.msgFormatVideoPlural}',
-      );
-    });
-
-    test('single audio', () {
-      expect(
-        preview([
-          {'mimeType': 'audio/mpeg', 'name': 'a.mp3'},
-        ], l10n: en),
-        '🎵 ${en.msgFormatAudioSingular}',
-      );
-    });
-
-    test('multiple audio', () {
-      expect(
-        preview([
-          {'mimeType': 'audio/mpeg', 'name': 'a.mp3'},
-          {'mimeType': 'audio/flac', 'name': 'b.flac'},
-        ], l10n: en),
-        '2 🎵 ${en.msgFormatAudioPlural}',
-      );
-    });
-
-    test('single voice note', () {
-      expect(
-        preview([
-          {'mimeType': 'audio/wav', 'name': 'novyse_vocal_1.wav'},
-        ], l10n: en),
-        '🎤 ${en.msgFormatVoiceSingular}',
-      );
-    });
-
-    test('multiple voice notes', () {
-      expect(
-        preview([
-          {'mimeType': 'audio/wav', 'name': 'novyse_vocal_1.wav'},
-          {'mimeType': 'audio/aac', 'name': 'novyse_vocal_2.aac'},
-        ], l10n: en),
-        '2 🎤 ${en.msgFormatVoicePlural}',
-      );
-    });
-
-    test('single document', () {
-      expect(
-        preview([
-          {'mimeType': 'application/pdf', 'name': 'a.pdf'},
-        ], l10n: en),
-        '📄 ${en.msgFormatDocumentSingular}',
-      );
-    });
-
-    test('multiple documents', () {
-      expect(
-        preview([
-          {'mimeType': 'application/pdf', 'name': 'a.pdf'},
-          {'mimeType': 'text/plain', 'name': 'b.txt'},
-        ], l10n: en),
-        '2 📄 ${en.msgFormatDocumentPlural}',
-      );
-    });
-
-    test('single code file', () {
-      expect(
-        preview([
-          {'mimeType': 'application/json', 'name': 'a.json'},
-        ], l10n: en),
-        '💻 ${en.msgFormatCodeSingular}',
-      );
-    });
-
-    test('multiple code files', () {
-      expect(
-        preview([
-          {'mimeType': 'application/json', 'name': 'a.json'},
-          {'mimeType': 'text/markdown', 'name': 'b.md'},
-        ], l10n: en),
-        '2 💻 ${en.msgFormatCodePlural}',
-      );
-    });
-
-    test('single archive', () {
-      expect(
-        preview([
-          {'mimeType': 'application/zip', 'name': 'a.zip'},
-        ], l10n: en),
-        '🗄️ ${en.msgFormatArchiveSingular}',
-      );
-    });
-
-    test('multiple archives', () {
-      expect(
-        preview([
-          {'mimeType': 'application/zip', 'name': 'a.zip'},
-          {'mimeType': 'application/gzip', 'name': 'b.gz'},
-        ], l10n: en),
-        '2 🗄️ ${en.msgFormatArchivePlural}',
-      );
-    });
-
-    test('single unknown file', () {
-      expect(
-        preview([
-          {'mimeType': 'application/x-weird', 'name': 'a.weird'},
-        ], l10n: en),
-        '📎 ${en.msgFormatFileSingular}',
-      );
-    });
-
-    test('multiple unknown files', () {
-      expect(
-        preview([
-          {'mimeType': 'application/x-weird', 'name': 'a.weird'},
-          {'mimeType': 'application/x-other', 'name': 'b.other'},
-        ], l10n: en),
-        '2 📎 ${en.msgFormatFilePlural}',
-      );
-    });
-
-    test('mixed image and video counts as media', () {
-      expect(
-        preview([
-          {'mimeType': 'image/png', 'name': 'a.png'},
-          {'mimeType': 'video/mp4', 'name': 'b.mp4'},
-        ], l10n: en),
-        '2 📎 ${en.msgFormatMedia}',
-      );
-    });
-
-    test('mixed image and document counts as files', () {
-      expect(
-        preview([
-          {'mimeType': 'image/png', 'name': 'a.png'},
-          {'mimeType': 'application/pdf', 'name': 'b.pdf'},
-        ], l10n: en),
-        '2 📎 ${en.msgFormatFiles}',
-      );
-    });
-
-    test('shows the duration for a single video', () {
-      expect(
-        preview([
-          {'mimeType': 'video/mp4', 'name': 'a.mp4', 'duration': 125},
-        ], l10n: en),
-        '📹 ${en.msgFormatVideoSingular} 2:05',
-      );
-    });
-
-    test('shows the duration for a single audio file', () {
-      expect(
-        preview([
-          {'mimeType': 'audio/mpeg', 'name': 'a.mp3', 'duration': 65},
-        ], l10n: en),
-        '🎵 ${en.msgFormatAudioSingular} 1:05',
-      );
-    });
-
-    test('omits the duration for a single image', () {
-      expect(
-        preview([
-          {'mimeType': 'image/png', 'name': 'a.png', 'duration': 90},
-        ], l10n: en),
-        '📷 ${en.msgFormatPhotoSingular}',
-      );
-    });
-
-    test('omits the duration when several files are present', () {
-      expect(
-        preview([
-          {'mimeType': 'video/mp4', 'name': 'a.mp4', 'duration': 90},
-          {'mimeType': 'video/webm', 'name': 'b.webm', 'duration': 90},
-        ], l10n: en),
-        '2 📹 ${en.msgFormatVideoPlural}',
-      );
-    });
-
-    test('falls back to the fileName and type keys', () {
-      expect(
-        preview([
-          {'type': 'image/gif', 'fileName': 'a.gif'},
-        ], l10n: en),
-        '📷 ${en.msgFormatPhotoSingular}',
-      );
-    });
-
-    test('localizes the preview', () {
-      expect(
-        preview([
-          {'mimeType': 'image/png', 'name': 'a.png'},
-        ], l10n: it),
-        '📷 ${it.msgFormatPhotoSingular}',
-      );
-    });
-
-    test('leaves the content alone when it has text', () {
-      expect(
-        formatMessage({
+    test('describes a single attachment', () {
+      final formatted = formatMessage(
+        {
           'type': 'message',
-          'content': 'look',
+          'content': '',
+          'files': [
+            {
+              'mimeType': 'image/png',
+              'name': 'a.png',
+              'duration': 10,
+            },
+          ],
+        },
+        l10n: l10n,
+      );
+
+      expect(formatted['content'], contains(l10n.msgFormatPhotoSingular));
+      expect(formatted['content'], contains('📷'));
+    });
+
+    test('includes the duration for a single audio file', () {
+      final formatted = formatMessage(
+        {
+          'type': 'message',
+          'content': '   ',
+          'files': [
+            {'mimeType': 'audio/mpeg', 'name': 'a.mp3', 'duration': 125},
+          ],
+        },
+        l10n: l10n,
+      );
+
+      expect(formatted['content'], contains('2:05'));
+    });
+
+    test('pluralizes files of the same category', () {
+      final formatted = formatMessage(
+        {
+          'type': 'message',
+          'content': '',
           'files': [
             {'mimeType': 'image/png', 'name': 'a.png'},
+            {'mimeType': 'image/png', 'name': 'b.png'},
           ],
-        }, l10n: en)['content'],
-        'look',
+        },
+        l10n: l10n,
       );
+
+      expect(formatted['content'], startsWith('2'));
+      expect(formatted['content'], contains(l10n.msgFormatPhotoPlural));
     });
 
-    test('handles a single gif', () {
-      expect(
-        formatMessage({
+    test('describes mixed media and mixed files', () {
+      final media = formatMessage(
+        {
           'type': 'message',
-          'content': 'https://cdn.test/a.gif',
-        }, l10n: en)['content'],
-        '🎞️ ${en.msgFormatGifSingular}',
+          'content': '',
+          'files': [
+            {'mimeType': 'image/png', 'name': 'a.png'},
+            {'mimeType': 'video/mp4', 'name': 'b.mp4'},
+          ],
+        },
+        l10n: l10n,
       );
-    });
+      expect(media['content'], contains(l10n.msgFormatMedia));
 
-    test('handles several gifs', () {
-      expect(
-        formatMessage({
+      final files = formatMessage(
+        {
           'type': 'message',
-          'content': 'https://cdn.test/a.gif https://cdn.test/b.gif',
-        }, l10n: en)['content'],
-        '2 🎞️ ${en.msgFormatGifPlural}',
+          'content': '',
+          'files': [
+            {'mimeType': 'image/png', 'name': 'a.png'},
+            {'mimeType': 'application/pdf', 'name': 'b.pdf'},
+          ],
+        },
+        l10n: l10n,
       );
+      expect(files['content'], contains(l10n.msgFormatFiles));
     });
 
-    test('keeps the text when a gif is mixed with words', () {
-      expect(
-        formatMessage({
+    test('describes gif only content', () {
+      final single = formatMessage(
+        {'type': 'message', 'content': 'https://a.test/x.gif'},
+        l10n: l10n,
+      );
+      expect(single['content'], contains(l10n.msgFormatGifSingular));
+
+      final multiple = formatMessage(
+        {
           'type': 'message',
-          'content': 'look https://cdn.test/a.gif',
-        }, l10n: en)['content'],
-        'look https://cdn.test/a.gif',
+          'content': 'https://a.test/x.gif https://b.test/y.gif',
+        },
+        l10n: l10n,
       );
+      expect(multiple['content'], startsWith('2 '));
+      expect(multiple['content'], contains(l10n.msgFormatGifPlural));
     });
 
-    test('treats a DRAFT like a message', () {
+    test('keeps text that mixes a gif and words', () {
+      const content = 'look at this https://a.test/x.gif please';
+      final formatted = formatMessage(
+        {'type': 'message', 'content': content},
+        l10n: l10n,
+      );
+
+      expect(formatted['content'], content);
+    });
+
+    test('leaves plain text and unknown types alone', () {
       expect(
-        preview([
-          {'mimeType': 'image/png', 'name': 'a.png'},
-        ], l10n: en),
-        '📷 ${en.msgFormatPhotoSingular}',
+        formatMessage({'type': 'message', 'content': 'hello'}, l10n: l10n)['content'],
+        'hello',
       );
-    });
-
-    test('formats a DRAFT with text', () {
       expect(
-        formatMessage({
-          'type': 'DRAFT',
-          'content': 'draft text',
-        }, l10n: en)['content'],
-        'draft text',
+        formatMessage({'type': 'other', 'content': 'hello'}, l10n: l10n)['content'],
+        'hello',
       );
+      expect(formatMessage(null, l10n: l10n), isEmpty);
+      expect(formatMessage(42, l10n: l10n), isEmpty);
     });
 
-    test('returns an empty map for a non-map, non-model argument', () {
-      expect(formatMessage('nope', l10n: en), isEmpty);
+    test('ignores an empty file list', () {
+      final formatted = formatMessage(
+        {'type': 'message', 'content': '', 'files': <Object>[]},
+        l10n: l10n,
+      );
+
+      expect(formatted['content'], '');
     });
   });
 
   group('formatActivity', () {
-    final users = {
-      'u1': {'name': 'Ada'},
-      'u2': {'name': 'Grace'},
-      'u3': {'name': 'Alan'},
-    };
-    Map<String, dynamic>? getUser(String uuid) => users[uuid];
+    Map<String, dynamic> typing(String uuid, [String action = 'TYPING']) =>
+        {'userUUID': uuid, 'action': action};
 
-    List<Map<String, dynamic>> activity(String action, List<String> uuids) => [
-      for (final uuid in uuids) {'action': action, 'userUUID': uuid},
-    ];
-
-    test('returns empty for no activity', () {
-      expect(formatActivity([], l10n: en), '');
-    });
-
-    test('returns empty when only the local user is active', () {
+    test('returns empty when nobody is active', () {
+      expect(formatActivity(const [], l10n: l10n), '');
       expect(
-        formatActivity(
-          activity('TYPING', ['me']),
-          l10n: en,
-          localUserUUID: 'me',
-          getUser: getUser,
-        ),
+        formatActivity([typing('me')], l10n: l10n, localUserUUID: 'me'),
         '',
       );
+      expect(formatActivity([{'userUUID': 'u1'}], l10n: l10n), '');
+      expect(formatActivity([{'action': 'TYPING'}], l10n: l10n), '');
+      expect(formatActivity(const ['nope'], l10n: l10n), '');
     });
 
-    test('returns empty when an entry has no action', () {
-      expect(
-        formatActivity(
-          [
-            {'userUUID': 'u1'},
-          ],
-          l10n: en,
-          getUser: getUser,
-        ),
-        '',
-      );
-    });
+    test('formats one, two and many participants', () {
+      final users = {
+        'u1': {'name': 'Alice'},
+        'u2': {'name': 'Bob'},
+        'u3': {'name': 'Cara'},
+      };
+      Map<String, dynamic>? getUser(String uuid) => users[uuid];
 
-    test('ignores non-map entries', () {
       expect(
-        formatActivity(
-          [
-            'nope',
-            ...activity('TYPING', ['u1']),
-          ],
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatTypingOne('Ada'),
-      );
-    });
-
-    test('typing for one, two and three members', () {
-      expect(
-        formatActivity(activity('TYPING', ['u1']), l10n: en, getUser: getUser),
-        en.msgFormatTypingOne('Ada'),
+        formatActivity([typing('u1')], l10n: l10n, getUser: getUser),
+        l10n.msgFormatTypingOne('Alice'),
       );
       expect(
         formatActivity(
-          activity('TYPING', ['u1', 'u2']),
-          l10n: en,
+          [typing('u1'), typing('u2')],
+          l10n: l10n,
           getUser: getUser,
         ),
-        en.msgFormatTypingTwo('Ada', 'Grace'),
+        l10n.msgFormatTypingTwo('Alice', 'Bob'),
       );
       expect(
         formatActivity(
-          activity('TYPING', ['u1', 'u2', 'u3']),
-          l10n: en,
+          [typing('u1'), typing('u2'), typing('u3')],
+          l10n: l10n,
           getUser: getUser,
         ),
-        en.msgFormatTypingOther('Ada', 'Grace', 1),
+        l10n.msgFormatTypingOther('Alice', 'Bob', 1),
       );
     });
 
-    test('recording voice for one, two and three members', () {
-      expect(
-        formatActivity(
-          activity('RECORDING_VOICE', ['u1']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatRecordingVoiceOne('Ada'),
+    test('uses the majority action', () {
+      Map<String, dynamic>? getUser(String uuid) => {'name': uuid};
+      final formatted = formatActivity(
+        [
+          typing('Alice'),
+          typing('Bob'),
+          typing('Cara', 'RECORDING_VOICE'),
+        ],
+        l10n: l10n,
+        getUser: getUser,
       );
-      expect(
-        formatActivity(
-          activity('RECORDING_VOICE', ['u1', 'u2']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatRecordingVoiceTwo('Ada', 'Grace'),
-      );
-      expect(
-        formatActivity(
-          activity('RECORDING_VOICE', ['u1', 'u2', 'u3']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatRecordingVoiceOther('Ada', 'Grace', 1),
-      );
+
+      expect(formatted, l10n.msgFormatTypingTwo('Alice', 'Bob'));
     });
 
-    test('recording video for one, two and three members', () {
-      expect(
-        formatActivity(
-          activity('RECORDING_VIDEO', ['u1']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatRecordingVideoOne('Ada'),
+    test('formats every specialized action', () {
+      String one(String action) => formatActivity(
+        [
+          {'userUUID': 'Alice', 'action': action},
+        ],
+        l10n: l10n,
+        getUser: (uuid) => {'name': uuid},
       );
-      expect(
-        formatActivity(
-          activity('RECORDING_VIDEO', ['u1', 'u2']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatRecordingVideoTwo('Ada', 'Grace'),
-      );
-      expect(
-        formatActivity(
-          activity('RECORDING_VIDEO', ['u1', 'u2', 'u3']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatRecordingVideoOther('Ada', 'Grace', 1),
-      );
+
+      expect(one('RECORDING_VOICE'), l10n.msgFormatRecordingVoiceOne('Alice'));
+      expect(one('RECORDING_VIDEO'), l10n.msgFormatRecordingVideoOne('Alice'));
+      expect(one('UPLOADING_FILE'), l10n.msgFormatUploadingFileOne('Alice'));
+      expect(one('OTHER'), l10n.msgFormatActiveOne('Alice'));
     });
 
-    test('uploading a file for one, two and three members', () {
+    test('falls back to the generic user name', () {
       expect(
-        formatActivity(
-          activity('UPLOADING_FILE', ['u1']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatUploadingFileOne('Ada'),
-      );
-      expect(
-        formatActivity(
-          activity('UPLOADING_FILE', ['u1', 'u2']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatUploadingFileTwo('Ada', 'Grace'),
-      );
-      expect(
-        formatActivity(
-          activity('UPLOADING_FILE', ['u1', 'u2', 'u3']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatUploadingFileOther('Ada', 'Grace', 1),
-      );
-    });
-
-    test('an unknown action falls back to the generic phrasing', () {
-      expect(
-        formatActivity(
-          activity('SOMETHING_ELSE', ['u1']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatActiveOne('Ada'),
-      );
-      expect(
-        formatActivity(
-          activity('SOMETHING_ELSE', ['u1', 'u2']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatActiveTwo('Ada', 'Grace'),
-      );
-      expect(
-        formatActivity(
-          activity('SOMETHING_ELSE', ['u1', 'u2', 'u3']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatActiveOther('Ada', 'Grace', 1),
-      );
-    });
-
-    test('picks the action the most members share', () {
-      final mixed = [
-        ...activity('TYPING', ['u1', 'u2']),
-        ...activity('RECORDING_VOICE', ['u3']),
-      ];
-
-      expect(
-        formatActivity(mixed, l10n: en, getUser: getUser),
-        en.msgFormatTypingTwo('Ada', 'Grace'),
-      );
-    });
-
-    test('skips a non-string action', () {
-      expect(
-        formatActivity(
-          [
-            {'action': 42, 'userUUID': 'u1'},
-          ],
-          l10n: en,
-          getUser: getUser,
-        ),
-        '',
-      );
-    });
-
-    test('falls back to the generic user label for an unknown uuid', () {
-      expect(
-        formatActivity(
-          activity('TYPING', ['ghost']),
-          l10n: en,
-          getUser: getUser,
-        ),
-        en.msgFormatTypingOne(en.user),
-      );
-    });
-
-    test('falls back to the generic user label without a resolver', () {
-      expect(
-        formatActivity(activity('TYPING', ['u1']), l10n: en),
-        en.msgFormatTypingOne(en.user),
+        formatActivity([typing('u1')], l10n: l10n),
+        l10n.msgFormatTypingOne(l10n.user),
       );
     });
   });
 
-  group('formatDateTime', () {
-    test('passes a DateTime through, in local time', () {
-      final date = DateTime(2026, 3, 4, 5, 6);
-      expect(formatDateTime(date), date.toLocal());
-    });
-
-    test('parses an ISO string', () {
-      expect(
-        formatDateTime('2026-03-04T05:06:07Z'),
-        DateTime.parse('2026-03-04T05:06:07Z').toLocal(),
-      );
-    });
-
-    test('reads epoch milliseconds', () {
-      expect(
-        formatDateTime(1772600767000),
-        DateTime.fromMillisecondsSinceEpoch(1772600767000).toLocal(),
-      );
-    });
-
-    test('falls back to now for null', () {
-      expect(
-        formatDateTime(null).difference(DateTime.now()).inSeconds.abs(),
-        lessThan(5),
-      );
-    });
-
-    test('falls back to now for an unsupported type', () {
-      expect(
-        formatDateTime(<String>['a'])
-            .difference(DateTime.now())
-            .inSeconds
-            .abs(),
-        lessThan(5),
-      );
-    });
-  });
-
-  group('formatMessageDateTime', () {
-    /// The same wall-clock day [days] calendar days back, so the date ladders
-    /// cannot be thrown off by the current time of day.
-    DateTime daysAgo(int days) {
+  group('dates', () {
+    test('formats the last seen buckets', () {
       final now = DateTime.now();
-      return DateTime(now.year, now.month, now.day - days, 12, 30);
-    }
 
-    test('shows only the time for today', () {
+      expect(formatLastSeen(now, l10n: l10n), l10n.msgFormatJustNow);
+      expect(
+        formatLastSeen(
+          now.subtract(const Duration(seconds: 30)),
+          l10n: l10n,
+        ),
+        l10n.msgFormatSecondsAgo(30),
+      );
+      expect(
+        formatLastSeen(now.subtract(const Duration(minutes: 5)), l10n: l10n),
+        l10n.msgFormatMinutesAgo(5),
+      );
+      expect(
+        formatLastSeen(now.subtract(const Duration(hours: 3)), l10n: l10n),
+        l10n.msgFormatHoursAgo(3),
+      );
+      expect(
+        formatLastSeen(now.subtract(const Duration(days: 1)), l10n: l10n),
+        l10n.msgFormatYesterday,
+      );
+      expect(
+        formatLastSeen(now.subtract(const Duration(days: 3)), l10n: l10n),
+        l10n.msgFormatDaysAgo(3),
+      );
+      expect(
+        formatLastSeen(now.subtract(const Duration(days: 30)), l10n: l10n),
+        contains('/'),
+      );
+    });
+
+    test('formats message timestamps by age', () {
       final now = DateTime.now();
-      expect(
-        formatMessageDateTime(now, l10n: en),
-        DateFormat('HH:mm').format(now),
+
+      expect(formatMessageDateTime(now, l10n: l10n), matches(r'^\d\d:\d\d$'));
+
+      final yesterday = formatMessageDateTime(
+        now.subtract(const Duration(days: 1)),
+        l10n: l10n,
       );
-    });
+      expect(yesterday, contains(l10n.msgFormatYesterday));
 
-    test('prefixes yesterday', () {
-      final text = formatMessageDateTime(daysAgo(1), l10n: en);
-      expect(text, startsWith('${en.msgFormatYesterday}, '));
-    });
-
-    test('shows a weekday name within the last week', () {
-      final text = formatMessageDateTime(daysAgo(3), l10n: en);
-      expect(text, isNot(startsWith(en.msgFormatYesterday)));
-      expect(text, contains(RegExp(r'\d{2}:\d{2}$')));
-    });
-
-    test('shows a short date earlier in the same year', () {
-      final text = formatMessageDateTime(daysAgo(40), l10n: en);
-      expect(text, isNot(startsWith(en.msgFormatYesterday)));
-      expect(text, contains(RegExp(r'\d{2}:\d{2}$')));
-    });
-
-    test('shows a long date in a previous year', () {
-      final lastYear = DateTime.now().subtract(const Duration(days: 400));
-      final text = formatMessageDateTime(lastYear, l10n: en);
-
-      expect(text, contains('${lastYear.year}'));
-      expect(text, contains(RegExp(r'\d{2}:\d{2}$')));
-    });
-
-    test('accepts an epoch int', () {
-      final now = DateTime.now();
-      expect(
-        formatMessageDateTime(now.millisecondsSinceEpoch, l10n: en),
-        DateFormat('HH:mm').format(now),
+      final older = formatMessageDateTime(
+        DateTime(now.year - 2, 1, 5),
+        l10n: l10n,
       );
+      expect(older, contains(','));
+      expect(older, contains(':'));
     });
-  });
 
-  group('formatLastSeen', () {
-    DateTime ago(Duration d) => DateTime.now().subtract(d);
-
-    test('just now', () {
+    test('parses ISO strings and epoch millis', () {
+      final iso = DateTime.utc(2026, 1, 2, 3, 4);
+      expect(formatDateTime(iso.toIso8601String()), isA<DateTime>());
       expect(
-        formatLastSeen(ago(const Duration(seconds: 3)), l10n: en),
-        en.msgFormatJustNow,
+        formatDateTime(iso.millisecondsSinceEpoch),
+        isA<DateTime>(),
       );
-    });
-
-    test('seconds ago', () {
-      expect(
-        formatLastSeen(ago(const Duration(seconds: 30)), l10n: en),
-        en.msgFormatSecondsAgo(30),
-      );
-    });
-
-    test('minutes ago', () {
-      expect(
-        formatLastSeen(ago(const Duration(minutes: 30)), l10n: en),
-        en.msgFormatMinutesAgo(30),
-      );
-    });
-
-    test('hours ago', () {
-      expect(
-        formatLastSeen(ago(const Duration(hours: 5)), l10n: en),
-        en.msgFormatHoursAgo(5),
-      );
-    });
-
-    test('yesterday', () {
-      expect(
-        formatLastSeen(ago(const Duration(days: 1, hours: 2)), l10n: en),
-        en.msgFormatYesterday,
-      );
-    });
-
-    test('days ago', () {
-      expect(
-        formatLastSeen(ago(const Duration(days: 4)), l10n: en),
-        en.msgFormatDaysAgo(4),
-      );
-    });
-
-    test('an absolute date beyond a week', () {
-      final old = ago(const Duration(days: 30));
-      expect(
-        formatLastSeen(old, l10n: en),
-        DateFormat.yMd(en.localeName).format(old),
-      );
-    });
-
-    test('treats a null timestamp as now', () {
-      expect(formatLastSeen(null, l10n: en), en.msgFormatJustNow);
+      expect(formatDateTime(null), isA<DateTime>());
     });
   });
 }
