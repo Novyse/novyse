@@ -98,6 +98,51 @@ void main() {
     expect(stored?['tempId'] ?? stored?['id'], isNotNull);
   });
 
+  test('confirms a pending message with files', () async {
+    final gateway = FakeGateway(
+      FakeHttp.always({
+        'id': 42,
+        'uuid': 'srv-uuid',
+        'senderUUID': 'u1',
+        'content': 'with file',
+        'chatUUID': 'chat-1',
+        'status': 'pending',
+        'messageUUID': 'srv-uuid',
+        'files': [
+          {'uuid': 'f1', 'name': 'a.png', 'mimeType': 'image/png'},
+        ],
+      }),
+    );
+    setApiGatewayForTesting(gateway);
+
+    final processor = await run(
+      job(
+        id: 'out-files',
+        payload: {
+          'message': {
+            'id': 1,
+            'senderUUID': 'u1',
+            'content': 'with file',
+          },
+          'files': [
+            {
+              'name': 'a.png',
+              'mimeType': 'image/png',
+              'uri': '/tmp/missing.png',
+              'size': 3,
+            },
+          ],
+        },
+      ),
+    );
+    addTearDown(processor.dispose);
+
+    expect(gateway.requests.any((r) => r.path.contains('confirm')), isTrue);
+    expect(processor.jobs.single.status, JobStatus.completed);
+    final stored = await db.message.get.by.id('chat-1', 0, 42);
+    expect(stored?['content'], 'with file');
+  });
+
   test('posts the message payload to the API', () async {
     final gateway = FakeGateway(
       FakeHttp.always({
