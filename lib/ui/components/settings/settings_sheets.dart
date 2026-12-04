@@ -42,7 +42,9 @@ Future<void> showSettingsSelectSheet({
     );
   }
   final settingKey = item.settingKey;
-  final options = item.options ?? const [];
+  final options = (item.options ?? const [])
+      .where((option) => !option.hidden)
+      .toList();
   return _showSettingsSheet(
     context: context,
     title: title,
@@ -95,8 +97,12 @@ class _SelectOptionRow extends ConsumerWidget {  final SettingItem item;
         ? item.defaultValue
         : (ref.watch(settingValueProvider(settingKey)) ?? item.defaultValue);
     final label = context.settingsText(option.label);
+    final description = option.description;
     return SettingsSelectRow(
       title: label.isEmpty ? option.value : label,
+      subtitle: description == null
+          ? null
+          : context.settingsText(description),
       selected: current == option.value,
       disabled: option.disabled,
       onTap: () => onPick(),
@@ -129,7 +135,9 @@ class _LazySelectBodyState extends ConsumerState<_LazySelectBody> {
     return FutureBuilder<List<SettingOption>>(
       future: _future,
       builder: (context, snapshot) {
-        final options = snapshot.data ?? const <SettingOption>[];
+        final options = (snapshot.data ?? const <SettingOption>[])
+            .where((option) => !option.hidden)
+            .toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -195,7 +203,9 @@ Future<void> showSettingsMultiSelectSheet({
 }) {
   final title = context.settingsText(item.title);
   final settingKey = item.settingKey;
-  final options = item.options ?? const [];
+  final options = (item.options ?? const [])
+      .where((option) => !option.hidden)
+      .toList();
   final raw = settingKey == null
       ? item.defaultValue
       : ref.read(settingsControllerProvider)[settingKey];

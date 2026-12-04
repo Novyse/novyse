@@ -10,6 +10,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   irondash_engine_context
   livekit_client
   media_kit_libs_linux
+  novyse_audio
   open_file_linux
   record_linux
   flutter_opaque

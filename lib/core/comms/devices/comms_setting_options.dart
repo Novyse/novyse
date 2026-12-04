@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/comms/audio/noise_filter.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/devices/comms_bitrate_options.dart';
 import 'package:novyse/core/comms/devices/comms_device.dart';
@@ -106,6 +107,12 @@ Future<void> saveVideoBitrateOption(WidgetRef ref, String value) async {
 Future<void> saveShareModeOption(WidgetRef ref, String value) => ref
     .read(settingsControllerProvider.notifier)
     .set(CommsMediaConstraints.shareModeKey, value);
+
+/// Persists the noise reduction node. The capture picks it up through the
+/// settings listener in `CommsNotifier`, so it applies to the running call too.
+Future<void> saveNoiseFilterOption(WidgetRef ref, String value) => ref
+    .read(settingsControllerProvider.notifier)
+    .set(NoiseFilter.modeKey, value);
 
 Future<void> saveShareCustomQualityOption(WidgetRef ref, String value) async {
   final fpsRaw = ref.read(

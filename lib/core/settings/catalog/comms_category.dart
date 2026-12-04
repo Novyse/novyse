@@ -1,10 +1,13 @@
 import 'package:hugeicons/hugeicons.dart';
+import 'package:novyse/core/comms/audio/noise_filter.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/devices/comms_bitrate_options.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/comms/devices/comms_quality_options.dart';
 import 'package:novyse/core/comms/devices/comms_setting_options.dart';
 import 'package:novyse/core/settings/settings_models.dart';
+import 'package:novyse/core/utils/platform.dart';
+import 'package:novyse_audio/novyse_audio.dart';
 
 /// Comms settings.
 final List<SettingCategory> commsCategory = [
@@ -87,11 +90,41 @@ final List<SettingCategory> commsCategory = [
                 id: 'noise_suppression',
                 title: (l) => l.settingsItemNoiseSuppressionTitle,
                 subtitle: (l) => l.settingsItemNoiseSuppressionSubtitle,
-                component: SettingComponent.switchToggle,
-                settingKey: 'comms.noiseSuppression',
+                component: SettingComponent.select,
+                settingKey: NoiseFilter.modeKey,
                 scope: SettingScope.local,
-                defaultValue: false,
-                disabled: true,
+                defaultValue: 'light',
+                options: [
+                  SettingOption(
+                    'off',
+                    (l) => l.settingsOptionNoiseReductionOffLabel,
+                    description: (l) =>
+                        l.settingsOptionNoiseReductionOffDescription,
+                  ),
+                  SettingOption(
+                    'light',
+                    (l) => l.settingsOptionNoiseReductionLightLabel,
+                    description: (l) =>
+                        l.settingsOptionNoiseReductionLightDescription,
+                  ),
+                  SettingOption(
+                    'strong',
+                    (l) => l.settingsOptionNoiseReductionStrongLabel,
+                    description: (l) =>
+                        l.settingsOptionNoiseReductionStrongDescription,
+                  ),
+                  SettingOption(
+                    'heavy',
+                    (l) => l.settingsOptionNoiseReductionHeavyLabel,
+                    description: NovyseAudio.supports(NoiseNode.heavy)
+                        ? (l) => l.settingsOptionNoiseReductionHeavyDescription
+                        : (l) => l.settingsOptionNoiseReductionHeavyUnavailable,
+                    disabled: !NovyseAudio.supports(NoiseNode.heavy),
+                    hidden:
+                        !isDesktop && !NovyseAudio.supports(NoiseNode.heavy),
+                  ),
+                ],
+                onOptionPicked: saveNoiseFilterOption,
               ),
               SettingItem(
                 id: 'expander',

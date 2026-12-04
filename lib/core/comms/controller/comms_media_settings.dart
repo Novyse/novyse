@@ -40,6 +40,14 @@ mixin CommsMediaSettingsMixin on Notifier<CommsState> {
     return null;
   }
 
+  /// Noise reduction node selected in settings.
+  NoiseNode get noiseFilterNode => NoiseFilter.fromSetting(
+    ref.read(settingsControllerProvider)[NoiseFilter.modeKey],
+  );
+
+  /// Installs the noise reduction node for the current setting.
+  Future<void> applyNoiseFilterSetting() => NoiseFilter.apply(noiseFilterNode);
+
   /// Whether muting the speaker automatically mutes the microphone.
   bool get isMuteMicWithSpeakerEnabled =>
       ref.read(

@@ -94,12 +94,29 @@ enum SettingDateTimeMode {
 
 /// A stable selectable value with a localized label ([label]).
 ///
-/// When [disabled] is true the option renders non-interactive
+/// [description] is an optional second line under the label in the select
+/// sheet: what the option costs or does better, why it is unavailable. It is
+/// not shown in the collapsed row, which keeps the current value short.
+///
+/// When [disabled] is true the option renders non-interactive.
+///
+/// When [hidden] is true the option is left out of every picker (and of the
+/// multi-select list) but stays in the catalog, so the value and its metadata
+/// are kept for the platforms that can use it. [disabled] is still the right
+/// flag for "shown but not selectable"; [hidden] is for "not offered here".
 class SettingOption {
   final String value;
   final String Function(AppLocalizations) label;
+  final String Function(AppLocalizations)? description;
   final bool disabled;
-  const SettingOption(this.value, this.label, {this.disabled = false});
+  final bool hidden;
+  const SettingOption(
+    this.value,
+    this.label, {
+    this.description,
+    this.disabled = false,
+    this.hidden = false,
+  });
 }
 
 /// A single row/element inside a group.

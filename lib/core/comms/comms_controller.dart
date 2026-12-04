@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart';
+import 'package:novyse/core/comms/audio/noise_filter.dart';
 import 'package:novyse/core/comms/comms_audio.dart';
 import 'package:novyse/core/comms/comms_models.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
@@ -20,6 +21,7 @@ import 'package:novyse/core/settings/settings_controller.dart';
 import 'package:novyse/core/sounds/sound_player.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/utils/platform.dart';
+import 'package:novyse_audio/novyse_audio.dart';
 
 part 'controller/comms_connection.dart';
 part 'controller/comms_local_media.dart';
@@ -62,6 +64,9 @@ class CommsNotifier extends Notifier<CommsState>
     });
     ref.listen<Map<String, Object?>>(settingsControllerProvider, (prev, next) {
       _hydrateVolumes(next);
+      if (prev?[NoiseFilter.modeKey] != next[NoiseFilter.modeKey]) {
+        unawaited(applyNoiseFilterSetting());
+      }
     });
     ref.listen<ChatListState>(chatListProvider, (prev, next) {
       if (state.connected) {

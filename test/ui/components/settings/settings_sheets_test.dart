@@ -187,6 +187,26 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('select sheet leaves hidden options out', (tester) async {
+    final item = _item(
+      key: 'test.key',
+      defaultValue: 'a',
+      options: [
+        SettingOption('a', (_) => 'Alpha'),
+        SettingOption('b', (_) => 'Beta', hidden: true),
+      ],
+    );
+
+    await _open(
+      tester,
+      (context, ref) =>
+          showSettingsSelectSheet(context: context, ref: ref, item: item),
+    );
+
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Beta'), findsNothing);
+  });
+
   testWidgets('lazy select loads its options on open', (tester) async {
     final item = _item(
       key: 'test.key',

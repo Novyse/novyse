@@ -95,6 +95,8 @@ mixin CommsConnectionMixin
         debugPrint('[CommsController] Error starting audio: $e');
       }
 
+      await applyNoiseFilterSetting();
+
       state = state.copyWith(
         room: () => newRoom,
         connected: true,

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
+import 'package:novyse/core/utils/platform.dart';
 
 void main() {
   group('CommsMediaConstraints free-tier defaults', () {
@@ -41,10 +42,7 @@ void main() {
 
     test('voice publish encoding is maximum quality stereo', () {
       const publish = CommsMediaConstraints.maxQualityAudioPublish;
-      expect(
-        publish.encoding,
-        AudioEncoding.presetMusicHighQualityStereo,
-      );
+      expect(publish.encoding, AudioEncoding.presetMusicHighQualityStereo);
       expect(publish.dtx, isTrue);
     });
   });
@@ -115,38 +113,41 @@ void main() {
   });
 
   group('CommsMediaConstraints screen share', () {
-    test('text is 1080p5 coding mode, smooth is 1080p60, gaming is 720p120', () {
-      final text = CommsMediaConstraints.resolveShareParamsFrom({
-        'comms.shareQuality': 'text',
-      });
-      expect(text, CommsMediaConstraints.share1080p5);
-      expect(
-        CommsMediaConstraints.resolveShareMaxFrameRateFrom({
+    test(
+      'text is 1080p5 coding mode, smooth is 1080p60, gaming is 720p120',
+      () {
+        final text = CommsMediaConstraints.resolveShareParamsFrom({
           'comms.shareQuality': 'text',
-        }),
-        5.0,
-      );
-      final smooth = CommsMediaConstraints.resolveShareParamsFrom({
-        'comms.shareQuality': 'smooth',
-      });
-      expect(smooth, CommsMediaConstraints.share1080p60);
-      expect(
-        CommsMediaConstraints.resolveShareMaxFrameRateFrom({
+        });
+        expect(text, CommsMediaConstraints.share1080p5);
+        expect(
+          CommsMediaConstraints.resolveShareMaxFrameRateFrom({
+            'comms.shareQuality': 'text',
+          }),
+          5.0,
+        );
+        final smooth = CommsMediaConstraints.resolveShareParamsFrom({
           'comms.shareQuality': 'smooth',
-        }),
-        60.0,
-      );
-      final gaming = CommsMediaConstraints.resolveShareParamsFrom({
-        'comms.shareQuality': 'gaming',
-      });
-      expect(gaming, CommsMediaConstraints.share720p120);
-      expect(
-        CommsMediaConstraints.resolveShareMaxFrameRateFrom({
+        });
+        expect(smooth, CommsMediaConstraints.share1080p60);
+        expect(
+          CommsMediaConstraints.resolveShareMaxFrameRateFrom({
+            'comms.shareQuality': 'smooth',
+          }),
+          60.0,
+        );
+        final gaming = CommsMediaConstraints.resolveShareParamsFrom({
           'comms.shareQuality': 'gaming',
-        }),
-        120.0,
-      );
-    });
+        });
+        expect(gaming, CommsMediaConstraints.share720p120);
+        expect(
+          CommsMediaConstraints.resolveShareMaxFrameRateFrom({
+            'comms.shareQuality': 'gaming',
+          }),
+          120.0,
+        );
+      },
+    );
 
     test('custom combines quality + fps from settings', () {
       final custom = CommsMediaConstraints.resolveShareParamsFrom({
@@ -172,20 +173,21 @@ void main() {
         'comms.shareCustomFps': '60',
       });
       expect(clamped.dimensions, VideoDimensionsPresets.h1440_169);
-      expect(
-        CommsMediaConstraints.resolveShareMode('nope'),
-        'smooth',
-      );
+      expect(CommsMediaConstraints.resolveShareMode('nope'), 'smooth');
     });
 
     test('simulcast sub-layers cascade down to 240p with matching fps', () {
       // 480p -> medium 360p, low 240p
-      final (med480, low480) = CommsMediaConstraints.simulcastSubLayersFor('480p');
+      final (med480, low480) = CommsMediaConstraints.simulcastSubLayersFor(
+        '480p',
+      );
       expect(med480, '360p');
       expect(low480, '240p');
 
       // 1080p -> medium 720p, low 480p
-      final (med1080, low1080) = CommsMediaConstraints.simulcastSubLayersFor('1080p');
+      final (med1080, low1080) = CommsMediaConstraints.simulcastSubLayersFor(
+        '1080p',
+      );
       expect(med1080, '720p');
       expect(low1080, '480p');
 
@@ -203,7 +205,10 @@ void main() {
       expect(layers[1].encoding?.maxFramerate, 60);
 
       // cameraSimulcastLayersFor propagates identically for webcam
-      final camLayers = CommsMediaConstraints.cameraSimulcastLayersFor('1080p', 60);
+      final camLayers = CommsMediaConstraints.cameraSimulcastLayersFor(
+        '1080p',
+        60,
+      );
       expect(camLayers.length, 2);
       expect(camLayers[0].dimensions, const VideoDimensions(854, 480));
       expect(camLayers[0].encoding?.maxFramerate, 60);
@@ -223,12 +228,10 @@ void main() {
   });
 
   group('Comms settings catalog wiring', () {
-    SettingItem item(String key) =>
-        SettingsCatalog.findBySettingKey(key)!;
+    SettingItem item(String key) => SettingsCatalog.findBySettingKey(key)!;
 
     test('audio filters stay present but disabled and off', () {
       for (final key in [
-        'comms.noiseSuppression',
         'comms.echoCancellation',
         'comms.expander',
         'comms.noiseGateDb',
@@ -237,19 +240,49 @@ void main() {
         final entry = item(key);
         expect(entry.disabled, isTrue, reason: key);
       }
-      expect(item('comms.noiseSuppression').defaultValue, isFalse);
       expect(item('comms.echoCancellation').defaultValue, isFalse);
       expect(item('comms.expander').defaultValue, isFalse);
       expect(item('comms.keystrokeAttenuation').defaultValue, isFalse);
     });
 
+    test('noise reduction defaults to RNNoise and offers every node', () {
+      final node = item('comms.noiseFilter');
+      expect(node.disabled, isFalse);
+      // The filter is on out of the box: RNNoise light is the cheap node.
+      expect(node.defaultValue, 'light');
+      expect(node.scope, SettingScope.local);
+      expect(node.onOptionPicked, isNotNull);
+      expect(node.options!.map((option) => option.value).toList(), [
+        'off',
+        'light',
+        'strong',
+        'heavy',
+      ]);
+      // Every mode explains what it costs: the user picks on quality and
+      // resources, not on a name.
+      for (final option in node.options!) {
+        expect(option.description, isNotNull, reason: option.value);
+      }
+      final light = node.options![1];
+      expect(light.disabled, isFalse);
+      final heavy = node.options![3];
+      expect(heavy.description, isNotNull);
+      // DeepFilterNet is out of the shipped build: on desktop the slot stays
+      // visible but non-selectable, elsewhere it is hidden.
+      expect(heavy.disabled, isTrue);
+      expect(heavy.hidden, !isDesktop);
+    });
+
     test('video offers low-to-high qualities + extended fps', () {
       final quality = item('comms.videoQuality');
       expect(quality.disabled, isFalse);
-      expect(
-        quality.options!.map((o) => o.value).toList(),
-        ['480p', '720p', '1080p', '2k', '4k'],
-      );
+      expect(quality.options!.map((o) => o.value).toList(), [
+        '480p',
+        '720p',
+        '1080p',
+        '2k',
+        '4k',
+      ]);
       expect(quality.defaultValue, '1080p');
       expect(quality.onOptionPicked, isNotNull);
       // 4K is a paid-plan value: visible but not selectable on the free tier.
@@ -259,10 +292,14 @@ void main() {
 
       final fps = item('comms.videoFramerate');
       expect(fps.disabled, isFalse);
-      expect(
-        fps.options!.map((o) => o.value).toList(),
-        ['5', '15', '24', '30', '60', '120'],
-      );
+      expect(fps.options!.map((o) => o.value).toList(), [
+        '5',
+        '15',
+        '24',
+        '30',
+        '60',
+        '120',
+      ]);
       expect(fps.defaultValue, '60');
       expect(fps.onOptionPicked, isNotNull);
 
@@ -279,27 +316,36 @@ void main() {
       final share = item('comms.shareQuality');
       expect(share.disabled, isFalse);
       expect(share.defaultValue, 'smooth');
-      expect(
-        share.options!.map((o) => o.value).toList(),
-        ['smooth', 'text', 'gaming', 'custom'],
-      );
+      expect(share.options!.map((o) => o.value).toList(), [
+        'smooth',
+        'text',
+        'gaming',
+        'custom',
+      ]);
       expect(share.onOptionPicked, isNotNull);
 
       final customQuality = item('comms.shareCustomQuality');
       expect(customQuality.defaultValue, '1080p');
-      expect(
-        customQuality.options!.map((o) => o.value).toList(),
-        ['480p', '720p', '1080p', '2k', '4k'],
-      );
+      expect(customQuality.options!.map((o) => o.value).toList(), [
+        '480p',
+        '720p',
+        '1080p',
+        '2k',
+        '4k',
+      ]);
       expect(customQuality.visibleWhen?.settingKey, 'comms.shareQuality');
       expect(customQuality.visibleWhen?.equals, 'custom');
 
       final customFps = item('comms.shareCustomFps');
       expect(customFps.defaultValue, '60');
-      expect(
-        customFps.options!.map((o) => o.value).toList(),
-        ['5', '15', '24', '30', '60', '120'],
-      );
+      expect(customFps.options!.map((o) => o.value).toList(), [
+        '5',
+        '15',
+        '24',
+        '30',
+        '60',
+        '120',
+      ]);
       expect(customFps.visibleWhen?.settingKey, 'comms.shareQuality');
       expect(customFps.visibleWhen?.equals, 'custom');
 

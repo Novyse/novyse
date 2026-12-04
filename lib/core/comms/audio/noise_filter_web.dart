@@ -1,0 +1,4 @@
+import 'package:novyse_audio/novyse_audio.dart';
+
+/// Applies the selected [node] to the captured microphone on the web.
+Future<bool> applyCaptureProcessor(NoiseNode node) => NovyseAudio.setNode(node);
