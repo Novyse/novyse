@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/comms/audio/share_audio.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/comms/devices/comms_screenshare_android.dart';
@@ -31,6 +32,7 @@ abstract final class ScreenShareActions {
         config: result.config,
         captureScreenAudio: result.includeAudio,
         sourceId: result.source?.id,
+        audioTarget: result.audioTarget,
       );
       if (sid == null) {
         try {
@@ -52,6 +54,7 @@ abstract final class ScreenShareActions {
         sourceId: result.source?.id,
         config: result.config,
         captureScreenAudio: result.includeAudio,
+        audioTarget: result.audioTarget,
       );
       if (sid == null) {
         await CommsScreenshareAndroid.teardownProjectionService();
@@ -71,12 +74,14 @@ abstract final class ScreenShareActions {
         state.screenShareConfigs[trackSid] ?? const ScreenShareConfig();
     final hasAudio = state.screenShareAudioSids.containsKey(trackSid);
     final sourceId = state.screenShareSourceIds[trackSid];
+    final audioTarget = state.screenShareAudioTargets[trackSid];
 
     final result = await ScreenShareEditModal.show(
       context,
       current: current,
       hasAudio: hasAudio,
       currentSourceId: sourceId,
+      currentAudioTarget: audioTarget,
     );
     if (result == null || !context.mounted) return;
 
@@ -88,7 +93,8 @@ abstract final class ScreenShareActions {
       return;
     }
 
-    // Source switch (custom-picker flow)
+    // Source switch (custom-picker flow). The audio is a track of its own, so
+    // it keeps playing through this.
     if (result.newSourceId != null) {
       final ok = await comms.switchScreenShareSource(
         trackSid,
@@ -97,32 +103,59 @@ abstract final class ScreenShareActions {
       if (!ok) return;
     }
 
-    // Audio toggle.
-    if (result.audioEnabled != null) {
-      if (!result.audioEnabled!) {
-        await comms.setScreenShareAudio(trackSid, false);
-      } else {
-        final ok = await comms.setScreenShareAudio(trackSid, true);
-        if (!ok && context.mounted) {
-          // No audio track to re-enable: recreate the share with audio.
-          final cfg =
-              ref.read(commsProvider).screenShareConfigs[trackSid] ?? current;
-          final id = ref.read(commsProvider).screenShareSourceIds[trackSid];
-          await comms.stopScreenShare(trackSid);
-          if (!context.mounted) return;
-          if (id != null && id.isNotEmpty) {
-            await ref
-                .read(commsProvider.notifier)
-                .startScreenShare(
-                  sourceId: id,
-                  config: cfg,
-                  captureScreenAudio: true,
-                );
-          } else {
-            await startShareFlow(context, ref, initial: cfg);
-          }
+    if (!result.audioChanged) return;
+
+    if (!ShareAudio.isSupported) {
+      // Web/mobile: the audio arrived with the capture, so the share is
+      // rebuilt only when the toggle actually changed.
+      if (result.audioEnabled == null) return;
+      if (result.audioEnabled!) {
+        final cfg =
+            ref.read(commsProvider).screenShareConfigs[trackSid] ?? current;
+        final id = ref.read(commsProvider).screenShareSourceIds[trackSid];
+        await comms.stopScreenShare(trackSid);
+        if (!context.mounted) return;
+        if (id != null && id.isNotEmpty) {
+          await ref.read(commsProvider.notifier).startScreenShare(
+                sourceId: id,
+                config: cfg,
+                captureScreenAudio: true,
+              );
+        } else {
+          await startShareFlow(context, ref, initial: cfg);
         }
+      } else {
+        await comms.setScreenShareAudio(trackSid, false);
       }
+      return;
+    }
+
+    final target = result.audioTarget;
+    if (target == null) {
+      await comms.setScreenShareAudio(trackSid, false);
+      return;
+    }
+
+    final started = await comms.setScreenShareAudio(
+      trackSid,
+      true,
+      target: target,
+    );
+    if (started) return;
+
+    // The platform refused the target (a window with no resolvable owner, an
+    // application that stopped playing). Fall back to the desktop mix rather
+    // than leaving the share silent, and say so.
+    if (!ShareAudio.isDesktopTarget(target)) {
+      debugPrint(
+        '[ScreenShareActions] audio target $target refused, '
+        'falling back to the desktop mix',
+      );
+      await comms.setScreenShareAudio(
+        trackSid,
+        true,
+        target: const ScreenShareAudioTarget.desktop(),
+      );
     }
   }
 }

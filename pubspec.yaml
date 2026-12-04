@@ -87,7 +87,7 @@ dependencies:
   share_plus: ^13.3.1
   receive_sharing_intent: ^1.9.0
   livekit_client: ^2.14.0
-  flutter_webrtc: ^1.6.3
+  flutter_webrtc: ^1.7.0
   nativeapi: 0.6.2
   nativeapi_flutter: 0.6.2
   unicode_emojis: ^0.5.1
@@ -141,6 +141,11 @@ dependency_overrides:
   flutter_webrtc:
     git:
       url: https://github.com/SamueleOrazioDurante/flutter-webrtc.git
+      ref: main
+  novyse_audio:
+    git:
+      url: https://github.com/Novyse/packages.git
+      path: audio-sdk/flutter
       ref: main
   webview_core:
     git:

@@ -747,7 +747,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: be27134694831257075c107fe0284c29463de4bd
+      resolved-ref: "6389d2acd00b2e1c6e8bd4490176a9888116f7a9"
       url: "https://github.com/SamueleOrazioDurante/flutter-webrtc.git"
     source: git
     version: "1.7.0"
@@ -1172,10 +1172,10 @@ packages:
     description:
       path: "audio-sdk/flutter"
       ref: main
-      resolved-ref: a949ac7432131d348df951b244fb0849754b087b
+      resolved-ref: "828212da779a593fce1278df7e6e98644e8b3535"
       url: "https://github.com/Novyse/packages.git"
     source: git
-    version: "0.1.0"
+    version: "0.2.0"
   novyse_auth:
     dependency: "direct main"
     description:

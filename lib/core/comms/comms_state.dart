@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
+import 'package:novyse/core/comms/audio/share_audio.dart'
+    show ScreenShareAudioTarget;
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 
@@ -29,6 +31,10 @@ class CommsState {
   /// Screen-share audio publication SID by video publication SID.
   /// Screen audio is published as a separate track;
   final Map<String, String> screenShareAudioSids;
+
+  /// What each share captures for audio, by video publication SID. Kept out of
+  /// the video config so a quality change never rewrites it.
+  final Map<String, ScreenShareAudioTarget> screenShareAudioTargets;
 
   /// Desktop capture source id by screen-share video publication SID.
   /// Used to restart an active share in place when the source or the
@@ -74,6 +80,7 @@ class CommsState {
     this.fullscreenStreamId,
     this.activeScreenShareTrackSids = const {},
     this.screenShareAudioSids = const {},
+    this.screenShareAudioTargets = const {},
     this.screenShareSourceIds = const {},
     this.screenShareConfigs = const {},
     this.remoteScreenShareQualities = const {},
@@ -117,6 +124,7 @@ class CommsState {
     String? Function()? fullscreenStreamId,
     Set<String>? activeScreenShareTrackSids,
     Map<String, String>? screenShareAudioSids,
+    Map<String, ScreenShareAudioTarget>? screenShareAudioTargets,
     Map<String, String>? screenShareSourceIds,
     Map<String, ScreenShareConfig>? screenShareConfigs,
     Map<String, String>? remoteScreenShareQualities,
@@ -150,6 +158,8 @@ class CommsState {
       activeScreenShareTrackSids:
           activeScreenShareTrackSids ?? this.activeScreenShareTrackSids,
       screenShareAudioSids: screenShareAudioSids ?? this.screenShareAudioSids,
+      screenShareAudioTargets:
+          screenShareAudioTargets ?? this.screenShareAudioTargets,
       screenShareSourceIds: screenShareSourceIds ?? this.screenShareSourceIds,
       screenShareConfigs: screenShareConfigs ?? this.screenShareConfigs,
       remoteScreenShareQualities:

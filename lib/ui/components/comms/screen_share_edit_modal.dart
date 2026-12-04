@@ -1,10 +1,13 @@
 import 'dart:async' show StreamSubscription, unawaited;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/comms/audio/share_audio.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
+import 'package:novyse/ui/components/comms/screen_share_audio_field.dart';
 import 'package:novyse/ui/components/comms/screen_share_selector_modal.dart';
 import 'package:novyse/ui/components/comms/screen_share_source_picker.dart';
 import 'package:novyse/ui/components/comms/screen_share_thumbnails.dart';
@@ -14,13 +17,24 @@ import 'package:novyse/ui/components/responsiveOverlay/responsive_overlay.dart';
 class ScreenShareEditResult {
   final ScreenShareConfig config;
   final String? newSourceId;
+
+  /// Desktop: what to capture now. Null means no audio.
+  final ScreenShareAudioTarget? audioTarget;
+
+  /// Web/mobile: whether the browser-provided audio is wanted.
   final bool? audioEnabled;
+
+  /// Whether the audio choice differs from the one in use.
+  final bool audioChanged;
+
   final bool repickSource;
 
   const ScreenShareEditResult({
     required this.config,
     this.newSourceId,
+    this.audioTarget,
     this.audioEnabled,
+    this.audioChanged = false,
     this.repickSource = false,
   });
 }
@@ -30,6 +44,7 @@ class ScreenShareEditModal extends StatefulWidget {
   final bool hasAudio;
   final String? currentSourceId;
   final String? currentActive;
+  final ScreenShareAudioTarget? currentAudioTarget;
 
   const ScreenShareEditModal({
     super.key,
@@ -37,6 +52,7 @@ class ScreenShareEditModal extends StatefulWidget {
     required this.hasAudio,
     this.currentSourceId,
     this.currentActive,
+    this.currentAudioTarget,
   });
 
   bool get customPicker => ScreenShareSelectorModal.useCustomPicker;
@@ -47,6 +63,7 @@ class ScreenShareEditModal extends StatefulWidget {
     required bool hasAudio,
     String? currentSourceId,
     String? currentActive,
+    ScreenShareAudioTarget? currentAudioTarget,
   }) {
     return ResponsiveOverlay.show<ScreenShareEditResult>(
       context: context,
@@ -58,6 +75,7 @@ class ScreenShareEditModal extends StatefulWidget {
         hasAudio: hasAudio,
         currentSourceId: currentSourceId,
         currentActive: currentActive,
+        currentAudioTarget: currentAudioTarget,
       ),
     );
   }
@@ -67,7 +85,12 @@ class ScreenShareEditModal extends StatefulWidget {
 }
 
 class _ScreenShareEditModalState extends State<ScreenShareEditModal> {
-  late bool _audio = widget.hasAudio;
+  late bool _audio;
+  // Whether the checkbox captures the desktop or the shared window's app: a
+  // share that already has audio says which.
+  late bool _audioIsDesktop;
+  ScreenShareAudioCapabilities? _audioCapabilities;
+
   String? _selectedSourceId;
   bool _sourceTouched = false;
 
@@ -78,18 +101,43 @@ class _ScreenShareEditModalState extends State<ScreenShareEditModal> {
   @override
   void initState() {
     super.initState();
+    _audio = widget.hasAudio;
+    _audioIsDesktop = ShareAudio.isDesktopTarget(widget.currentAudioTarget) ||
+        widget.currentAudioTarget == null;
     if (widget.customPicker) {
       _thumbSub = ScreenShareThumbnails.listen(() {
         if (mounted) setState(() {});
       });
       _loadSources();
     }
+    if (ShareAudio.isSupported) unawaited(_loadAudioCapabilities());
   }
 
   @override
   void dispose() {
     _thumbSub?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadAudioCapabilities() async {
+    final capabilities = await ShareAudio.capabilities();
+    if (!mounted) return;
+    setState(() => _audioCapabilities = capabilities);
+  }
+
+  /// What the checkbox would capture right now: null when it is off.
+  ScreenShareAudioTarget? get _audioTarget {
+    if (!_audio) return null;
+    if (_audioIsDesktop || _audioCapabilities?.perApp != true) {
+      return const ScreenShareAudioTarget.desktop();
+    }
+    // The platform resolves the window id to its owner; the caller falls back
+    // to the desktop mix when it cannot.
+    final sourceId = _selectedSourceId ?? widget.currentSourceId;
+    if (sourceId == null || sourceId.isEmpty) {
+      return const ScreenShareAudioTarget.desktop();
+    }
+    return ScreenShareAudioTarget.window(sourceId);
   }
 
   Future<void> _loadSources() async {
@@ -146,19 +194,27 @@ class _ScreenShareEditModalState extends State<ScreenShareEditModal> {
             ),
           ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Checkbox(
-              value: _audio,
-              onChanged: (val) => setState(() => _audio = val ?? false),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              l10n.screenShareIncludeSystemAudio,
-              style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
-            ),
-          ],
-        ),
+        if (ShareAudio.isSupported)
+          ScreenShareAudioField(
+            enabled: _audio,
+            desktop: _audioIsDesktop,
+            capabilities: _audioCapabilities,
+            onChanged: (value) => setState(() => _audio = value),
+          )
+        else if (kIsWeb)
+          Row(
+            children: [
+              Checkbox(
+                value: _audio,
+                onChanged: (val) => setState(() => _audio = val ?? false),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                l10n.screenShareIncludeSystemAudio,
+                style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
+              ),
+            ],
+          ),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -180,11 +236,18 @@ class _ScreenShareEditModalState extends State<ScreenShareEditModal> {
                       _selectedSourceId != widget.currentSourceId) {
                     newSourceId = _selectedSourceId;
                   }
+                  final target = ShareAudio.isSupported ? _audioTarget : null;
                   Navigator.of(context, rootNavigator: true).pop(
                     ScreenShareEditResult(
                       config: widget.current,
                       newSourceId: newSourceId,
-                      audioEnabled: _audio == widget.hasAudio ? null : _audio,
+                      audioTarget: target,
+                      audioChanged: ShareAudio.isSupported
+                          ? target != widget.currentAudioTarget
+                          : _audio != widget.hasAudio,
+                      audioEnabled: ShareAudio.isSupported
+                          ? null
+                          : (_audio == widget.hasAudio ? null : _audio),
                     ),
                   );
                 },

@@ -1,14 +1,22 @@
 part of '../comms_controller.dart';
 
 /// Local screen-share publish / unpublish.
+///
+/// Video and audio have separate lives (separate tracks, separate captures),
+/// so changing source or quality never touches the audio.
 mixin CommsScreenshareMixin
     on Notifier<CommsState>, CommsMediaSettingsMixin, CommsDevicesLiveMixin {
+  /// Live screen-audio sessions by video publication SID.
+  final Map<String, rtc.ScreenAudioTrack> _shareAudioSessions = {};
+
   /// Starts screen sharing from an explicit per-share config.
   /// Supports multiple concurrent shares. Returns the video publication SID.
+  /// [audioTarget] is null for no audio, and always null on the web.
   Future<String?> startScreenShare({
     String? sourceId,
     required ScreenShareConfig config,
     bool captureScreenAudio = true,
+    ScreenShareAudioTarget? audioTarget,
   }) async {
     final room = state.room;
     if (room?.localParticipant == null) return null;
@@ -18,10 +26,14 @@ mixin CommsScreenshareMixin
       if (!ready) return null;
     }
 
+    // Desktop audio is its own capture: asking getDisplayMedia would publish
+    // the same sound twice.
+    final wantAudio = captureScreenAudio && !ShareAudio.isSupported;
+
     try {
       final captureOptions = config.captureOptions(
         sourceId: sourceId,
-        captureScreenAudio: captureScreenAudio,
+        captureScreenAudio: wantAudio,
       );
       final params = captureOptions.params;
       CommsMediaConstraints.debugCommsMedia(
@@ -29,7 +41,8 @@ mixin CommsScreenshareMixin
         'sourceId=${sourceId ?? '<os-picker>'} '
         '${params.dimensions.width}x${params.dimensions.height} '
         'fps=${params.encoding?.maxFramerate} '
-        'bitrate=${params.encoding?.maxBitrate} audio=$captureScreenAudio',
+        'bitrate=${params.encoding?.maxBitrate} audio=$wantAudio '
+        'target=${audioTarget ?? 'none'}',
       );
       final tracks = await LocalVideoTrack.createScreenShareTracksWithAudio(
         captureOptions,
@@ -52,7 +65,8 @@ mixin CommsScreenshareMixin
         audioTracks: audioTracks,
         config: config,
         sourceId: sourceId,
-        captureScreenAudio: captureScreenAudio,
+        captureScreenAudio: wantAudio,
+        audioTarget: audioTarget,
       );
     } catch (e) {
       debugPrint('[CommsController] Screen share failed or cancelled: $e');
@@ -74,6 +88,7 @@ mixin CommsScreenshareMixin
     required ScreenShareConfig config,
     bool captureScreenAudio = true,
     String? sourceId,
+    ScreenShareAudioTarget? audioTarget,
   }) async {
     if (state.room?.localParticipant == null) return null;
     try {
@@ -82,7 +97,8 @@ mixin CommsScreenshareMixin
         audioTracks: audioTracks,
         config: config,
         sourceId: sourceId,
-        captureScreenAudio: captureScreenAudio,
+        captureScreenAudio: captureScreenAudio && !ShareAudio.isSupported,
+        audioTarget: audioTarget,
       );
     } catch (e) {
       debugPrint('[CommsController] Preview share publish failed: $e');
@@ -96,6 +112,7 @@ mixin CommsScreenshareMixin
     required ScreenShareConfig config,
     required String? sourceId,
     required bool captureScreenAudio,
+    ScreenShareAudioTarget? audioTarget,
   }) async {
     final local = state.room!.localParticipant!;
     int? sourceWidth;
@@ -133,7 +150,8 @@ mixin CommsScreenshareMixin
       '[CommsMedia] publish share: mode=${config.mode} '
       '${params.dimensions.width}x${params.dimensions.height} '
       'fps=${params.encoding?.maxFramerate} '
-      'bitrate=${params.encoding?.maxBitrate} audio=$captureScreenAudio',
+      'bitrate=${params.encoding?.maxBitrate} audio=$captureScreenAudio '
+      'target=${audioTarget ?? 'none'}',
     );
     final pub = await local.publishVideoTrack(
       videoTrack,
@@ -143,6 +161,8 @@ mixin CommsScreenshareMixin
       ),
     );
     final videoSid = pub.sid;
+
+    // Web: the audio came with the capture, exactly as before.
     String? audioSid;
     if (captureScreenAudio) {
       for (final audio in audioTracks) {
@@ -161,9 +181,7 @@ mixin CommsScreenshareMixin
         } catch (_) {}
       }
     }
-    debugPrint(
-      '[CommsMedia] screen share published: videoSid=$videoSid audioSid=$audioSid',
-    );
+
     state = state.copyWith(
       activeScreenShareTrackSids: {
         ...state.activeScreenShareTrackSids,
@@ -178,10 +196,106 @@ mixin CommsScreenshareMixin
       screenShareConfigs: {...state.screenShareConfigs, videoSid: config},
       hiddenShareVideoSids: {...state.hiddenShareVideoSids, videoSid},
     );
+
+    if (audioTarget != null) {
+      final started = await _startShareAudio(videoSid, audioTarget);
+      if (!started) {
+        debugPrint(
+          '[CommsController] Screen share published without audio: '
+          'target $audioTarget was refused',
+        );
+      }
+    }
+
+    debugPrint(
+      '[CommsMedia] screen share published: videoSid=$videoSid '
+      'audioSid=${state.screenShareAudioSids[videoSid]}',
+    );
     return videoSid;
   }
 
+  /// Starts, publishes and remembers the audio track of one share.
+  Future<bool> _startShareAudio(
+    String videoSid,
+    ScreenShareAudioTarget target,
+  ) async {
+    final local = state.room?.localParticipant;
+    if (local == null) return false;
+
+    // The audio SDK captures into this track; WebRTC only carries it.
+    final session = await ShareAudio.start(target);
+    if (session == null) return false;
+
+    try {
+      // The constructor is internal because livekit_client builds these, not
+      // the app: same shape as createScreenShareTracksWithAudio.
+      // ignore: invalid_use_of_internal_member
+      final track = LocalAudioTrack(
+        TrackSource.screenShareAudio,
+        session.stream,
+        session.track,
+        const AudioCaptureOptions(),
+      );
+      final pub = await local.publishAudioTrack(
+        track,
+        // Music and video: DTX would chop quiet passages.
+        publishOptions: const AudioPublishOptions(
+          encoding: AudioEncoding.presetMusicHighQualityStereo,
+          dtx: false,
+        ),
+      );
+      _shareAudioSessions[videoSid] = session;
+      state = state.copyWith(
+        screenShareAudioSids: {
+          ...state.screenShareAudioSids,
+          videoSid: pub.sid,
+        },
+        screenShareAudioTargets: {
+          ...state.screenShareAudioTargets,
+          videoSid: target,
+        },
+      );
+      return true;
+    } catch (e) {
+      debugPrint('[CommsController] Failed to publish share audio: $e');
+      await ShareAudio.stop(session);
+      return false;
+    }
+  }
+
+  /// Stops one share's audio: unpublish, then release the capture.
+  Future<void> _stopShareAudio(String videoSid) async {
+    final local = state.room?.localParticipant;
+    final audioSid = state.screenShareAudioSids[videoSid];
+    if (audioSid != null && local != null) {
+      try {
+        final audioPub = local.audioTrackPublications
+            .where((p) => p.sid == audioSid)
+            .firstOrNull;
+        await audioPub?.track?.stop();
+        await local.removePublishedTrack(audioSid);
+      } catch (e) {
+        debugPrint('[CommsController] Error stopping share audio: $e');
+      }
+    }
+    final session = _shareAudioSessions.remove(videoSid);
+    await ShareAudio.stop(session);
+
+    final audioSids = Map<String, String>.from(state.screenShareAudioSids)
+      ..remove(videoSid);
+    final targets = Map<String, ScreenShareAudioTarget>.from(
+      state.screenShareAudioTargets,
+    )..remove(videoSid);
+    state = state.copyWith(
+      screenShareAudioSids: audioSids,
+      screenShareAudioTargets: targets,
+    );
+  }
+
   /// Desktop only (needs an explicit source id).
+  ///
+  /// Only the video restarts: its audio keeps playing, which is the whole point
+  /// of the separate track.
   Future<bool> switchScreenShareSource(
     String trackSid,
     String newSourceId,
@@ -218,31 +332,25 @@ mixin CommsScreenshareMixin
   }
 
   /// Toggles the audio of one active share.
-  /// Turning off stops + unpublishes the audio track immediately.
-  /// Turning on returns false when no audio track exists, the caller must
-  /// recreate the share with audio (desktop) or re-pick (native picker).
-  Future<bool> setScreenShareAudio(String trackSid, bool enabled) async {
-    final local = state.room?.localParticipant;
-    if (local == null) return false;
+  ///
+  /// Turning off unpublishes and releases the capture immediately. Turning on
+  /// needs a target: the caller passes the one chosen in the menu, or the app
+  /// reuses the last one for that share.
+  Future<bool> setScreenShareAudio(
+    String trackSid,
+    bool enabled, {
+    ScreenShareAudioTarget? target,
+  }) async {
+    if (state.room?.localParticipant == null) return false;
     if (!enabled) {
-      final audioSid = state.screenShareAudioSids[trackSid];
-      if (audioSid == null) return true;
-      try {
-        final audioPub = local.audioTrackPublications
-            .where((p) => p.sid == audioSid)
-            .firstOrNull;
-        await audioPub?.track?.mediaStreamTrack.stop();
-        await local.removePublishedTrack(audioSid);
-      } catch (e) {
-        debugPrint('[CommsController] Error stopping share audio: $e');
-      }
-      final updatedAudioSids = Map<String, String>.from(
-        state.screenShareAudioSids,
-      )..remove(trackSid);
-      state = state.copyWith(screenShareAudioSids: updatedAudioSids);
+      if (!state.screenShareAudioSids.containsKey(trackSid)) return true;
+      await _stopShareAudio(trackSid);
       return true;
     }
-    return state.screenShareAudioSids.containsKey(trackSid);
+    if (state.screenShareAudioSids.containsKey(trackSid)) return true;
+    final chosen = target ?? state.screenShareAudioTargets[trackSid];
+    if (chosen == null) return false;
+    return _startShareAudio(trackSid, chosen);
   }
 
   /// Stops a specific local screen share by its track SID.
@@ -278,25 +386,11 @@ mixin CommsScreenshareMixin
         await localParticipant.setScreenShareEnabled(false);
       }
 
-      // Stop and unpublish the audio track paired with this share, if any.
-      final audioSid = state.screenShareAudioSids[targetSid];
-      if (audioSid != null) {
-        try {
-          final audioPub = localParticipant.audioTrackPublications
-              .where((p) => p.sid == audioSid)
-              .firstOrNull;
-          await audioPub?.track?.stop();
-          await localParticipant.removePublishedTrack(audioSid);
-        } catch (e) {
-          debugPrint('[CommsController] Error stopping share audio: $e');
-        }
-      }
+      // Stop this share's audio, web or desktop, before forgetting the SID.
+      await _stopShareAudio(targetSid);
 
       final updatedSids = Set<String>.from(state.activeScreenShareTrackSids)
         ..remove(targetSid);
-      final updatedAudioSids = Map<String, String>.from(
-        state.screenShareAudioSids,
-      )..remove(targetSid);
       final updatedSourceIds = Map<String, String>.from(
         state.screenShareSourceIds,
       )..remove(targetSid);
@@ -307,7 +401,6 @@ mixin CommsScreenshareMixin
         ..remove(targetSid);
       state = state.copyWith(
         activeScreenShareTrackSids: updatedSids,
-        screenShareAudioSids: updatedAudioSids,
         screenShareSourceIds: updatedSourceIds,
         screenShareConfigs: updatedConfigs,
         hiddenShareVideoSids: updatedHidden,

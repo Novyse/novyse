@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/comms/audio/share_audio.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/comms/devices/comms_bitrate_options.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
@@ -12,6 +13,7 @@ import 'package:novyse/core/comms/devices/comms_screenshare_android.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
+import 'package:novyse/ui/components/comms/screen_share_audio_field.dart';
 import 'package:novyse/ui/components/comms/screen_share_quality_fields.dart';
 import 'package:novyse/ui/components/comms/screen_share_source_thumbnail.dart';
 import 'package:novyse/ui/components/comms/screen_share_thumbnails.dart';
@@ -24,6 +26,10 @@ class ScreenShareSetupResult {
   final DesktopCapturerSource? source;
   final ScreenShareType type;
   final bool includeAudio;
+
+  /// Desktop screen audio: what to capture. Null means no audio at all, or a
+  /// platform where the browser owns it ([includeAudio] then applies).
+  final ScreenShareAudioTarget? audioTarget;
   final ScreenShareConfig config;
 
   /// Tracks captured in-menu for preview (native-picker flow only).
@@ -36,6 +42,7 @@ class ScreenShareSetupResult {
     required this.type,
     required this.includeAudio,
     required this.config,
+    this.audioTarget,
     this.previewVideoTrack,
     this.previewAudioTracks = const [],
   });
@@ -120,8 +127,11 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
   ScreenShareType _selectedType = ScreenShareType.screen;
   List<DesktopCapturerSource> _sources = [];
   DesktopCapturerSource? _selectedSource;
-  bool _includeAudio = false;
   bool _loading = true;
+
+  // On the web the same flag is the browser's own system-audio request.
+  late bool _includeAudio = ShareAudio.isSupported;
+  ScreenShareAudioCapabilities? _audioCapabilities;
   StreamSubscription<DesktopCapturerSource>? _thumbSub;
 
   // Native-picker flow (preview captured in-menu).
@@ -147,7 +157,43 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
     } else {
       _loading = false;
     }
+    if (ShareAudio.isSupported) {
+      unawaited(_loadAudioCapabilities());
+    }
   }
+
+  /// What this platform can capture, for the audio checkbox.
+  Future<void> _loadAudioCapabilities() async {
+    final capabilities = await ShareAudio.capabilities();
+    if (!mounted) return;
+    setState(() => _audioCapabilities = capabilities);
+  }
+
+  /// Whether the source on screen is a display: the checkbox then means the
+  /// whole desktop minus us, and a window means its own application. With the
+  /// OS picker there is no source id (the portal says neither which window nor
+  /// whether it is a screen), so an unknown source counts as a display.
+  bool get _audioIsDesktop {
+    if (!_custom) return true;
+    if (_selectedType == ScreenShareType.screen || _selectedSource == null) {
+      return true;
+    }
+    return _audioCapabilities?.perApp != true;
+  }
+
+  /// What the checkbox would capture right now: null when it is off, or when
+  /// this platform has no capture backend at all.
+  ScreenShareAudioTarget? get _audioTarget {
+    if (!ShareAudio.isSupported || !_includeAudio) return null;
+    final caps = _audioCapabilities;
+    if (caps == null || !caps.available) return null;
+    if (_audioIsDesktop) return const ScreenShareAudioTarget.desktop();
+    return ScreenShareAudioTarget.window(_selectedSource!.id);
+  }
+
+  /// Audio appears only once there is a source to attach it to.
+  bool get _hasSource =>
+      _custom ? (!_loading && _selectedSource != null) : _previewVideo != null;
 
   @override
   void dispose() {
@@ -329,7 +375,8 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
     if (_selectedType == type) return;
     setState(() {
       _selectedType = type;
-      if (type == ScreenShareType.window) {
+      // Only what the checkbox means changes, never the choice itself.
+      if (!ShareAudio.isSupported && type == ScreenShareType.window) {
         _includeAudio = false;
       }
     });
@@ -355,6 +402,17 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_custom) _buildCustomPicker(context) else _buildNativeFlow(context),
+
+        // Audio: one checkbox, once there is a source to attach it to.
+        if (ShareAudio.isSupported && _hasSource) ...[
+          const SizedBox(height: 4),
+          ScreenShareAudioField(
+            enabled: _includeAudio,
+            desktop: _audioIsDesktop,
+            capabilities: _audioCapabilities,
+            onChanged: (value) => setState(() => _includeAudio = value),
+          ),
+        ],
         const SizedBox(height: 16),
 
         // Per-share video settings (defaults from settings).
@@ -398,8 +456,8 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
         ),
         const SizedBox(height: 12),
 
-        // Audio toggle row (only for full screens).
-        if (_custom ? _selectedType == ScreenShareType.screen : true)
+        // Web: the browser captures it, so the checkbox is the browser's.
+        if (kIsWeb)
           Row(
             children: [
               Checkbox(
@@ -453,6 +511,7 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
                             source: _selectedSource,
                             type: _selectedType,
                             includeAudio: _includeAudio,
+                            audioTarget: _audioTarget,
                             config: _draft,
                             previewVideoTrack: _custom ? null : _previewVideo,
                             previewAudioTracks: _custom
