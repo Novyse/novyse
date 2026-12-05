@@ -170,6 +170,9 @@ class ActivityController extends Notifier<ActivitiesState> {
   /// The `leave` in flight, if any: see [leave].
   Future<void>? _pendingLeave;
 
+  /// The `join` in flight, if any: see [join].
+  Future<void>? _pendingJoin;
+
   /// Commands the host UI must execute: fullscreen, restore, close.
   Stream<ActivityCommand> get commands => _commands.stream;
 
@@ -188,17 +191,19 @@ class ActivityController extends Notifier<ActivitiesState> {
     });
 
     ref.listen<CommsState>(commsProvider, (previous, next) {
-      final chatUUID = state.chatUUID;
-      if (chatUUID == null) return;
+      final roomUUID = next.currentChatUUID;
 
-      if (!next.isRoomMatch(chatUUID, state.subID)) {
-        // The call ended with the disconnect button, or the user joined
-        // another one: the activities of this room die with it, even though
-        // the page that hosted their tiles is still on screen.
-        if (!next.connected && next.currentChatUUID == null) {
-          unawaited(leave());
-        }
+      if (!next.connected || roomUUID == null) {
+        final chatUUID = state.chatUUID;
+        if (chatUUID == null) return;
 
+        if (roomUUID == chatUUID && next.currentSub == state.subID) return;
+        unawaited(leave());
+        return;
+      }
+
+      if (!state.isRoom(roomUUID, next.currentSub)) {
+        unawaited(join(roomUUID, next.currentSub));
         return;
       }
 
@@ -221,6 +226,24 @@ class ActivityController extends Notifier<ActivitiesState> {
   Future<void> join(String chatUUID, int sub) async {
     if (state.isRoom(chatUUID, sub) && _channel != null) return;
 
+    final pending = _pendingJoin;
+    if (pending != null) {
+      await pending;
+
+      if (state.isRoom(chatUUID, sub) && _channel != null) return;
+    }
+
+    final future = _join(chatUUID, sub);
+    _pendingJoin = future;
+
+    try {
+      await future;
+    } finally {
+      if (identical(_pendingJoin, future)) _pendingJoin = null;
+    }
+  }
+
+  Future<void> _join(String chatUUID, int sub) async {
     await leave();
 
     _left = false;
