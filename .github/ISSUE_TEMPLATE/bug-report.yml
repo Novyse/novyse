@@ -1,44 +1,83 @@
 name: Bug Report
-description: Report a reproducible bug in the application
-title: "[BUG] <Brief description>"
-labels: [bug]
+description: Something isn't working as expected
+title: "[BUG] <brief description>"
+labels: ["bug"]
 assignees: []
 
 body:
   - type: markdown
     attributes:
       value: |
-        ## Bug Report
+        Thanks for taking the time to report a bug! Please read this first:
 
-        Please fill out the following information to help us investigate the issue.
+        - Search the [existing issues](https://github.com/Novyse/novyse/issues?q=is%3Aissue) — your bug may already be reported.
+        - Report **one** bug per issue and keep the title short and specific.
+        - Never paste passwords, access tokens, private messages, phone numbers or email addresses of other people. Redact them in logs and screenshots.
+        - Security vulnerabilities must **not** be reported here: use the [Security Advisory form](https://github.com/Novyse/novyse/security/advisories/new) instead.
 
-  - type: input
-    id: expected_behavior
+  - type: checkboxes
+    id: preflight
     attributes:
-      label: 📝 Expected Behavior
-      description: What did you expect to happen?
-      placeholder: e.g., The "Submit" button should save the form and redirect to the dashboard.
-    validations:
-      required: true
+      label: Preflight checklist
+      options:
+        - label: I searched the existing issues and this is not a duplicate.
+          required: true
+        - label: I am running the latest version of Novyse.
+          required: true
+        - label: I removed any personal or sensitive data from the logs and screenshots attached to this report.
+          required: true
 
-  - type: input
-    id: actual_behavior
+  - type: textarea
+    id: description
     attributes:
-      label: Actual Behavior
-      description: What actually happened?
-      placeholder: e.g., The "Submit" button does nothing when clicked.
+      label: Bug description
+      description: A clear and concise description of what is wrong. When does it happen?
+      placeholder: e.g., When I open a group chat, the message list keeps scrolling back to the top.
     validations:
       required: true
 
   - type: textarea
     id: steps_to_reproduce
     attributes:
-      label: Steps to Reproduce
-      description: Step-by-step instructions to reproduce the issue.
+      label: Steps to reproduce
+      description: How can we reproduce the bug? Number every step, starting from a fresh launch.
       placeholder: |
-        1. Go to '...'
-        2. Click on '...'
-        3. Observe '...'
+        1. Launch Novyse and sign in
+        2. Open a group chat with more than 20 messages
+        3. Scroll up in the message list
+        4. The list jumps back to the newest message
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+      placeholder: e.g., The list should stay where I scrolled to.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: Actual behavior
+      description: What actually happens instead? Include the exact error message or text on screen if there is one.
+      placeholder: e.g., The list jumps to the bottom as soon as I lift my finger.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Reproducibility
+      description: How often does the bug happen?
+      options:
+        - Always
+        - Almost always
+        - Sometimes
+        - Rarely
+        - Only happened once
     validations:
       required: true
 
@@ -46,81 +85,61 @@ body:
     id: platform
     attributes:
       label: Platform
-      description: On which platform did you experience the issue?
+      description: Where did you experience the bug? Pick the one you actually tested on.
+      multiple: true
       options:
         - Web
+        - Windows
+        - macOS
+        - Linux
         - Android
         - iOS
-        - Desktop (Windows/macOS/Linux)
-        - Other
     validations:
       required: true
-
-  - type: input
-    id: browser_info
-    attributes:
-      label: Browser Info (if Web)
-      description: Browser name and version (e.g., Chrome 120.0.0.0)
-      placeholder: "You can find this info at: https://www.whatismybrowser.com/"
-
-  - type: input
-    id: user_agent
-    attributes:
-      label: User Agent (if Web)
-      description: Paste your user agent string
-      placeholder: "Find it here: https://www.whatismybrowser.com/"
-
-  - type: input
-    id: device_info
-    attributes:
-      label: Device Info (if Mobile)
-      description: Device model and OS version (e.g., iPhone 13, iOS 17.0.3 or Samsung Galaxy S23, Android 14)
 
   - type: input
     id: app_version
     attributes:
-      label: App Version (if applicable)
-      description: Version number of the app (if not applicable, leave blank)
+      label: Novyse version
+      description: Which release are you using? You can find it in Settings > About or in the release page.
+      placeholder: e.g., v1.4.2-20261110.1
+    validations:
+      required: true
 
-  - type: textarea
-    id: client_logs
+  - type: input
+    id: environment
     attributes:
-      label: Client Logs
-      description: Paste any relevant client-side error logs or messages. Console logs, etc.
-      placeholder: |
-        - To get logs in a browser: Right-click > "Inspect" > "Console"
-        - For mobile apps: Use Logcat (Android) or Xcode (iOS)
-      render: shell
-
-  - type: textarea
-    id: server_logs
-    attributes:
-      label: Server Logs (if available)
-      description: Include relevant backend/server logs here.
-      placeholder: |
-        - To retrieve logs, use: `docker logs <container>` or `tail -n 100 /var/log/app.log`
-      render: shell
-
-  - type: textarea
-    id: media
-    attributes:
-      label: Screenshots / Recordings
-      description: Add any screenshots, screen recordings, or GIFs that demonstrate the issue.
-
-  - type: dropdown
-    id: frequency
-    attributes:
-      label: Is this issue reproducible?
-      options:
-        - Always
-        - Sometimes
-        - Rarely
-        - Cannot reproduce
+      label: OS / browser version
+      description: Operating system and version, plus browser and version if the bug is on Web.
+      placeholder: e.g., Windows 11 24H2, Chrome 131.0.6778.86
     validations:
       required: true
 
   - type: textarea
-    id: additional_notes
+    id: logs
     attributes:
-      label: Additional Notes
-      description: Anything else that might help us understand the issue better.
+      label: Logs and error output
+      description: Paste the relevant console, device (Logcat / Xcode) or server logs. Redact tokens, IDs and personal data.
+      placeholder: |
+        - Browser: DevTools > Console
+        - Android: adb logcat
+        - Desktop/server: console output of the app process
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots / screen recordings
+      description: Drag and drop images, GIFs or videos that show the bug. Crop out any personal information first.
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional context
+      description: Anything else that may help — did it start after an update, does it only happen on a specific chat/network, workarounds, related issues...
+    validations:
+      required: false

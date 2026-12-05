@@ -25,13 +25,15 @@ First off, thank you for considering contributing to Novyse! It's people like yo
 
 This section guides you through submitting a bug report for Novyse. Following these guidelines helps maintainers and the community understand your report, reproduce the behavior, and find related bugs.
 
-Before creating bug reports, please check the [existing issues](https://github.com/Novyse/novyse/issues) as you might find out that you don't need to create one. When you are creating a bug report, please include as many details as possible. Fill out the [bug report template](.github/ISSUE_TEMPLATE/bug-report.yml) for the best results.
+Before creating bug reports, please check the [existing issues](https://github.com/Novyse/novyse/issues) as you might find out that you don't need to create one. When you are creating a bug report, please include as many details as possible. Fill out the [bug report template](https://github.com/Novyse/novyse/issues/new?template=bug-report.yml) for the best results.
 
 ### Suggesting Enhancements
 
 This section guides you through submitting an enhancement suggestion for Novyse, including completely new features and minor improvements to existing functionality.
 
-Before creating enhancement suggestions, please check the [existing issues](https://github.com/Novyse/novyse/issues) to see if the enhancement has already been suggested. If it has, add a comment to the existing issue instead of opening a new one.
+Before creating enhancement suggestions, please check the [existing issues](https://github.com/Novyse/novyse/issues) and the [roadmap](https://www.novyse.com/roadmap) to see if the enhancement has already been suggested or planned. If it has, add a comment to the existing issue instead of opening a new one.
+
+Describe the problem you are trying to solve before proposing a solution, and keep one feature per request. Use the [feature request template](https://github.com/Novyse/novyse/issues/new?template=feature-request.yml) so the request reaches us with all the details we need.
 
 ### Pull Requests
 

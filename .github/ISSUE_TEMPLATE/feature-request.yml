@@ -1,46 +1,102 @@
 name: Feature Request
-description: Propose a new feature or improvement for the application
-title: "[FEATURE] <Brief description>"
-labels: [enhancement]
+description: Suggest a new feature or an improvement to an existing one
+title: "[FEATURE] <brief description>"
+labels: ["enhancement"]
 assignees: []
 
 body:
   - type: markdown
     attributes:
       value: |
-        ## Feature Request
+        Thanks for helping Novyse grow! Before you continue:
 
-        Please describe the proposed feature or improvement.
+        - Search the [existing issues](https://github.com/Novyse/novyse/issues?q=is%3Aissue) and the [roadmap](https://www.novyse.com/roadmap) — the idea may already be planned or discussed.
+        - Keep it to **one** feature per issue, with a short and specific title.
+        - Explain the problem first, the solution second: that makes the request much easier to evaluate.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checklist
+      options:
+        - label: I searched the existing issues and the roadmap, and this is not a duplicate.
+          required: true
+        - label: This request is about a single feature or improvement.
+          required: true
 
   - type: textarea
     id: problem
     attributes:
-      label: Is your feature request related to a problem?
-      description: A clear and concise description of what the problem is.
-      placeholder: e.g., I'm always frustrated when...
+      label: Problem
+      description: Which problem or limitation are you running into? Describe the situation, not the implementation.
+      placeholder: e.g., On mobile, leaving a group call takes three taps, so I often hang up by mistake.
     validations:
-      required: false
+      required: true
 
   - type: textarea
     id: solution
     attributes:
-      label: Proposed Solution / Feature Description
-      description: A clear and concise description of what you want to happen.
-      placeholder: e.g., I would like to have a button that...
+      label: Proposed solution
+      description: What should happen instead? Describe the behavior you expect from the user's point of view.
+      placeholder: e.g., Show a "Leave call" button directly in the call banner.
     validations:
       required: true
 
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternative Solutions Considered
-      description: Any alternative solutions or features you've considered.
-      placeholder: e.g., We could alternatively do...
+      label: Alternatives considered
+      description: Other approaches or workarounds you thought about, and why they are worse.
     validations:
       required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of Novyse does this request affect?
+      options:
+        - Chat / messages
+        - Calls (voice / video)
+        - Screen sharing
+        - Notifications
+        - Settings / themes
+        - Performance
+        - Accessibility
+        - Web
+        - Windows
+        - macOS
+        - Linux
+        - Android
+        - iOS
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Who benefits?
+      description: How widely useful is this feature?
+      options:
+        - Most users (core experience)
+        - A specific group of users (e.g., moderators, large servers)
+        - Edge case / power user
+    validations:
+      required: true
 
   - type: textarea
     id: additional_context
     attributes:
-      label: Additional Context
-      description: Add any other context, mockups, or screenshots about the feature request here.
+      label: Additional context
+      description: Mockups, screenshots, links to similar features in other apps, or anything else useful.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would be willing to open a pull request for this.
+          required: false

@@ -47,9 +47,9 @@
     &middot;
     <a href="https://www.novyse.com">Website</a>
     &middot;
-    <a href="https://github.com/Novyse/novyse/issues/new?labels=bug&template=bug-report---.md">Report Bug</a>
+    <a href="https://github.com/Novyse/novyse/issues/new?template=bug-report.yml">Report Bug</a>
     &middot;
-    <a href="https://github.com/Novyse/novyse/issues/new?labels=enhancement&template=feature-request---.md">Request Feature</a>
+    <a href="https://github.com/Novyse/novyse/issues/new?template=feature-request.yml">Request Feature</a>
   </p>
 </div>
 
