@@ -988,6 +988,7 @@ void main() {
     expect(l10n.activitiesLimit, isA<String>());
     expect(l10n.activitiesReadOnly, isA<String>());
     expect(l10n.activitiesIncompatible, isA<String>());
+    expect(l10n.activitiesRemove, isA<String>());
     expect(l10n.activitiesClose, isA<String>());
     expect(l10n.activitiesInfo, isA<String>());
     expect(l10n.pluginDetailVersion, isA<String>());
@@ -2035,6 +2036,7 @@ void main() {
     expect(l10n.activitiesLimit, isA<String>());
     expect(l10n.activitiesReadOnly, isA<String>());
     expect(l10n.activitiesIncompatible, isA<String>());
+    expect(l10n.activitiesRemove, isA<String>());
     expect(l10n.activitiesClose, isA<String>());
     expect(l10n.activitiesInfo, isA<String>());
     expect(l10n.pluginDetailVersion, isA<String>());

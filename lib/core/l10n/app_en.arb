@@ -1411,6 +1411,7 @@
   "activitiesLimit": "Three activities are already running",
   "activitiesReadOnly": "You can watch the activities but not start them",
   "activitiesIncompatible": "Needs a newer app version",
+  "activitiesRemove": "Remove activity",
   "activitiesClose": "Close activity",
   "activitiesInfo": "Details",
   "pluginDetailVersion": "Version",

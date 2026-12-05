@@ -1403,6 +1403,7 @@
   "activitiesLimit": "Ci sono già tre attività in corso",
   "activitiesReadOnly": "Puoi guardare le attività ma non avviarle",
   "activitiesIncompatible": "Richiede una versione più recente",
+  "activitiesRemove": "Rimuovi attività",
   "activitiesClose": "Chiudi attività",
   "activitiesInfo": "Dettagli",
   "pluginDetailVersion": "Versione",

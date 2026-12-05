@@ -215,4 +215,82 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Chess'), findsOneWidget);
   });
+
+  testWidgets('marks a running activity and removes it with the X', (
+    tester,
+  ) async {
+    final gateway = FakeGateway(
+      FakeHttp.always({
+        'plugins': [_plugin(), _plugin(slug: 'draw', name: 'Draw')],
+      }),
+    );
+    setApiGatewayForTesting(gateway);
+
+    await tester.pumpWidget(
+      _app(
+        state: ActivitiesState(chatUUID: 'room', instances: [_instance('i1')]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The running activity can be removed, and the card no longer starts it.
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+    await tester.tap(find.text('Chess'));
+    await tester.pumpAndSettle();
+
+    expect(
+      gateway.requests.where(
+        (request) => request.path == '/comms/activities/start',
+      ),
+      isEmpty,
+    );
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
+    final stop = gateway.requests.firstWhere(
+      (request) => request.path == '/comms/activities/stop',
+    );
+    expect(stop.json['instanceId'], 'i1');
+
+    // The instance is gone from the room, so the card is a plain one again.
+    expect(find.byIcon(Icons.close_rounded), findsNothing);
+  });
+
+  testWidgets('does not offer the X without the permission to stop', (
+    tester,
+  ) async {
+    final gateway = FakeGateway(
+      FakeHttp.always({
+        'plugins': [_plugin()],
+      }),
+    );
+    setApiGatewayForTesting(gateway);
+
+    await tester.pumpWidget(
+      _app(
+        state: ActivitiesState(
+          chatUUID: 'room',
+          instances: [_instance('i1')],
+          readOnly: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.close_rounded), findsNothing);
+
+    // The card is greyed out because the activity is running, and it does not
+    // start it again either.
+    await tester.tap(find.text('Chess'));
+    await tester.pumpAndSettle();
+
+    expect(
+      gateway.requests.where(
+        (request) => request.path == '/comms/activities/start',
+      ),
+      isEmpty,
+    );
+  });
 }

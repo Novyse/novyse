@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/config/global.dart' as config;
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
+import 'package:novyse/core/plugins/models/activity_instance.dart';
 import 'package:novyse/core/plugins/models/plugin_entry.dart';
 import 'package:novyse/core/plugins/plugin_exception.dart';
 import 'package:novyse/core/plugins/ui/plugin_detail_sheet.dart';
@@ -46,8 +47,9 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
   bool _loading = true;
   String? _error;
 
-  String? _startError;
+  String? _actionError;
   String? _startingSlug;
+  String? _stoppingSlug;
 
   /// What the field holds, lowercased: the library is short enough that
   /// filtering it on every keystroke costs nothing.
@@ -85,6 +87,12 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
     final isFull =
         activities.instances.length >= ActivityController.maxActivities;
     final readOnly = activities.readOnly;
+
+    // One activity per plugin in a room, so the slug is enough to tell whether
+    // an entry of the library is running right now.
+    final active = {
+      for (final instance in activities.instances) instance.slug: instance,
+    };
 
     if (_loading) {
       return const Padding(
@@ -130,11 +138,11 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
               ),
             ),
           ),
-        if (_startError != null)
+        if (_actionError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
-              _startError!,
+              _actionError!,
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.error,
@@ -169,15 +177,22 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
                   itemCount: visible.length,
                   itemBuilder: (context, index) {
                     final entry = visible[index];
+                    final instance = active[entry.slug];
 
                     return _PluginCard(
                       entry: entry,
+                      active: instance,
                       isStarting: _startingSlug == entry.slug,
+                      isStopping: _stoppingSlug == entry.slug,
                       isBlocked: readOnly || isFull || _startingSlug != null,
                       isIncompatible: !entry.isCompatibleWith(
                         config.appVersion,
                       ),
                       onStart: () => unawaited(_start(entry)),
+                      onRemove:
+                          instance == null || readOnly || _stoppingSlug != null
+                          ? null
+                          : () => unawaited(_stop(instance)),
                       onInfo: () => unawaited(
                         PluginDetailSheet.show(context, entry: entry),
                       ),
@@ -315,7 +330,7 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
 
     setState(() {
       _startingSlug = entry.slug;
-      _startError = null;
+      _actionError = null;
     });
 
     final controller = ref.read(activityControllerProvider.notifier);
@@ -342,7 +357,7 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
       _startingSlug = null;
 
       if (instance == null) {
-        _startError =
+        _actionError =
             ref.read(activityControllerProvider).error ?? 'E_INTERNAL';
       }
     });
@@ -350,6 +365,30 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
     if (instance != null) {
       Navigator.of(context).maybePop();
     }
+  }
+
+  /// Stops a running activity of the room.
+  Future<void> _stop(ActivityInstance instance) async {
+    if (_stoppingSlug != null) return;
+
+    setState(() {
+      _stoppingSlug = instance.slug;
+      _actionError = null;
+    });
+
+    await ref
+        .read(activityControllerProvider.notifier)
+        .stop(instance.instanceId);
+
+    if (!mounted) return;
+
+    final error = ref.read(activityControllerProvider).error;
+
+    setState(() {
+      _stoppingSlug = null;
+
+      if (error != null) _actionError = error;
+    });
   }
 }
 
@@ -361,18 +400,28 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
 class _PluginCard extends StatelessWidget {
   const _PluginCard({
     required this.entry,
+    required this.active,
     required this.isStarting,
+    required this.isStopping,
     required this.isBlocked,
     required this.isIncompatible,
     required this.onStart,
+    required this.onRemove,
     required this.onInfo,
   });
 
   final PluginEntry entry;
+
+  final ActivityInstance? active;
+
   final bool isStarting;
+  final bool isStopping;
   final bool isBlocked;
   final bool isIncompatible;
   final VoidCallback onStart;
+
+  /// Stops [active], `null` when it cannot be removed from here.
+  final VoidCallback? onRemove;
   final VoidCallback onInfo;
 
   /// The logo sits half over the banner and half over the text.
@@ -386,10 +435,18 @@ class _PluginCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final enabled = !isBlocked && !isIncompatible;
+    final isActive = active != null;
 
-    return Opacity(
-      opacity: enabled || isStarting ? 1 : 0.55,
+    // A running activity is not started again: it is already in the room, and
+    // the card only offers to remove it from there.
+    final enabled = !isActive && !isBlocked && !isIncompatible;
+
+    // Without the permission to stop the activity the X is not drawn at all: a
+    // button that only fails is worse than no button.
+    final isClosable = isActive && (isStopping || onRemove != null);
+
+    final card = Opacity(
+      opacity: enabled || isStarting || isStopping ? 1 : 0.55,
       child: Material(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(AppRadius.bg),
@@ -401,7 +458,7 @@ class _PluginCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _artwork(context, l10n, scheme),
+                  _artwork(context, l10n, scheme, isClosable),
                   Expanded(child: _body(context, l10n, scheme)),
                 ],
               ),
@@ -423,6 +480,24 @@ class _PluginCard extends StatelessWidget {
         ),
       ),
     );
+
+    if (!isActive) return card;
+
+    return Stack(
+      children: [
+        card,
+        if (isClosable)
+          Positioned(
+            top: 6,
+            right: 6,
+            child: _RemoveButton(
+              label: l10n.activitiesRemove,
+              isStopping: isStopping,
+              onPressed: onRemove,
+            ),
+          ),
+      ],
+    );
   }
 
   /// The banner, with the logo over its lower edge and the version on top.
@@ -430,6 +505,7 @@ class _PluginCard extends StatelessWidget {
     BuildContext context,
     AppLocalizations l10n,
     ColorScheme scheme,
+    bool isClosable,
   ) {
     return SizedBox(
       height: _bannerHeight + _logoSize / 2,
@@ -444,11 +520,11 @@ class _PluginCard extends StatelessWidget {
             child: PluginBanner(entry: entry),
           ),
           Positioned(
-            right: 7,
+            right: isClosable ? 36 : 7,
             top: 7,
             child: _GlassBadge(text: 'v${entry.version}'),
           ),
-          if (isIncompatible)
+          if (isIncompatible && active == null)
             Positioned(
               left: 7,
               top: 7,
@@ -524,6 +600,56 @@ class _PluginCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The X over a running activity.
+class _RemoveButton extends StatelessWidget {
+  const _RemoveButton({
+    required this.label,
+    required this.isStopping,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool isStopping;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: label,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.xsm),
+        child: BackdropFilter(
+          filterConfig: appBackdropBlur(),
+          child: Material(
+            color: Colors.black.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(AppRadius.xsm),
+            child: InkWell(
+              onTap: isStopping ? null : onPressed,
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: isStopping
+                    ? const Padding(
+                        padding: EdgeInsets.all(7),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.close_rounded,
+                        size: 15,
+                        color: Colors.white,
+                      ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
