@@ -1,20 +1,25 @@
-name: Tests & Coverage
+name: Tests
 
+# One test workflow for both long-lived branches:
+#   - production  -> full suite + coverage (release gate)
+#   - development -> only the tests that reach a changed file (fast feedback)
 on:
   push:
-    branches: [production]
+    branches: [production, development]
   pull_request:
-    branches: [production]
+    branches: [production, development]
   workflow_dispatch:
 
 jobs:
   test:
-    name: Run Tests & Upload Coverage
+    name: Run Tests
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -39,10 +44,21 @@ jobs:
       - name: Analyze Code
         run: flutter analyze
 
-      - name: Run Tests with Coverage
-        run: flutter test --coverage
+      - name: Run Tests
+        env:
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+          BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$TARGET_BRANCH" = "production" ]; then
+            echo "🧪 Full suite on production"
+            flutter test --coverage
+          else
+            echo "🧪 Affected tests only on $TARGET_BRANCH"
+            ./scripts/test.sh affected "$BASE_REF"
+          fi
 
       - name: Upload Coverage to Codecov
+        if: github.ref_name == 'production' || github.base_ref == 'production'
         uses: codecov/codecov-action@v5
         with:
           files: coverage/lcov.info
