@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
 import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 
 import '../huge_icon.dart';
 
@@ -168,7 +168,7 @@ class _StatusMessageState extends State<StatusMessage>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filterConfig: appBackdropBlur(),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.bg,

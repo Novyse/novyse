@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 
 const double _segmentPaddingV = 10.0;
 const double _segmentPaddingH = 15.0;
@@ -64,7 +64,6 @@ class SegmentedSwitch<T> extends StatefulWidget {
 class _SegmentedSwitchState<T> extends State<SegmentedSwitch<T>> {
   static const double _containerPadding = 5.0;
   static const double _borderWidth = 1.0;
-  static const double _blurSigma = 18.0;
 
   // Raggi diversi per asse: in orizzontale vogliamo la pill piena,
   // in verticale un arrotondamento più sobrio. Stesso numero su
@@ -194,10 +193,7 @@ class _SegmentedSwitchState<T> extends State<SegmentedSwitch<T>> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(_containerRadius),
               child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: _blurSigma,
-                  sigmaY: _blurSigma,
-                ),
+                filterConfig: appBackdropBlur(),
                 child: Container(
                   width:
                       viewport ??
@@ -249,7 +245,7 @@ class _SegmentedSwitchState<T> extends State<SegmentedSwitch<T>> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(_containerRadius),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
+              filterConfig: appBackdropBlur(),
               child: Container(
                 width: containerWidth,
                 height: containerHeight,

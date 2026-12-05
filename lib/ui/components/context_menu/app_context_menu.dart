@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
-
 import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 class AppMenuShell extends StatelessWidget {
@@ -24,10 +23,7 @@ class AppMenuShell extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppMenuTokens.borderRadius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: AppMenuTokens.blurSigma,
-          sigmaY: AppMenuTokens.blurSigma,
-        ),
+        filterConfig: appBackdropBlur(),
         child: Container(
           width: width,
           decoration: BoxDecoration(
@@ -67,7 +63,6 @@ class AppMenuShell extends StatelessWidget {
 abstract final class AppMenuTokens {
   static const double borderRadius = AppRadius.bg;
   static const double padding = 8.0;
-  static const double blurSigma = 18.0;
   static const double cardOpacity = 0.88;
   static const double borderOpacity = 0.35;
   static const double edgePadding = 10.0;

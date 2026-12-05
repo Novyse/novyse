@@ -1,8 +1,7 @@
-import 'dart:ui';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 
 class BlurAppBar extends StatelessWidget implements PreferredSizeWidget {
   const BlurAppBar({
@@ -32,8 +31,6 @@ class BlurAppBar extends StatelessWidget implements PreferredSizeWidget {
   final double? leadingWidth;
   final SystemUiOverlayStyle? systemOverlayStyle;
 
-  static const _blurSigma = 18.0;
-
   @override
   Size get preferredSize =>
       Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0.0));
@@ -51,7 +48,7 @@ class BlurAppBar extends StatelessWidget implements PreferredSizeWidget {
           if (!value) return const SizedBox.shrink();
           return ClipRect(
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
+              filterConfig: appBackdropBlur(),
               child: Container(
                 color: colorScheme.surface.withValues(alpha: 0.6),
               ),

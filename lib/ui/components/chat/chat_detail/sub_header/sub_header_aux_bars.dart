@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_audio_service.dart';
@@ -8,6 +6,7 @@ import 'package:novyse/core/storage/file/playable_uri.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/chat/chat_detail/sub_header/comms/chat_comms_bar.dart';
 import 'package:novyse/ui/components/chat/chat_detail/sub_header/voice/chat_active_voice_bar.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 
 /// Shared voice + comms bars column, each bar self-hides when inactive.
 class SubHeaderAuxBars extends ConsumerWidget {
@@ -41,7 +40,7 @@ class SubHeaderAuxBars extends ConsumerWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filterConfig: appBackdropBlur(),
           child: Container(
             width: double.infinity,
             decoration: BoxDecoration(

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +15,7 @@ import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/chat/sub/create_sub_modal.dart';
 import 'package:novyse/ui/components/chat/sub/vocal_sub_subtitle.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:novyse/ui/components/layout/pane_resizer.dart';
 
@@ -117,7 +117,7 @@ class SubList extends ConsumerWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filterConfig: appBackdropBlur(),
           child: Container(
             width: width,
             decoration: BoxDecoration(

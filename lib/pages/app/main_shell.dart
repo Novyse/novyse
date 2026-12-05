@@ -1,10 +1,9 @@
-import 'dart:ui';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/router/chat_routes.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 import 'package:novyse/ui/components/effects/progressive_opacity_background.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
@@ -410,10 +409,7 @@ class _FloatingTabBar extends StatelessWidget {
         child: ClipRRect(
           borderRadius: barRadius,
           child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: FloatingConsts.tabBarBlurSigma,
-              sigmaY: FloatingConsts.tabBarBlurSigma,
-            ),
+            filterConfig: appBackdropBlur(),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.primary.withValues(

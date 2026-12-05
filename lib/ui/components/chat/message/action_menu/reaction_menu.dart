@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +5,7 @@ import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/emoji/emoji_content.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/emoji/emoji_recents_store.dart';
 import 'package:novyse/ui/components/context_menu/app_context_menu.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
 /// Quick reaction header shown above the message action menu
@@ -50,10 +49,7 @@ class _ReactionMenuState extends ConsumerState<ReactionMenu> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppMenuTokens.borderRadius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: AppMenuTokens.blurSigma,
-          sigmaY: AppMenuTokens.blurSigma,
-        ),
+        filterConfig: appBackdropBlur(),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,

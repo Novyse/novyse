@@ -1,6 +1,5 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 
 /// Shared constants for every floating pill in the app.
 ///
@@ -10,9 +9,6 @@ import 'package:material_ui/material_ui.dart';
 abstract final class FloatingConsts {
   /// Horizontal gap between the floating pills in a bar row.
   static const double pillSpacing = 12.0;
-
-  /// Backdrop blur applied to every pill.
-  static const double blurSigma = 18.0;
 
   /// Fill opacity for the glassy pill surface (pills are borderless;
   /// [borderOpacity] is kept for a future restyle).
@@ -172,9 +168,6 @@ abstract final class FloatingConsts {
     vertical: 8,
   );
 
-  /// Backdrop blur of the bar glass.
-  static const double tabBarBlurSigma = 18.0;
-
   /// Fill / border opacities of the bar glass.
   static const double tabBarSurfaceOpacity = 0.05;
   static const double tabBarBorderOpacity = 0.25;
@@ -267,10 +260,7 @@ class FloatingPill extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: FloatingConsts.blurSigma,
-          sigmaY: FloatingConsts.blurSigma,
-        ),
+        filterConfig: appBackdropBlur(),
         child: Container(
           padding: padding,
           constraints: enforceMinSize

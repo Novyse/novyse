@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
@@ -16,6 +15,7 @@ import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/draft_audio_seek_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/draft_file_chip.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
@@ -144,10 +144,7 @@ class _FilesBarState extends ConsumerState<FilesBar> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(FloatingConsts.centralRadius),
         child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: FloatingConsts.blurSigma,
-            sigmaY: FloatingConsts.blurSigma,
-          ),
+          filterConfig: appBackdropBlur(),
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(

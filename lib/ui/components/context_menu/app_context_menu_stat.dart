@@ -1,7 +1,6 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/ui/components/context_menu/app_context_menu.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
 class AppMenuStat extends StatelessWidget {
@@ -16,10 +15,7 @@ class AppMenuStat extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppMenuTokens.borderRadius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: AppMenuTokens.blurSigma,
-          sigmaY: AppMenuTokens.blurSigma,
-        ),
+        filterConfig: appBackdropBlur(),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
           decoration: BoxDecoration(

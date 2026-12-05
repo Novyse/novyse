@@ -1,7 +1,6 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 
 class ChatDetailFullWidthBar extends StatelessWidget {
   const ChatDetailFullWidthBar({super.key, this.text = 'Testo di prova'});
@@ -14,7 +13,7 @@ class ChatDetailFullWidthBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        filterConfig: appBackdropBlur(),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

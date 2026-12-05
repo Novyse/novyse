@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -12,6 +11,7 @@ import 'package:novyse/core/plugins/plugin_exception.dart';
 import 'package:novyse/core/plugins/ui/plugin_detail_sheet.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/ui/components/effects/app_backdrop_blur.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:novyse/ui/components/responsiveOverlay/responsive_overlay.dart';
 
@@ -542,7 +542,7 @@ class _GlassBadge extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.xsm),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+        filterConfig: appBackdropBlur(),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           color: (color ?? Colors.black).withValues(alpha: 0.4),
