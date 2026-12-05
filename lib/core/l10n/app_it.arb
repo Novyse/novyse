@@ -322,7 +322,6 @@
   "screenShareNoScreensDetected": "Nessuno schermo rilevato",
   "screenShareNoWindowsDetected": "Nessuna finestra rilevata",
   "screenShareNoSourcesDetected": "Nessuno schermo o finestra rilevato",
-  "screenShareIncludeSystemAudio": "Condividi anche l'audio del sistema",
   "screenShareIncludeAudio": "Includi l'audio",
   "screenShareAudioDesktopExcludingSelf": "Tutto il desktop, tranne Novyse",
   "screenShareAudioDesktopIncludingSelf": "Tutto il desktop (include Novyse)",

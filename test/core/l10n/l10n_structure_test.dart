@@ -226,7 +226,6 @@ void main() {
     expect(l10n.screenShareNoScreensDetected, isA<String>());
     expect(l10n.screenShareNoWindowsDetected, isA<String>());
     expect(l10n.screenShareNoSourcesDetected, isA<String>());
-    expect(l10n.screenShareIncludeSystemAudio, isA<String>());
     expect(l10n.screenShareIncludeCursor, isA<String>());
     expect(l10n.screenSharePickSource, isA<String>());
     expect(l10n.screenShareSimulcast, isA<String>());
@@ -1274,7 +1273,6 @@ void main() {
     expect(l10n.screenShareNoScreensDetected, isA<String>());
     expect(l10n.screenShareNoWindowsDetected, isA<String>());
     expect(l10n.screenShareNoSourcesDetected, isA<String>());
-    expect(l10n.screenShareIncludeSystemAudio, isA<String>());
     expect(l10n.screenShareIncludeCursor, isA<String>());
     expect(l10n.screenSharePickSource, isA<String>());
     expect(l10n.screenShareSimulcast, isA<String>());

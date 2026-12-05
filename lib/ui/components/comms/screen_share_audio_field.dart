@@ -8,7 +8,8 @@ class ScreenShareAudioField extends StatelessWidget {
   /// Whether the share carries audio.
   final bool enabled;
 
-  /// What [enabled] would capture: true for a display, false for a window.
+  /// Desktop: true when the checkbox means the whole desktop, false for the
+  /// application of the shared window.
   final bool desktop;
 
   final ScreenShareAudioCapabilities? capabilities;
@@ -25,13 +26,16 @@ class ScreenShareAudioField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final caps = capabilities;
-    // Still loading, or nothing this platform can capture: no checkbox at all.
-    if (caps == null || !caps.available) return const SizedBox.shrink();
+    // Nothing this platform can capture: no checkbox at all. A platform that
+    // has not answered yet keeps it, the hint waits for the answer.
+    if (caps != null && !caps.available) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
 
-    final hint = desktop
+    final hint = caps == null
+        ? null
+        : desktop
         ? (caps.excludesSelf
               ? l10n.screenShareAudioDesktopExcludingSelf
               : l10n.screenShareAudioDesktopIncludingSelf)
@@ -57,7 +61,7 @@ class ScreenShareAudioField extends StatelessWidget {
                   l10n.screenShareIncludeAudio,
                   style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
                 ),
-                if (enabled)
+                if (enabled && hint != null)
                   Text(
                     hint,
                     style: TextStyle(

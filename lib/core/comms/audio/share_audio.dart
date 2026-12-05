@@ -22,6 +22,10 @@ abstract final class ShareAudio {
   /// audio, mobile cannot capture other applications at all.
   static bool get isSupported => isDesktop;
 
+  /// Whether a share can carry audio at all: on the web the browser captures
+  /// it (native WebRTC), everywhere else the SDK does.
+  static bool get isAvailable => isSupported || isWeb;
+
   static const ScreenShareAudioCapabilities _unavailable =
       ScreenShareAudioCapabilities(
     note: 'screen audio is only available on desktop',

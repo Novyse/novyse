@@ -90,17 +90,6 @@ void main() {
     expect(find.text(l10n.screenShareNoWindowsDetected), findsOneWidget);
   });
 
-  testWidgets('the system audio checkbox can be toggled', (tester) async {
-    await _pump(tester);
-
-    final audio = find.byType(Checkbox).first;
-    final before = tester.widget<Checkbox>(audio).value ?? false;
-    await tester.tap(audio);
-    await tester.pump();
-
-    expect(tester.widget<Checkbox>(audio).value, !before);
-  });
-
   testWidgets('the quality callbacks update the draft', (tester) async {
     await _pump(tester);
 

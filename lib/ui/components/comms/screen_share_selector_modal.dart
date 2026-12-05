@@ -129,8 +129,9 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
   DesktopCapturerSource? _selectedSource;
   bool _loading = true;
 
-  // On the web the same flag is the browser's own system-audio request.
-  late bool _includeAudio = ShareAudio.isSupported;
+  // On the web this stays true: Chrome asks for the audio itself, and the
+  // share relays whatever comes back.
+  late bool _includeAudio = ShareAudio.isAvailable;
   ScreenShareAudioCapabilities? _audioCapabilities;
   StreamSubscription<DesktopCapturerSource>? _thumbSub;
 
@@ -373,13 +374,7 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
 
   void _onTypeChanged(ScreenShareType type) {
     if (_selectedType == type) return;
-    setState(() {
-      _selectedType = type;
-      // Only what the checkbox means changes, never the choice itself.
-      if (!ShareAudio.isSupported && type == ScreenShareType.window) {
-        _includeAudio = false;
-      }
-    });
+    setState(() => _selectedType = type);
     _loadSources();
   }
 
@@ -403,8 +398,10 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
       children: [
         if (_custom) _buildCustomPicker(context) else _buildNativeFlow(context),
 
-        // Audio: one checkbox, once there is a source to attach it to.
-        if (ShareAudio.isSupported && _hasSource) ...[
+        // Audio: one checkbox, once there is a source to attach it to. On the
+        // web there is none: the browser asks, and whatever it hands over is
+        // published.
+        if (!kIsWeb && ShareAudio.isAvailable && _hasSource) ...[
           const SizedBox(height: 4),
           ScreenShareAudioField(
             enabled: _includeAudio,
@@ -455,23 +452,6 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
           onSimulcastChanged: (v) => setState(() => _simulcast = v),
         ),
         const SizedBox(height: 12),
-
-        // Web: the browser captures it, so the checkbox is the browser's.
-        if (kIsWeb)
-          Row(
-            children: [
-              Checkbox(
-                value: _includeAudio,
-                onChanged: (val) =>
-                    setState(() => _includeAudio = val ?? false),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                l10n.screenShareIncludeSystemAudio,
-                style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
-              ),
-            ],
-          ),
 
         // Native-picker captures (Wayland portal, web, mobile) always carry the
         // compositor's cursor, so the choice is offered only where the desktop

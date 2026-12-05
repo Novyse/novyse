@@ -105,31 +105,6 @@ abstract final class ScreenShareActions {
 
     if (!result.audioChanged) return;
 
-    if (!ShareAudio.isSupported) {
-      // Web/mobile: the audio arrived with the capture, so the share is
-      // rebuilt only when the toggle actually changed.
-      if (result.audioEnabled == null) return;
-      if (result.audioEnabled!) {
-        final cfg =
-            ref.read(commsProvider).screenShareConfigs[trackSid] ?? current;
-        final id = ref.read(commsProvider).screenShareSourceIds[trackSid];
-        await comms.stopScreenShare(trackSid);
-        if (!context.mounted) return;
-        if (id != null && id.isNotEmpty) {
-          await ref.read(commsProvider.notifier).startScreenShare(
-                sourceId: id,
-                config: cfg,
-                captureScreenAudio: true,
-              );
-        } else {
-          await startShareFlow(context, ref, initial: cfg);
-        }
-      } else {
-        await comms.setScreenShareAudio(trackSid, false);
-      }
-      return;
-    }
-
     final target = result.audioTarget;
     if (target == null) {
       await comms.setScreenShareAudio(trackSid, false);
