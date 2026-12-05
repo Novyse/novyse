@@ -2156,7 +2156,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "61e4ccda5649e88a6a44d1b80c20558eab035f7d"
+      resolved-ref: "813a9630564b767f55c8dfeb8717474de34e9948"
       url: "https://github.com/SamueleOrazioDurante/webview_core.git"
     source: git
     version: "1.1.0"
