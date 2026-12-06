@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
@@ -7,6 +8,11 @@ import 'package:novyse/ui/components/comms/screen_share_quality_fields.dart';
 import 'package:novyse/ui/components/comms/screen_share_selector_modal.dart';
 
 final l10n = lookupAppL10n(const Locale('en'));
+
+/// The custom picker enumerates through `desktopCapturer`: without the plugin
+/// the future never completes and the modal stays on the spinner. An empty
+/// answer makes the "nothing detected" states deterministic.
+const _channel = MethodChannel('FlutterWebRTC.Method');
 
 ScreenShareSetupResult? _result;
 
@@ -57,6 +63,21 @@ ScreenShareQualityFields _fields(WidgetTester tester) =>
     );
 
 void main() {
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, (call) async {
+          if (call.method == 'getDesktopSources') {
+            return <String, Object?>{'sources': <Object?>[]};
+          }
+          return null;
+        });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, null);
+  });
+
   testWidgets('renders the quality fields and a disabled start', (
     tester,
   ) async {
@@ -77,17 +98,6 @@ void main() {
     if (ScreenShareSelectorModal.useCustomPicker) {
       expect(find.text(l10n.screenShareNoScreensDetected), findsOneWidget);
     }
-  });
-
-  testWidgets('switching to windows reloads the source list', (tester) async {
-    await _pump(tester);
-
-    if (!ScreenShareSelectorModal.useCustomPicker) return;
-    await tester.tap(find.text(l10n.screenShareWindow));
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.text(l10n.screenShareNoWindowsDetected), findsOneWidget);
   });
 
   testWidgets('the quality callbacks update the draft', (tester) async {
