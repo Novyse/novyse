@@ -267,4 +267,72 @@ void main() {
     expect(find.byTooltip('Pin'), findsNothing);
     expect(find.text('Alpha'), findsOneWidget);
   });
+
+  testWidgets('a tap while selecting joins the selection instead of opening', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      state: ChatListState(
+        chats: [
+          _chat('c1', 'Alpha'),
+          _chat('c2', 'Beta'),
+        ],
+      ),
+    );
+
+    await tester.longPress(find.text('Alpha'));
+    await tester.pump();
+    await tester.tap(find.text('Beta'));
+    await tester.pump();
+
+    expect(find.text('chat c2'), findsNothing);
+
+    await tester.tap(find.byTooltip('Pin'));
+    await tester.pump();
+
+    expect(_Chats.calls, contains('pin:c1,c2'));
+  });
+
+  testWidgets('a second long press adds another chat to the selection', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      state: ChatListState(
+        chats: [
+          _chat('c1', 'Alpha'),
+          _chat('c2', 'Beta'),
+        ],
+      ),
+    );
+
+    await tester.longPress(find.text('Alpha'));
+    await tester.pump();
+    await tester.longPress(find.text('Beta'));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Pin'));
+    await tester.pump();
+
+    expect(_Chats.calls, contains('pin:c1,c2'));
+  });
+
+  testWidgets('a wide layout opens the chat in the detail panel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await _pump(
+      tester,
+      state: ChatListState(chats: [_chat('c1', 'Alpha')]),
+    );
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('chat c1'), findsOneWidget);
+  });
 }
