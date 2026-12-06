@@ -76,6 +76,7 @@ void main() {
         'input_device',
         'output_device',
         'mute_mic_with_speaker',
+        'noise_suppression',
         'webcam',
         'video_quality',
         'video_fps',

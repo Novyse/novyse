@@ -114,6 +114,7 @@ jobs:
 
       - name: Run Tests
         env:
+          FLUTTER_NATIVE_ASSETS: "false"
           TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
           BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
