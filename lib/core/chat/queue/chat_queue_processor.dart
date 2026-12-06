@@ -25,7 +25,10 @@ class ChatQueueProcessor {
   bool isConnected = true;
   bool _disposed = false;
 
-  ChatQueueProcessor({required this.chatUUID});
+  final S3Adapter s3;
+
+  ChatQueueProcessor({required this.chatUUID, S3Adapter? s3})
+    : s3 = s3 ?? S3Adapter.instance;
 
   bool get isDisposed => _disposed;
   bool get isWaitingRetry => _retryTimer?.isActive ?? false;
@@ -471,7 +474,7 @@ class ChatQueueProcessor {
                     (uri != null
                         ? await FileStorage.instance.getBytes(uri)
                         : null);
-                await S3Adapter.instance.upload(
+                await s3.upload(
                   fileUUID: fileUUID,
                   uploadURL: uploadURL,
                   bytes: fileBytes,
@@ -688,7 +691,7 @@ class ChatQueueProcessor {
               );
             }
 
-            await S3Adapter.instance.upload(
+            await s3.upload(
               fileUUID: fileUUID,
               uploadURL: uploadURL,
               bytes: fileBytes,
@@ -800,7 +803,7 @@ class ChatQueueProcessor {
         (uri != null ? await FileStorage.instance.getBytes(uri) : null);
     if (fileBytes == null) throw Exception('File bytes not available');
 
-    await S3Adapter.instance.upload(
+    await s3.upload(
       fileUUID: fileUUID,
       uploadURL: uploadURL,
       bytes: fileBytes,
@@ -852,7 +855,7 @@ class ChatQueueProcessor {
       }
     }
 
-    final bytes = await S3Adapter.instance.download(
+    final bytes = await s3.download(
       fileUUID: fileUUID,
       downloadURL: downloadURL,
       cancelToken: job.cancelToken,

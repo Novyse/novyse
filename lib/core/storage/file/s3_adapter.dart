@@ -12,7 +12,11 @@ typedef TransferProgressCallback = void Function({
 
 /// S3 upload and download adapter using presigned URLs and Dio.
 class S3Adapter {
-  static final S3Adapter instance = S3Adapter();
+  static final S3Adapter _defaultInstance = S3Adapter();
+
+  static S3Adapter? debugInstance;
+  static S3Adapter get instance => debugInstance ?? _defaultInstance;
+
   static final Map<String, CancelToken> _activeTransfers = {};
   final Dio _dio;
   final FileStorage _storage;
