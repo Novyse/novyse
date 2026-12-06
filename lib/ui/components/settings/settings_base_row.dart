@@ -14,6 +14,7 @@ class SettingsBaseRow extends StatelessWidget {
   final Widget? leading;
   final String title;
   final String? subtitle;
+  final Widget? subtitleWidget;
   final String? errorText;
 
   /// Uses [ColorScheme.error] for icon and title instead of primary/onSurface.
@@ -28,6 +29,7 @@ class SettingsBaseRow extends StatelessWidget {
     this.leading,
     required this.title,
     this.subtitle,
+    this.subtitleWidget,
     this.errorText,
     this.danger = false,
     this.onTap,
@@ -78,7 +80,10 @@ class SettingsBaseRow extends StatelessWidget {
                     color: danger ? colorScheme.error : colorScheme.onSurface,
                   ),
                 ),
-                if (subtitleText != null && subtitleText.isNotEmpty) ...[
+                if (subtitleWidget != null) ...[
+                  const SizedBox(height: 2),
+                  subtitleWidget!,
+                ] else if (subtitleText != null && subtitleText.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
                     subtitleText,

@@ -98,11 +98,33 @@ class _SelectOptionRow extends ConsumerWidget {  final SettingItem item;
         : (ref.watch(settingValueProvider(settingKey)) ?? item.defaultValue);
     final label = context.settingsText(option.label);
     final description = option.description;
+    final link = option.url;
+    final descriptionText = description == null
+        ? null
+        : context.settingsText(description);
+    final hasLink = link != null && link.isNotEmpty;
     return SettingsSelectRow(
       title: label.isEmpty ? option.value : label,
-      subtitle: description == null
-          ? null
-          : context.settingsText(description),
+      subtitle: hasLink ? null : descriptionText,
+      subtitleWidget: hasLink
+          ? TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                alignment: AlignmentDirectional.centerStart,
+              ),
+              onPressed: () => openExternalUrl(link),
+              child: Text(
+                descriptionText ?? link,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  decoration: TextDecoration.underline,
+                  decorationColor: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            )
+          : null,
       selected: current == option.value,
       disabled: option.disabled,
       onTap: () => onPick(),

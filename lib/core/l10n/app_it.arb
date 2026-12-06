@@ -1013,7 +1013,7 @@
   "settingsOptionNoiseReductionLightLabel": "RNNoise",
   "settingsOptionNoiseReductionStrongLabel": "RNNoise (forte)",
   "settingsOptionNoiseReductionHeavyLabel": "DeepFilterNet",
-  "settingsOptionNoiseReductionHeavyUnavailable": "Non ancora disponibile in questa build",
+  "settingsOptionNoiseReductionHeavyUnavailable": "Non disponibile, vedi la guida all'installazione",
   "settingsOptionNoiseReductionOffDescription": "Nessun filtro",
   "settingsOptionNoiseReductionLightDescription": "Consigliato - riduzione buona, CPU trascurabile, nessun ritardo",
   "settingsOptionNoiseReductionStrongDescription": "Più forte sui rumori costanti - stesso costo di RNNoise",

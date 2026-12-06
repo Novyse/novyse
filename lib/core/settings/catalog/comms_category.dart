@@ -9,6 +9,11 @@ import 'package:novyse/core/settings/settings_models.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse_audio/novyse_audio.dart';
 
+/// DeepFilterNet is not part of the shipped build: the guide tells the user how
+/// to install it themselves.
+const deepFilterNetGuideUrl =
+    'https://github.com/Novyse/packages/blob/main/audio-sdk/docs/deepfilternet.md';
+
 /// Comms settings.
 final List<SettingCategory> commsCategory = [
   SettingCategory(
@@ -119,6 +124,9 @@ final List<SettingCategory> commsCategory = [
                     description: NovyseAudio.supports(NoiseNode.heavy)
                         ? (l) => l.settingsOptionNoiseReductionHeavyDescription
                         : (l) => l.settingsOptionNoiseReductionHeavyUnavailable,
+                    url: NovyseAudio.supports(NoiseNode.heavy)
+                        ? null
+                        : deepFilterNetGuideUrl,
                     disabled: !NovyseAudio.supports(NoiseNode.heavy),
                     hidden:
                         !isDesktop && !NovyseAudio.supports(NoiseNode.heavy),

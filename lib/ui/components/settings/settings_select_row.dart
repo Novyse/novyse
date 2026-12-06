@@ -13,6 +13,7 @@ class SettingsSelectRow extends StatelessWidget {
     this.leading,
     required this.title,
     this.subtitle,
+    this.subtitleWidget,
     this.valueText,
     required this.selected,
     required this.onTap,
@@ -23,6 +24,7 @@ class SettingsSelectRow extends StatelessWidget {
   final Widget? leading;
   final String title;
   final String? subtitle;
+  final Widget? subtitleWidget;
   final String? valueText;
   final bool selected;
   final VoidCallback onTap;
@@ -32,13 +34,15 @@ class SettingsSelectRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final text = valueText;
+    final dim = disabled && subtitleWidget == null;
     final content = Opacity(
-      opacity: disabled ? 0.5 : 1.0,
+      opacity: dim ? 0.5 : 1.0,
       child: SettingsBaseRow(
         icon: icon,
         leading: leading,
         title: title,
         subtitle: subtitle ?? text,
+        subtitleWidget: subtitleWidget,
         onTap: disabled ? null : onTap,
         trailing: Container(
           width: 22,
@@ -66,7 +70,6 @@ class SettingsSelectRow extends StatelessWidget {
         ),
       ),
     );
-    if (disabled) return IgnorePointer(child: content);
     return content;
   }
 }

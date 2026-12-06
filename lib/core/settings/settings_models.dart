@@ -110,12 +110,15 @@ class SettingOption {
   final String Function(AppLocalizations)? description;
   final bool disabled;
   final bool hidden;
+  final String? url;
+
   const SettingOption(
     this.value,
     this.label, {
     this.description,
     this.disabled = false,
     this.hidden = false,
+    this.url,
   });
 }
 

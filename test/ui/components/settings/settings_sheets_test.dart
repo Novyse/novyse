@@ -187,6 +187,53 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('a disabled option with a guide shows the link', (tester) async {
+    final item = _item(
+      key: 'test.key',
+      defaultValue: 'a',
+      options: [
+        SettingOption('a', (_) => 'Alpha'),
+        SettingOption(
+          'heavy',
+          (_) => 'Heavy',
+          description: (_) => 'Not available, see the installation guide',
+          url: 'https://example.com/guide',
+          disabled: true,
+        ),
+      ],
+    );
+
+    final harness = await _open(
+      tester,
+      (context, ref) =>
+          showSettingsSelectSheet(context: context, ref: ref, item: item),
+    );
+
+    expect(find.text('Heavy'), findsOneWidget);
+    final link = find.widgetWithText(
+      TextButton,
+      'Not available, see the installation guide',
+    );
+    expect(link, findsOneWidget);
+    expect(tester.widget<TextButton>(link).onPressed, isNotNull);
+
+    // The guide takes the description slot: it must sit right under the title,
+    // not after the row's 15px bottom padding.
+    final gap =
+        tester
+            .getRect(
+              find.text('Not available, see the installation guide'),
+            )
+            .top -
+        tester.getRect(find.text('Heavy')).bottom;
+    expect(gap, lessThanOrEqualTo(4));
+
+    // The row itself stays non-selectable, the guide is its only action.
+    await tester.tap(find.text('Heavy'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(harness.settings.writes, isEmpty);
+  });
+
   testWidgets('select sheet leaves hidden options out', (tester) async {
     final item = _item(
       key: 'test.key',

@@ -1021,7 +1021,7 @@
   "settingsOptionNoiseReductionLightLabel": "RNNoise",
   "settingsOptionNoiseReductionStrongLabel": "RNNoise (strong)",
   "settingsOptionNoiseReductionHeavyLabel": "DeepFilterNet",
-  "settingsOptionNoiseReductionHeavyUnavailable": "Not available in this build yet",
+  "settingsOptionNoiseReductionHeavyUnavailable": "Not available, see the installation guide",
   "settingsOptionNoiseReductionOffDescription": "No filter",
   "settingsOptionNoiseReductionLightDescription": "Recommended - good reduction, negligible CPU, no added delay",
   "settingsOptionNoiseReductionStrongDescription": "Stronger on steady noise - same cost as RNNoise",
