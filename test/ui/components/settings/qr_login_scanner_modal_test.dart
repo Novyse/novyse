@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -8,6 +9,8 @@ import 'package:novyse/ui/components/settings/qr_login_scanner_modal.dart';
 import 'package:novyse_auth/novyse_auth.dart' show AuthResult, JsonMap;
 
 typedef _Auth = Future<AuthResult<JsonMap>> Function(String token);
+
+final l10n = lookupAppL10n(const Locale('en'));
 
 void _detect(WidgetTester tester, String? rawValue) {
   final scanner = tester.widget<MobileScanner>(find.byType(MobileScanner));
@@ -208,5 +211,99 @@ void main() {
     await tester.pump();
 
     expect(calls, 0);
+  });
+
+  group('camera state', () {
+    MobileScannerController controller(WidgetTester tester) =>
+        tester.widget<MobileScanner>(find.byType(MobileScanner)).controller!;
+
+    Future<void> setState(
+      WidgetTester tester, {
+      bool isRunning = true,
+      int? cameras = 2,
+      TorchState torch = TorchState.off,
+      MobileScannerException? error,
+    }) async {
+      controller(tester).value = MobileScannerState(
+        availableCameras: cameras,
+        cameraDirection: CameraFacing.back,
+        cameraLensType: CameraLensType.any,
+        isInitialized: true,
+        isStarting: false,
+        isRunning: isRunning,
+        size: const Size(720, 1280),
+        torchState: torch,
+        zoomScale: 1,
+        deviceOrientation: DeviceOrientation.portraitUp,
+        error: error,
+      );
+      await tester.pump();
+    }
+
+    testWidgets('a running camera shows the scan frame and the hint', (
+      tester,
+    ) async {
+      await _pumpModal(tester);
+      await setState(tester);
+
+      expect(find.text(l10n.qrLoginScannerInstruction), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
+    });
+
+    testWidgets('a stopped camera hides the scan frame', (tester) async {
+      await _pumpModal(tester);
+      await setState(tester, isRunning: false);
+
+      expect(find.text(l10n.qrLoginScannerInstruction), findsNothing);
+    });
+
+    testWidgets('the torch and switch actions are mobile-only', (
+      tester,
+    ) async {
+      await _pumpModal(tester);
+      await setState(tester, torch: TorchState.on);
+
+      // On desktop the header has no camera actions at all.
+      expect(find.byTooltip(l10n.qrLoginScannerTorchOn), findsNothing);
+      expect(find.byTooltip(l10n.qrLoginScannerTorchOff), findsNothing);
+      expect(find.byTooltip(l10n.qrLoginScannerSwitchCamera), findsNothing);
+      expect(find.byType(QrLoginScannerModal), findsOneWidget);
+    });
+
+    testWidgets('a camera error shows the generic error card', (tester) async {
+      await _pumpModal(tester);
+      await setState(
+        tester,
+        isRunning: false,
+        error: const MobileScannerException(
+          errorCode: MobileScannerErrorCode.genericError,
+        ),
+      );
+
+      expect(find.text(l10n.qrLoginScannerCameraErrorTitle), findsOneWidget);
+      expect(find.text(l10n.qrLoginScannerCameraErrorMessage), findsOneWidget);
+    });
+
+    testWidgets('a denied permission shows the permission card', (
+      tester,
+    ) async {
+      await _pumpModal(tester);
+      await setState(
+        tester,
+        isRunning: false,
+        error: const MobileScannerException(
+          errorCode: MobileScannerErrorCode.permissionDenied,
+        ),
+      );
+
+      expect(
+        find.text(l10n.qrLoginScannerCameraPermissionTitle),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.qrLoginScannerCameraPermissionMessage),
+        findsOneWidget,
+      );
+    });
   });
 }
