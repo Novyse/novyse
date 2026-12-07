@@ -150,15 +150,6 @@ cat > "$TMP/app.yml" <<'YAML'
       RUSTUP_HOME: /var/lib/rustup
       CARGO_NET_OFFLINE: 'true'
   build-commands:
-  - mkdir -p .pub-cache/git/cache
-  - git clone --mirror .pub-cache/git/packages-__PACKAGES_COMMIT__
-    .pub-cache/git/cache/packages-b342751d12bf48476b832db27399ed42cd2b5cae
-  - git -C .pub-cache/git/cache/packages-b342751d12bf48476b832db27399ed42cd2b5cae
-    remote set-url origin https://github.com/Novyse/packages.git
-  - git clone --mirror .pub-cache/git/webview_core-__WEBVIEW_COMMIT__
-    .pub-cache/git/cache/webview_core-__WEBVIEW_CACHE_HASH__
-  - git -C .pub-cache/git/cache/webview_core-__WEBVIEW_CACHE_HASH__
-    remote set-url origin __WEBVIEW_URL__
   - mkdir -p /app/bin
   - printf '%s\n' '#!/bin/sh' 'export RUSTUP_HOME=/var/lib/rustup' 'export CARGO_HOME=/run/build/novyse/cargo'
     'export CARGO_NET_OFFLINE=true' 'export RUSTUP_TOOLCHAIN=__RUST_VERSION__' 'if [ "$1" =
@@ -203,14 +194,6 @@ cat > "$TMP/app.yml" <<'YAML'
     dest-filename: livekit-ffi.zip
   - type: dir
     path: app
-  - type: git
-    url: https://github.com/Novyse/packages.git
-    commit: __PACKAGES_COMMIT__
-    dest: .pub-cache/git/packages-__PACKAGES_COMMIT__
-  - type: git
-    url: __WEBVIEW_URL__
-    commit: __WEBVIEW_COMMIT__
-    dest: .pub-cache/git/webview_core-__WEBVIEW_COMMIT__
 YAML
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
@@ -248,39 +231,79 @@ FLUTTER_OPAQUE_REF="$(awk '
   echo "ERROR: cannot resolve Rust package versions from pubspec.lock" >&2
   exit 1
 }
-sed -i "s/__PACKAGES_COMMIT__/$FLUTTER_OPAQUE_REF/g" "$TMP/app.yml"
-
-WEBVIEW_SOURCE="$(awk '
-  /^  webview_core:/ { found=1; next }
-  found && /^  [^ ]/ { exit }
-  found && /^    source:/ { gsub(/"/, "", $2); print $2; exit }
+GIT_DEPS="$(awk '
+  /^  [A-Za-z0-9_]+:$/ { name=$1; sub(/:$/, "", name); url=""; ref=""; next }
+  /^      url:/ { gsub(/"/, "", $2); url=$2; next }
+  /^      resolved-ref:/ { gsub(/"/, "", $2); ref=$2; next }
+  /^    version:/ {
+    if (name != "" && url != "" && ref != "") print name "\t" url "\t" ref
+    name = ""; url = ""; ref = ""
+  }
 ' pubspec.lock)"
-if [[ "$WEBVIEW_SOURCE" == "git" ]]; then
-  WEBVIEW_URL="$(awk '
-    /^  webview_core:/ { found=1; next }
-    found && /^  [^ ]/ { exit }
-    found && /^      url:/ { gsub(/"/, "", $2); print $2; exit }
-  ' pubspec.lock)"
-  WEBVIEW_COMMIT="$(awk '
-    /^  webview_core:/ { found=1; next }
-    found && /^  [^ ]/ { exit }
-    found && /^      resolved-ref:/ { gsub(/"/, "", $2); print $2; exit }
-  ' pubspec.lock)"
-  [[ -n "$WEBVIEW_URL" && -n "$WEBVIEW_COMMIT" ]] || {
-    echo "ERROR: cannot read webview_core Git source from pubspec.lock" >&2
+[[ -n "$GIT_DEPS" ]] || { echo "ERROR: no Git dependency found in pubspec.lock" >&2; exit 1; }
+
+mkdir -p "$TMP/cache/pub-git-mirrors"
+declare -A GIT_MIRROR_SEEN=()
+GIT_SOURCE_ROWS=""
+while IFS=$'\t' read -r dep_name dep_url dep_ref; do
+  [[ -n "$dep_name" ]] || continue
+  dep_root="$(jq -r --arg n "$dep_name" \
+    '.packages[] | select(.name == $n) | .rootUri' .dart_tool/package_config.json)"
+  [[ -n "$dep_root" && "$dep_root" != "null" ]] || {
+    echo "ERROR: $dep_name is missing from .dart_tool/package_config.json" >&2
     exit 1
   }
-  WEBVIEW_CACHE_HASH="$(printf '%s' "$WEBVIEW_URL" | sha1sum | awk '{print $1}')"
-  sed -i "s|__WEBVIEW_URL__|$WEBVIEW_URL|g; \
-          s/__WEBVIEW_COMMIT__/$WEBVIEW_COMMIT/g; \
-          s/__WEBVIEW_CACHE_HASH__/$WEBVIEW_CACHE_HASH/g" "$TMP/app.yml"
-else
-  sed -i '/# __WEBVIEW_BEGIN__/,/# __WEBVIEW_END__/d' "$TMP/app.yml"
-fi
+  dep_dest="${dep_root#*/git/}"
+  dep_dest="${dep_dest%%/*}"
+  [[ -n "$dep_dest" ]] || {
+    echo "ERROR: cannot resolve the Git checkout directory of $dep_name" >&2
+    exit 1
+  }
+  dep_priority=1
+  if [[ "$dep_url" == "https://github.com/Novyse/packages.git" && "$dep_ref" == "$FLUTTER_OPAQUE_REF" ]]; then
+    dep_priority=0
+  fi
+  GIT_SOURCE_ROWS+="$dep_priority"$'\t'"$dep_url"$'\t'"$dep_ref"$'\t'"$dep_dest"$'\n'
 
+  mirror_name="${dep_url%.git}"
+  mirror_name="${mirror_name##*/}"
+  mirror_hash="$(printf '%s' "$dep_url" | sha1sum | awk '{print $1}')"
+  if [[ -z "${GIT_MIRROR_SEEN[$dep_url]:-}" ]]; then
+    mirror_src="$PUB_CACHE_DIR/git/cache/$mirror_name-$mirror_hash"
+    [[ -d "$mirror_src" ]] || {
+      echo "ERROR: missing pub Git mirror $mirror_src (run flutter pub get first)" >&2
+      exit 1
+    }
+    cp -a "$mirror_src" "$TMP/cache/pub-git-mirrors/"
+    GIT_MIRROR_SEEN[$dep_url]=1
+  fi
+done <<< "$GIT_DEPS"
+
+cat >> "$TMP/app.yml" <<YAML
+  - type: dir
+    path: cache/pub-git-mirrors
+    dest: .pub-cache/git/cache
+YAML
+while IFS=$'\t' read -r dep_priority dep_url dep_ref dep_dest; do
+  [[ -n "$dep_url" ]] || continue
+  cat >> "$TMP/app.yml" <<YAML
+  - type: git
+    url: $dep_url
+    commit: $dep_ref
+    dest: .pub-cache/git/$dep_dest
+YAML
+done < <(printf '%s' "$GIT_SOURCE_ROWS" | awk -F'\t' '!seen[$2 FS $3 FS $4]++' | sort -s -t$'\t' -k1,1n)
+
+AUDIO_REF="$(awk '
+  $0 == "  novyse_audio:" { found=1; next }
+  found && /resolved-ref:/ { gsub(/"/, "", $2); print $2; exit }
+' pubspec.lock)"
+[[ -n "$AUDIO_REF" ]] || { echo "ERROR: cannot read novyse_audio commit" >&2; exit 1; }
 SN_DIR="$PUB_CACHE_DIR/hosted/pub.dev/super_native_extensions-$SN_VERSION"
 FO_DIR="$PUB_CACHE_DIR/git/packages-$FLUTTER_OPAQUE_REF/auth-sdk/flutter/flutter_opaque"
+AUDIO_DIR="$PUB_CACHE_DIR/git/packages-$AUDIO_REF/audio-sdk/rust"
 for f in "$SN_DIR/rust/Cargo.lock" "$FO_DIR/rust/Cargo.lock" \
+         "$AUDIO_DIR/Cargo.lock" \
          "$FO_DIR/rust_builder/cargokit/build_tool/pubspec.lock"; do
   [[ -f "$f" ]] || {
     echo "ERROR: missing $f (run flutter pub get first)" >&2
@@ -289,6 +312,7 @@ for f in "$SN_DIR/rust/Cargo.lock" "$FO_DIR/rust/Cargo.lock" \
 done
 cp "$SN_DIR/rust/Cargo.lock" "$TMP/cache/super_native_extensions.Cargo.lock"
 cp "$FO_DIR/rust/Cargo.lock" "$TMP/cache/flutter_opaque.Cargo.lock"
+cp "$AUDIO_DIR/Cargo.lock" "$TMP/cache/novyse_audio.Cargo.lock"
 cp "$FO_DIR/rust_builder/cargokit/build_tool/pubspec.lock" \
    "$TMP/cache/flutter_opaque-cargokit-build_tool.lock"
 
@@ -297,12 +321,12 @@ RUST_VERSION="$(awk -F= '/^channel/{gsub(/[" \t]/,"",$2); print $2; exit}' "$SN_
 [[ -n "$RUST_VERSION" ]] || { echo "ERROR: cannot read Rust toolchain channel" >&2; exit 1; }
 sed -i "s/__RUST_VERSION__/$RUST_VERSION/g" "$TMP/app.yml"
 
-FW_VERSION="$(awk '
-  $0 == "  flutter_webrtc:" { found=1; next }
-  found && /^    version:/ { gsub(/"/, "", $2); print $2; exit }
-' pubspec.lock)"
-[[ -n "$FW_VERSION" ]] || { echo "ERROR: cannot read flutter_webrtc version" >&2; exit 1; }
-FW_DIR="$PUB_CACHE_DIR/hosted/pub.dev/flutter_webrtc-$FW_VERSION"
+FW_DIR="$(jq -r '.packages[] | select(.name == "flutter_webrtc") | .rootUri' \
+  .dart_tool/package_config.json | sed 's|^file://||')"
+[[ -n "$FW_DIR" ]] || {
+  echo "ERROR: flutter_webrtc is not in .dart_tool/package_config.json" >&2
+  exit 1
+}
 LIBWEBRTC_INI="$FW_DIR/third_party/libwebrtc_version.ini"
 [[ -f "$LIBWEBRTC_INI" ]] || { echo "ERROR: missing $LIBWEBRTC_INI" >&2; exit 1; }
 LIBWEBRTC_VERSION="$(awk -F= '/^binary_version/{gsub(/[ \t]/,"",$2); print $2}' "$LIBWEBRTC_INI")"
@@ -315,6 +339,25 @@ SHA_ARM64="$(curl -fsSL "$LIBWEBRTC_BASE/$LIBWEBRTC_VERSION/libwebrtc-linux-arm6
 [[ "$SHA_X64" =~ ^[0-9a-f]{64}$ && "$SHA_ARM64" =~ ^[0-9a-f]{64}$ ]] || {
   echo "ERROR: cannot fetch libwebrtc checksums" >&2; exit 1;
 }
+
+FW_REL="${FW_DIR%/}"
+FW_REL="${FW_REL#$PUB_CACHE_DIR/}"
+cat >> "$TMP/app.yml" <<YAML
+  - type: file
+    only-arches:
+      - x86_64
+    url: $LIBWEBRTC_BASE/$LIBWEBRTC_VERSION/libwebrtc-linux-x64-release.zip
+    sha256: $SHA_X64
+    dest: .pub-cache/$FW_REL/third_party/downloads
+    dest-filename: libwebrtc-linux-x64-release.zip
+  - type: file
+    only-arches:
+      - aarch64
+    url: $LIBWEBRTC_BASE/$LIBWEBRTC_VERSION/libwebrtc-linux-arm64-release.zip
+    sha256: $SHA_ARM64
+    dest: .pub-cache/$FW_REL/third_party/downloads
+    dest-filename: libwebrtc-linux-arm64-release.zip
+YAML
 
 LK_VERSION="$(awk '
   $0 == "  livekit_ffi:" { found=1; next }
@@ -387,24 +430,6 @@ foreign-deps:
     "$SN_VERSION":
       manifest:
         sources: []
-  flutter_webrtc:
-    "$FW_VERSION":
-      manifest:
-        sources:
-          - type: file
-            only-arches:
-              - x86_64
-            url: $LIBWEBRTC_BASE/$LIBWEBRTC_VERSION/libwebrtc-linux-x64-release.zip
-            sha256: $SHA_X64
-            dest: \$PUB_DEV/third_party/downloads
-            dest-filename: libwebrtc-linux-x64-release.zip
-          - type: file
-            only-arches:
-              - aarch64
-            url: $LIBWEBRTC_BASE/$LIBWEBRTC_VERSION/libwebrtc-linux-arm64-release.zip
-            sha256: $SHA_ARM64
-            dest: \$PUB_DEV/third_party/downloads
-            dest-filename: libwebrtc-linux-arm64-release.zip
 YAML
 
 # Scaffold the template with flutpak init, then patch only the necessary parts.
@@ -489,7 +514,7 @@ mv "$SDK_JSON.tmp" "$SDK_JSON"
 cp "$SDK_JSON" "$TMP/"
 
 # Cargo sources (includes the Git-sourced mime_guess crate).
-LOCKS="$TMP/cache/super_native_extensions.Cargo.lock,$TMP/cache/flutter_opaque.Cargo.lock"
+LOCKS="$TMP/cache/super_native_extensions.Cargo.lock,$TMP/cache/flutter_opaque.Cargo.lock,$TMP/cache/novyse_audio.Cargo.lock"
 if command -v uv >/dev/null 2>&1; then
   uv run --with tomlkit python "$CARGO_GENERATOR" "$LOCKS" \
     -o "$TMP/cargo-sources.json"
