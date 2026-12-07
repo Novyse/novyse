@@ -11,9 +11,15 @@ plugins {
 val globalConfigFile = rootProject.file("../lib/core/config/global.dart")
 val globalConfigText = if (globalConfigFile.exists()) globalConfigFile.readText().replace("\r", " ").replace("\n", " ") else ""
 
-fun getBranchFromGlobalConfig(): String {
-    val match = Regex("""const\s+String\s+branch\s*=\s*['"]([^'"]+)['"]""").find(globalConfigText)
-    return match?.groupValues?.get(1) ?: "development"
+fun resolveBranch(): String {
+    val value = System.getenv("APP_BRANCH")?.trim().orEmpty()
+    return when (value) {
+        "production", "development" -> value
+        "" -> "development"
+        else -> throw GradleException(
+            "APP_BRANCH='$value' is not valid. Expected: development production",
+        )
+    }
 }
 
 fun getAppVersionFromGlobalConfig(): String {
@@ -34,7 +40,7 @@ fun getMetadataFromGlobalConfig(varName: String, branch: String): String {
     return simple?.groupValues?.get(1) ?: ""
 }
 
-val currentBranch = getBranchFromGlobalConfig()
+val currentBranch = resolveBranch()
 val currentAppVersion = getAppVersionFromGlobalConfig()
 val currentAppName = getMetadataFromGlobalConfig("appName", currentBranch)
 val currentAppDescription = getMetadataFromGlobalConfig("appDescription", currentBranch)
