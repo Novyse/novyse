@@ -35,6 +35,7 @@ class MessageQuickActionsOverlay extends StatefulWidget {
 class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
     with SingleTickerProviderStateMixin {
   final _portal = OverlayPortalController();
+  final _link = LayerLink();
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 150),
@@ -48,13 +49,11 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
   var _overBubble = false;
   var _overActions = false;
   var _shown = false;
-  var _alive = false;
 
   @override
   void initState() {
     super.initState();
     _controller.addStatusListener(_onStatus);
-    _portal.show();
   }
 
   @override
@@ -82,13 +81,12 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
   void _applyShown() {
     final show = widget.enabled && (_overBubble || _overActions);
     if (show == _shown) return;
-    setState(() {
-      _shown = show;
-      if (show) _alive = true;
-    });
     if (show) {
+      if (!_portal.isShowing) _portal.show();
+      setState(() => _shown = true);
       _controller.forward();
     } else {
+      setState(() => _shown = false);
       _controller.reverse();
     }
   }
@@ -97,49 +95,50 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
     if (status != AnimationStatus.dismissed || _shown) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _shown) return;
-      setState(() => _alive = false);
+      _portal.hide();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return OverlayPortal.overlayChildLayoutBuilder(
+    return OverlayPortal(
       controller: _portal,
-      overlayChildBuilder: (context, info) {
-        if (!_alive) return const SizedBox.shrink();
-        final origin = MatrixUtils.transformPoint(
-          info.childPaintTransform,
-          Offset.zero,
-        );
-        final corner = widget.isSender
-            ? origin
-            : origin + Offset(info.childSize.width, 0);
-        return Positioned(
-          left: corner.dx,
-          top: corner.dy,
-          child: FractionalTranslation(
-            translation: Offset(
-              widget.isSender ? -_buttonOverlap : -1 + _buttonOverlap,
-              -_buttonLift,
-            ),
-            child: IgnorePointer(
-              ignoring: !_shown,
-              child: FadeTransition(
-                opacity: _opacity,
-                child: MouseRegion(
-                  onEnter: (_) => _setHover(actions: true),
-                  onExit: (_) => _setHover(actions: false),
-                  child: _QuickActionButtons(message: widget.message),
+      overlayChildBuilder: (context) {
+        final anchor = widget.isSender
+            ? Alignment.topLeft
+            : Alignment.topRight;
+        return Stack(
+          children: [
+            CompositedTransformFollower(
+              link: _link,
+              showWhenUnlinked: false,
+              targetAnchor: anchor,
+              followerAnchor: anchor,
+              child: FractionalTranslation(
+                translation: Offset(
+                  widget.isSender ? -_buttonOverlap : _buttonOverlap,
+                  -_buttonLift,
+                ),
+                child: IgnorePointer(
+                  ignoring: !_shown,
+                  child: FadeTransition(
+                    opacity: _opacity,
+                    child: MouseRegion(
+                      onEnter: (_) => _setHover(actions: true),
+                      onExit: (_) => _setHover(actions: false),
+                      child: _QuickActionButtons(message: widget.message),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         );
       },
       child: MouseRegion(
         onEnter: (_) => _setHover(bubble: true),
         onExit: (_) => _setHover(bubble: false),
-        child: widget.child,
+        child: CompositedTransformTarget(link: _link, child: widget.child),
       ),
     );
   }
