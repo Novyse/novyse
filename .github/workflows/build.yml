@@ -50,6 +50,24 @@ jobs:
           channel: "stable"
           cache: true
 
+      # novyse_audio compiles its Rust crate for every Android ABI from Gradle.
+      - name: Setup Rust toolchain
+        shell: bash
+        run: |
+          set -e
+          rustup toolchain install stable --profile minimal \
+            --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          rustup default stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: android-cargo-${{ hashFiles('pubspec.lock') }}
+          restore-keys: android-cargo-
+
       - name: Build Android
         env:
           GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON }}
