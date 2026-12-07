@@ -18,7 +18,7 @@ import 'package:novyse/core/notifications/fcm_service.dart';
 import 'package:novyse/core/notifications/notification_binder.dart';
 import 'package:novyse/core/notifications/notification_manager.dart';
 import 'package:novyse/core/share/share_intent_binder.dart';
-import 'package:novyse/core/shortcuts/app_shortcuts_wrapper.dart';
+import 'package:novyse/core/shortcuts/shortcuts_binder.dart';
 import 'package:novyse/core/updater/app_updater.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_recents_store.dart';
 import 'package:novyse/ui/components/window/desktop_tray_controller.dart';
@@ -128,7 +128,7 @@ class MyApp extends ConsumerWidget {
             child: ShareIntentBinder(
               child: AppIconBinder(
                 child: DesktopWindowFrame(
-                  child: AppShortcutsWrapper(
+                  child: ShortcutsBinder(
                     child: child ?? const SizedBox.shrink(),
                   ),
                 ),

@@ -1,0 +1,119 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:nativeapi/nativeapi.dart';
+import 'package:novyse/core/shortcuts/shortcuts.dart';
+import 'package:novyse/core/utils/platform.dart';
+
+/// Registers [ShortcutKind.system] shortcuts via nativeapi.
+abstract final class ShortcutsService {
+  static final Map<int, ShortcutDefinition> _byNativeId = {};
+  static final List<Shortcut> _handles = [];
+  static int? _listenerId;
+  static Map<ShortcutActionId, VoidCallback> _actions = {};
+  static bool _started = false;
+
+  static bool get isSupported {
+    if (kIsWeb || !isDesktop) return false;
+    try {
+      if (Platform.environment.containsKey('FLUTTER_TEST')) return false;
+    } catch (_) {}
+    try {
+      return ShortcutManager.instance.isSupported();
+    } catch (e) {
+      debugPrint('[Shortcuts] isSupported failed: $e');
+      return false;
+    }
+  }
+
+  static Future<void> start({
+    required Map<ShortcutActionId, VoidCallback> actions,
+  }) async {
+    _actions = Map.unmodifiable(actions);
+    if (_started) return;
+    if (!isSupported) return;
+
+    try {
+      const manager = ShortcutManager.instance;
+      _listenerId = manager.addListener(_onShortcutEvent);
+
+      for (final definition in ShortcutsCatalog.byKind(ShortcutKind.system)) {
+        _register(definition);
+      }
+      _started = true;
+    } catch (e) {
+      debugPrint('[Shortcuts] start failed: $e');
+      await stop();
+    }
+  }
+
+  static Future<void> stop() async {
+    _actions = {};
+    try {
+      for (final handle in _handles) {
+        try {
+          ShortcutManager.instance.unregisterWithId(handle.id);
+          handle.dispose();
+        } catch (e) {
+          debugPrint('[Shortcuts] unregister failed: $e');
+        }
+      }
+    } finally {
+      _handles.clear();
+      _byNativeId.clear();
+      _removeListener();
+      _started = false;
+    }
+  }
+
+  static void _register(ShortcutDefinition definition) {
+    const manager = ShortcutManager.instance;
+    final accelerator = ShortcutsCatalog.toNativeAccelerator(
+      definition.accelerator,
+    );
+    final handle = manager.registerWithOptions(
+      ShortcutOptions(
+        accelerator: accelerator,
+        description: definition.description,
+        scope: ShortcutScope.global,
+        enabled: true,
+      ),
+    );
+    if (handle == null) {
+      debugPrint(
+        '[Shortcuts] Failed to register ${definition.id} ($accelerator)',
+      );
+      return;
+    }
+    _handles.add(handle);
+    _byNativeId[handle.id] = definition;
+    debugPrint('[Shortcuts] Registered ${definition.id} → $accelerator');
+  }
+
+  static void _removeListener() {
+    final id = _listenerId;
+    if (id == null) return;
+    try {
+      ShortcutManager.instance.removeListener(id);
+    } catch (e) {
+      debugPrint('[Shortcuts] removeListener failed: $e');
+    }
+    _listenerId = null;
+  }
+
+  static Future<void> _onShortcutEvent(ShortcutEvent event) async {
+    if (event is! ShortcutActivatedEvent) return;
+    final definition = _byNativeId[event.shortcutId];
+    if (definition == null) return;
+    final callback = _actions[definition.action];
+    if (callback == null) {
+      debugPrint('[Shortcuts] No action handler for ${definition.action}');
+      return;
+    }
+    try {
+      callback();
+    } catch (e) {
+      debugPrint('[Shortcuts] action ${definition.action} failed: $e');
+    }
+  }
+}

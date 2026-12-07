@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:novyse/core/chat/message_file.dart';
+import 'package:novyse/core/shortcuts/shortcuts.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
 import 'package:novyse/core/stores/message_store.dart';
@@ -152,14 +152,14 @@ class _ChatMediaViewerPageState extends ConsumerState<ChatMediaViewerPage> {
     final wide = MediaQuery.sizeOf(context).width >= 720;
 
     return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-            _go(-1, items.length),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-            _go(1, items.length),
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).maybePop(),
-      },
+      bindings: ShortcutsCatalog.contextBindings(
+        ShortcutContextId.mediaViewer,
+        actions: {
+          ShortcutActionId.mediaPrevious: () => _go(-1, items.length),
+          ShortcutActionId.mediaNext: () => _go(1, items.length),
+          ShortcutActionId.mediaClose: () => Navigator.of(context).maybePop(),
+        },
+      ),
       child: Focus(
         autofocus: true,
         child: Scaffold(

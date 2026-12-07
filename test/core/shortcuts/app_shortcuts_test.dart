@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/shortcuts/app_shortcuts.dart';
-import 'package:novyse/core/shortcuts/app_shortcuts_wrapper.dart';
+import 'package:novyse/core/shortcuts/shortcuts.dart';
+import 'package:novyse/core/shortcuts/shortcuts_binder.dart';
 import 'package:novyse/ui/components/window/desktop_window_controller.dart';
 
 void main() {
@@ -11,7 +11,7 @@ void main() {
     AppShortcuts.debugOnCloseApp = null;
   });
 
-  group('AppShortcuts and AppShortcutsWrapper', () {
+  group('AppShortcuts and ShortcutsBinder', () {
     testWidgets('Ctrl + W triggers close action', (tester) async {
       var closeCalled = false;
       AppShortcuts.debugOnCloseApp = () {
@@ -25,7 +25,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: const MaterialApp(
-            home: AppShortcutsWrapper(
+            home: ShortcutsBinder(
               child: Scaffold(
                 body: Center(child: Text('Novyse Content')),
               ),
@@ -35,7 +35,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Send Ctrl + W
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -44,7 +43,9 @@ void main() {
       expect(closeCalled, isTrue);
     });
 
-    testWidgets('Cmd + W (Meta + W) triggers close action on macOS', (tester) async {
+    testWidgets('Cmd + W (Meta + W) triggers close action on macOS', (
+      tester,
+    ) async {
       var closeCalled = false;
       AppShortcuts.debugOnCloseApp = () {
         closeCalled = true;
@@ -57,7 +58,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: const MaterialApp(
-            home: AppShortcutsWrapper(
+            home: ShortcutsBinder(
               child: Scaffold(
                 body: Center(child: Text('Novyse Content')),
               ),
@@ -67,7 +68,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Send Meta + W
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
@@ -76,7 +76,9 @@ void main() {
       expect(closeCalled, isTrue);
     });
 
-    testWidgets('Ctrl + W works even when a TextField is focused', (tester) async {
+    testWidgets('Ctrl + W works even when a TextField is focused', (
+      tester,
+    ) async {
       var closeCalled = false;
       AppShortcuts.debugOnCloseApp = () {
         closeCalled = true;
@@ -92,7 +94,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
-            home: AppShortcutsWrapper(
+            home: ShortcutsBinder(
               child: Scaffold(
                 body: TextField(
                   controller: controller,
@@ -105,10 +107,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify TextField has focus
       expect(find.byType(TextField), findsOneWidget);
 
-      // Send Ctrl + W while textfield is focused
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -123,7 +123,6 @@ void main() {
 
       DesktopWindowController.closeToTray = false;
       AppShortcuts.closeWithContainer(container);
-      // closeToTray defaults to true from setting or controller
       expect(DesktopWindowController.closeToTray, isTrue);
     });
   });

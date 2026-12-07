@@ -4,18 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_action_methods.dart';
 import 'package:novyse/core/router/chat_routes.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
+import 'package:novyse/core/shortcuts/shortcuts.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
 
-/// Handles keyboard shortcuts for the chat message input.
+/// Chat composer / chat-detail keyboard handling.
 ///
-/// Supported shortcuts:
-/// - `Enter`: Sends message (when `chat.sendWithEnter` is true) or inserts newline (when false).
-/// - `Shift + Enter`: Inserts newline.
-/// - `Arrow Up`: When input is empty, initiates edit of the user's latest message
-///   or reply to the conversation's latest message if sent by someone else.
-/// - `Escape`: Cancels ongoing message editing or clears active message replies.
+/// Key bindings come from [ShortcutsCatalog] (`ShortcutContextId.chat`);
+/// this class only owns the domain side-effects.
 abstract final class ChatKeyboardHandler {
   /// Inserts a newline character at the current selection or end of text,
   /// updating the controller and synchronizing with the chat draft store.
@@ -67,53 +64,27 @@ abstract final class ChatKeyboardHandler {
       return KeyEventResult.ignored;
     }
 
-    final logicalKey = event.logicalKey;
-    final isEnter = logicalKey == LogicalKeyboardKey.enter ||
-        logicalKey == LogicalKeyboardKey.numpadEnter;
-    final isArrowUp = logicalKey == LogicalKeyboardKey.arrowUp;
-    final isEscape = logicalKey == LogicalKeyboardKey.escape;
-
-    if (!isEnter && !isArrowUp && !isEscape) {
-      return KeyEventResult.ignored;
-    }
-
-    final isControlOrMeta = HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed;
-    final isShift = HardwareKeyboard.instance.isShiftPressed;
-    final isAlt = HardwareKeyboard.instance.isAltPressed;
-
-    if (isAlt) {
-      return KeyEventResult.ignored;
-    }
-
-    // 1. Enter and Shift+Enter shortcuts
-    if (isEnter) {
-      if (isControlOrMeta) {
-        return KeyEventResult.ignored;
-      }
-
+    if (ShortcutsCatalog.matches(event, ShortcutActionId.chatSend)) {
       final sendWithEnter =
           ref.read(settingValueProvider('chat.sendWithEnter')) as bool? ?? true;
 
       if (sendWithEnter) {
-        if (!isShift) {
-          if (isKeyDown) {
-            onSendMessage();
-          }
-          return KeyEventResult.handled;
-        } else {
-          insertNewline(textController, ref, chatUUID);
-          return KeyEventResult.handled;
+        if (isKeyDown) {
+          onSendMessage();
         }
-      } else {
-        insertNewline(textController, ref, chatUUID);
         return KeyEventResult.handled;
       }
+      insertNewline(textController, ref, chatUUID);
+      return KeyEventResult.handled;
     }
 
-    // 2. Arrow Up: edit latest message if mine, or reply to latest message if from someone else
-    if (isArrowUp) {
-      if (isControlOrMeta || isShift || textController.text.isNotEmpty || !isKeyDown) {
+    if (ShortcutsCatalog.matches(event, ShortcutActionId.chatNewline)) {
+      insertNewline(textController, ref, chatUUID);
+      return KeyEventResult.handled;
+    }
+
+    if (ShortcutsCatalog.matches(event, ShortcutActionId.chatEditOrReply)) {
+      if (!isKeyDown || textController.text.isNotEmpty) {
         return KeyEventResult.ignored;
       }
 
@@ -160,9 +131,8 @@ abstract final class ChatKeyboardHandler {
       return KeyEventResult.handled;
     }
 
-    // 3. Escape: cancel editing or clear reply
-    if (isEscape) {
-      if (isControlOrMeta || isShift || !isKeyDown) {
+    if (ShortcutsCatalog.matches(event, ShortcutActionId.chatCancel)) {
+      if (!isKeyDown) {
         return KeyEventResult.ignored;
       }
 
