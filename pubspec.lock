@@ -1172,7 +1172,7 @@ packages:
     description:
       path: "audio-sdk/flutter"
       ref: main
-      resolved-ref: "6fa0c22ff4ec7aec0d085eb6f6d2402b55544fe7"
+      resolved-ref: a4e4abd2bc914648970b98e33898f2379302363d
       url: "https://github.com/Novyse/packages.git"
     source: git
     version: "0.2.0"
