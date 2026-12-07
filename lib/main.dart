@@ -24,6 +24,8 @@ import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_recents_store.dart'
 import 'package:novyse/ui/components/window/desktop_tray_controller.dart';
 import 'package:novyse/ui/components/window/desktop_window_controller.dart';
 import 'package:novyse/ui/components/window/desktop_window_frame.dart';
+import 'package:novyse_audio/novyse_audio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_linux/path_provider_linux.dart';
 import 'package:path_provider_windows/path_provider_windows.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,6 +66,9 @@ void main(List<String> args) async {
       PathProviderWindows.registerWith();
       SharedPreferencesWindows.registerWith();
     }
+    await NovyseAudio.useDataDirectory(
+      (await getApplicationSupportDirectory()).path,
+    );
   }
   await initializeDateFormatting();
   await ChatAudioBackground.init();

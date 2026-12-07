@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/config/global.dart';
 import 'package:novyse/core/plugins/bridge/app_sdk_js.dart';
 import 'package:novyse/core/plugins/models/frame_origins.dart';
 import 'package:novyse/core/plugins/models/plugin_entry.dart';
@@ -253,7 +254,8 @@ class PluginCache {
   ///
   /// On Linux the platform plugin asks the desktop session for the identifier
   /// of the application, which can block on a session that never answers: the
-  /// XDG data directory is the same place and it is read from the environment.
+  /// XDG data directory is the same place, so it is read from the environment
+  /// and [desktopId] is appended here.
   Future<Directory> _supportDirectory() async {
     if (Platform.isLinux) {
       final dataHome = Platform.environment['XDG_DATA_HOME'];
@@ -265,7 +267,7 @@ class PluginCache {
                 ? p.join(home, '.local', 'share')
                 : null);
 
-      if (base != null) return Directory(p.join(base, 'novyse'));
+      if (base != null) return Directory(p.join(base, desktopId));
     }
 
     try {
