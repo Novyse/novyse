@@ -14,6 +14,7 @@ class OverlayDialog extends StatelessWidget {
     this.minWidth = OverlayDialog.defaultMinWidth,
     this.maxWidth = OverlayDialog.defaultMaxWidth,
     this.maxHeightFactor = OverlayDialog.defaultMaxHeightFactor,
+    this.scrollable = true,
   });
 
   static const double defaultMinWidth = 320;
@@ -29,6 +30,9 @@ class OverlayDialog extends StatelessWidget {
   final double maxWidth;
   final double maxHeightFactor;
 
+  /// When false, the body fills the dialog and scrolls itself.
+  final bool scrollable;
+
   static Future<T?> show<T>(
     BuildContext context, {
     required String title,
@@ -38,6 +42,7 @@ class OverlayDialog extends StatelessWidget {
     double minWidth = defaultMinWidth,
     double maxWidth = defaultMaxWidth,
     double maxHeightFactor = defaultMaxHeightFactor,
+    bool scrollable = true,
     bool barrierDismissible = true,
   }) {
     return showDialog<T>(
@@ -51,6 +56,7 @@ class OverlayDialog extends StatelessWidget {
         minWidth: minWidth,
         maxWidth: maxWidth,
         maxHeightFactor: maxHeightFactor,
+        scrollable: scrollable,
         child: child,
       ),
     );
@@ -66,6 +72,8 @@ class OverlayDialog extends StatelessWidget {
     );
     final effectiveMinWidth = math.min(minWidth, effectiveMaxWidth);
     final effectiveMaxHeight = size.height * maxHeightFactor.clamp(0.1, 1.0);
+
+    final body = child ?? const SizedBox.shrink();
 
     return PointerInterceptor(
       child: Dialog(
@@ -90,9 +98,9 @@ class OverlayDialog extends StatelessWidget {
               Flexible(
                 child: Padding(
                   padding: _contentPadding,
-                  child: SingleChildScrollView(
-                    child: child ?? const SizedBox.shrink(),
-                  ),
+                  child: scrollable
+                      ? SingleChildScrollView(child: body)
+                      : body,
                 ),
               ),
             ],

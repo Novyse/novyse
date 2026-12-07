@@ -7,8 +7,11 @@ import 'package:novyse/core/l10n/app_localizations.dart';
 import 'package:novyse/core/l10n/app_localizations_en.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
+import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/comms/comms_bottom_bar.dart';
+import 'package:novyse/ui/components/comms/comms_more_options_sheet.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
+import 'package:novyse/ui/components/responsiveOverlay/overlay_bottom_sheet.dart';
 import 'package:novyse/ui/components/status/status_message.dart';
 
 /// `CommsBottomBar` renders either a join pill or the full control bar
@@ -69,6 +72,9 @@ class _StubActivityController extends ActivityController {
 
 void main() {
   late _StubCommsNotifier notifier;
+
+  setUp(() => debugOverridePlatform = AppPlatform.desktop);
+  tearDown(() => debugOverridePlatform = null);
 
   /// Pumps the bar with the given comms state and returns the l10n strings.
   Future<AppLocalizations> pump(
@@ -385,6 +391,73 @@ void main() {
       );
 
       expect(find.byType(AppHugeIcon), findsNWidgets(7));
+    });
+  });
+
+  group('connected (mobile)', () {
+    setUp(() => debugOverridePlatform = AppPlatform.mobile);
+
+    /// A state that matches the default `chat-1` / sub 0.
+    const connected = CommsState(connected: true, currentChatUUID: 'chat-1');
+
+    testWidgets('keeps five full-size controls and hides the overflow ones', (
+      tester,
+    ) async {
+      final l10n = await pump(tester, connected);
+
+      expect(tooltips(tester), [
+        l10n.commsUnmuteMic,
+        l10n.commsTurnOnCamera,
+        l10n.commsShareScreen,
+        l10n.commsMoreOptions,
+        l10n.commsLeaveRoom,
+      ]);
+      expect(tooltips(tester), isNot(contains(l10n.commsDeafen)));
+      expect(tooltips(tester), isNot(contains(l10n.settings)));
+      expect(tooltips(tester), isNot(contains(l10n.activitiesOpenStore)));
+      expect(find.byType(AppHugeIcon), findsNWidgets(5));
+    });
+
+    testWidgets('the more button opens a bottom sheet with the overflow', (
+      tester,
+    ) async {
+      final l10n = await pump(tester, connected);
+
+      await tester.tap(find.byTooltip(l10n.commsMoreOptions));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OverlayBottomSheet), findsOneWidget);
+      expect(find.byType(CommsMoreOptionsSheet), findsOneWidget);
+      expect(find.text(l10n.commsMoreOptions), findsOneWidget);
+      expect(find.text(l10n.commsDeafen), findsOneWidget);
+      expect(find.text(l10n.activitiesOpenStore), findsOneWidget);
+      expect(find.text(l10n.settings), findsOneWidget);
+    });
+
+    testWidgets('the sheet deafen row toggles the audio output', (
+      tester,
+    ) async {
+      final l10n = await pump(tester, connected);
+
+      await tester.tap(find.byTooltip(l10n.commsMoreOptions));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.commsDeafen));
+      await tester.pump();
+
+      expect(notifier.calls, ['toggleAudioOutput']);
+    });
+
+    testWidgets('hides activities in the sheet for a read-only observer', (
+      tester,
+    ) async {
+      final l10n = await pump(tester, connected, readOnly: true);
+
+      await tester.tap(find.byTooltip(l10n.commsMoreOptions));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.activitiesOpenStore), findsNothing);
+      expect(find.text(l10n.commsDeafen), findsOneWidget);
+      expect(find.text(l10n.settings), findsOneWidget);
     });
   });
 }

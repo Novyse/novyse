@@ -34,6 +34,7 @@ class ResponsiveOverlay {
     double maxHeightFactor = OverlayDialog.defaultMaxHeightFactor,
     double sheetMaxWidth = OverlayBottomSheet.defaultMaxWidth,
     double sheetMaxHeightFactor = OverlayBottomSheet.defaultMaxHeightFactor,
+    bool scrollable = true,
     bool barrierDismissible = true,
     bool enableDrag = true,
     bool isDismissible = true,
@@ -46,6 +47,7 @@ class ResponsiveOverlay {
         child: child,
         maxWidth: sheetMaxWidth,
         maxHeightFactor: sheetMaxHeightFactor,
+        scrollable: scrollable,
         barrierDismissible: barrierDismissible,
         enableDrag: enableDrag,
         isDismissible: isDismissible,
@@ -60,6 +62,7 @@ class ResponsiveOverlay {
       minWidth: minWidth,
       maxWidth: maxWidth,
       maxHeightFactor: maxHeightFactor,
+      scrollable: scrollable,
       barrierDismissible: barrierDismissible,
     );
   }

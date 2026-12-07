@@ -10,7 +10,9 @@ import 'package:novyse/core/plugins/activity_controller.dart';
 import 'package:novyse/core/plugins/ui/plugin_store_sheet.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
 import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/pages/app/settings/settings_catalog_page.dart';
+import 'package:novyse/ui/components/comms/comms_more_options_sheet.dart';
 import 'package:novyse/ui/components/comms/screen_share_actions.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
@@ -142,116 +144,194 @@ class CommsBottomBar extends ConsumerWidget {
       activityControllerProvider.select((state) => state.readOnly),
     );
 
+    final children = isMobile
+        ? _buildMobileControls(
+            context,
+            l10n,
+            ref,
+            commsState,
+            controller,
+            idleBg: idleBg,
+            idleIcon: idleIcon,
+            status: status,
+            scheme: scheme,
+          )
+        : _buildDesktopControls(
+            context,
+            l10n,
+            ref,
+            commsState,
+            controller,
+            idleBg: idleBg,
+            idleIcon: idleIcon,
+            status: status,
+            scheme: scheme,
+            readOnly: readOnly,
+          );
+
+    final row = Row(mainAxisSize: MainAxisSize.min, children: children);
+
     return FloatingPill(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 1. Microphone toggle
-            _buildControlButton(
-              icon: commsState.isAudioEnabled
-                  ? HugeIcons.strokeRoundedMic02
-                  : HugeIcons.strokeRoundedMicOff02,
-              tooltip: commsState.isAudioEnabled
-                  ? l10n.commsMuteMic
-                  : l10n.commsUnmuteMic,
-              backgroundColor: !commsState.isAudioEnabled
-                  ? status.danger
-                  : idleBg,
-              iconColor: !commsState.isAudioEnabled ? Colors.white : idleIcon,
-              onPressed: controller.toggleAudio,
-            ),
-            const SizedBox(width: 8),
-
-            // 2. Camera toggle
-            _buildControlButton(
-              icon: commsState.isVideoEnabled
-                  ? HugeIcons.strokeRoundedVideo02
-                  : HugeIcons.strokeRoundedVideoOff,
-              tooltip: commsState.isVideoEnabled
-                  ? l10n.commsTurnOffCamera
-                  : l10n.commsTurnOnCamera,
-              backgroundColor: commsState.isVideoEnabled
-                  ? scheme.primary
-                  : idleBg,
-              iconColor: commsState.isVideoEnabled
-                  ? scheme.onPrimary
-                  : idleIcon,
-              onPressed: controller.toggleVideo,
-            ),
-            const SizedBox(width: 8),
-
-            // 3. Speaker Output (Deafen) toggle
-            _buildControlButton(
-              icon: commsState.isAudioOutputEnabled
-                  ? HugeIcons.strokeRoundedVolumeHigh
-                  : HugeIcons.strokeRoundedVolumeOff,
-              tooltip: commsState.isAudioOutputEnabled
-                  ? l10n.commsDeafen
-                  : l10n.commsUndeafen,
-              backgroundColor: !commsState.isAudioOutputEnabled
-                  ? status.danger
-                  : idleBg,
-              iconColor: !commsState.isAudioOutputEnabled
-                  ? Colors.white
-                  : idleIcon,
-              onPressed: controller.toggleAudioOutput,
-            ),
-            const SizedBox(width: 8),
-
-            // 4. Screen share
-            _buildControlButton(
-              icon: HugeIcons.strokeRoundedComputerScreenShare,
-              tooltip: l10n.commsShareScreen,
-              backgroundColor: idleBg,
-              iconColor: idleIcon,
-              onPressed: () => ScreenShareActions.startShareFlow(context, ref),
-            ),
-            const SizedBox(width: 8),
-
-            // 5. Activities: the store of the plugins
-            if (!readOnly) ...[
-              _buildControlButton(
-                icon: HugeIcons.strokeRoundedPuzzle,
-                tooltip: l10n.activitiesOpenStore,
-                backgroundColor: idleBg,
-                iconColor: idleIcon,
-                onPressed: () => unawaited(PluginStoreSheet.show(context)),
-              ),
-              const SizedBox(width: 8),
-            ],
-
-            // 6. Voice & video settings
-            _buildControlButton(
-              icon: HugeIcons.strokeRoundedSettings01,
-              tooltip: l10n.settings,
-              backgroundColor: idleBg,
-              iconColor: idleIcon,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        const SettingsCategoryPage(categoryId: 'comms'),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(width: 8),
-
-            // 7. Leave vocal call button
-            _buildControlButton(
-              icon: HugeIcons.strokeRoundedCall02,
-              tooltip: l10n.commsLeaveRoom,
-              backgroundColor: status.danger,
-              iconColor: Colors.white,
-              onPressed: controller.leave,
-            ),
-          ],
-        ),
-      ),
+      // Mobile keeps full-size hit targets; desktop may shrink when crowded.
+      child: isMobile ? row : FittedBox(fit: BoxFit.scaleDown, child: row),
     );
+  }
+
+  List<Widget> _buildMobileControls(
+    BuildContext context,
+    AppLocalizations l10n,
+    WidgetRef ref,
+    commsState,
+    CommsNotifier controller, {
+    required Color idleBg,
+    required Color idleIcon,
+    required AppStatusColors status,
+    required ColorScheme scheme,
+  }) {
+    return [
+      _buildControlButton(
+        icon: commsState.isAudioEnabled
+            ? HugeIcons.strokeRoundedMic02
+            : HugeIcons.strokeRoundedMicOff02,
+        tooltip: commsState.isAudioEnabled
+            ? l10n.commsMuteMic
+            : l10n.commsUnmuteMic,
+        backgroundColor: !commsState.isAudioEnabled ? status.danger : idleBg,
+        iconColor: !commsState.isAudioEnabled ? Colors.white : idleIcon,
+        onPressed: controller.toggleAudio,
+      ),
+      const SizedBox(width: 8),
+      _buildControlButton(
+        icon: commsState.isVideoEnabled
+            ? HugeIcons.strokeRoundedVideo02
+            : HugeIcons.strokeRoundedVideoOff,
+        tooltip: commsState.isVideoEnabled
+            ? l10n.commsTurnOffCamera
+            : l10n.commsTurnOnCamera,
+        backgroundColor: commsState.isVideoEnabled ? scheme.primary : idleBg,
+        iconColor: commsState.isVideoEnabled ? scheme.onPrimary : idleIcon,
+        onPressed: controller.toggleVideo,
+      ),
+      const SizedBox(width: 8),
+      _buildControlButton(
+        icon: HugeIcons.strokeRoundedComputerScreenShare,
+        tooltip: l10n.commsShareScreen,
+        backgroundColor: idleBg,
+        iconColor: idleIcon,
+        onPressed: () => ScreenShareActions.startShareFlow(context, ref),
+      ),
+      const SizedBox(width: 8),
+      _buildControlButton(
+        icon: HugeIcons.strokeRoundedMoreHorizontal,
+        tooltip: l10n.commsMoreOptions,
+        backgroundColor: idleBg,
+        iconColor: idleIcon,
+        onPressed: () => unawaited(CommsMoreOptionsSheet.show(context)),
+      ),
+      const SizedBox(width: 8),
+      _buildControlButton(
+        icon: HugeIcons.strokeRoundedCall02,
+        tooltip: l10n.commsLeaveRoom,
+        backgroundColor: status.danger,
+        iconColor: Colors.white,
+        onPressed: controller.leave,
+      ),
+    ];
+  }
+
+  List<Widget> _buildDesktopControls(
+    BuildContext context,
+    AppLocalizations l10n,
+    WidgetRef ref,
+    commsState,
+    CommsNotifier controller, {
+    required Color idleBg,
+    required Color idleIcon,
+    required AppStatusColors status,
+    required ColorScheme scheme,
+    required bool readOnly,
+  }) {
+    return [
+      _buildControlButton(
+        icon: commsState.isAudioEnabled
+            ? HugeIcons.strokeRoundedMic02
+            : HugeIcons.strokeRoundedMicOff02,
+        tooltip: commsState.isAudioEnabled
+            ? l10n.commsMuteMic
+            : l10n.commsUnmuteMic,
+        backgroundColor: !commsState.isAudioEnabled ? status.danger : idleBg,
+        iconColor: !commsState.isAudioEnabled ? Colors.white : idleIcon,
+        onPressed: controller.toggleAudio,
+      ),
+      const SizedBox(width: 8),
+      _buildControlButton(
+        icon: commsState.isVideoEnabled
+            ? HugeIcons.strokeRoundedVideo02
+            : HugeIcons.strokeRoundedVideoOff,
+        tooltip: commsState.isVideoEnabled
+            ? l10n.commsTurnOffCamera
+            : l10n.commsTurnOnCamera,
+        backgroundColor: commsState.isVideoEnabled ? scheme.primary : idleBg,
+        iconColor: commsState.isVideoEnabled ? scheme.onPrimary : idleIcon,
+        onPressed: controller.toggleVideo,
+      ),
+      const SizedBox(width: 8),
+      _buildControlButton(
+        icon: commsState.isAudioOutputEnabled
+            ? HugeIcons.strokeRoundedVolumeHigh
+            : HugeIcons.strokeRoundedVolumeOff,
+        tooltip: commsState.isAudioOutputEnabled
+            ? l10n.commsDeafen
+            : l10n.commsUndeafen,
+        backgroundColor: !commsState.isAudioOutputEnabled
+            ? status.danger
+            : idleBg,
+        iconColor: !commsState.isAudioOutputEnabled ? Colors.white : idleIcon,
+        onPressed: controller.toggleAudioOutput,
+      ),
+      const SizedBox(width: 8),
+      _buildControlButton(
+        icon: HugeIcons.strokeRoundedComputerScreenShare,
+        tooltip: l10n.commsShareScreen,
+        backgroundColor: idleBg,
+        iconColor: idleIcon,
+        onPressed: () => ScreenShareActions.startShareFlow(context, ref),
+      ),
+      const SizedBox(width: 8),
+      if (!readOnly) ...[
+        _buildControlButton(
+          icon: HugeIcons.strokeRoundedPuzzle,
+          tooltip: l10n.activitiesOpenStore,
+          backgroundColor: idleBg,
+          iconColor: idleIcon,
+          onPressed: () => unawaited(PluginStoreSheet.show(context)),
+        ),
+        const SizedBox(width: 8),
+      ],
+      _buildControlButton(
+        icon: HugeIcons.strokeRoundedSettings01,
+        tooltip: l10n.settings,
+        backgroundColor: idleBg,
+        iconColor: idleIcon,
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  const SettingsCategoryPage(categoryId: 'comms'),
+            ),
+          );
+        },
+      ),
+      const SizedBox(width: 8),
+      _buildControlButton(
+        icon: HugeIcons.strokeRoundedCall02,
+        tooltip: l10n.commsLeaveRoom,
+        backgroundColor: status.danger,
+        iconColor: Colors.white,
+        onPressed: controller.leave,
+      ),
+    ];
   }
 
   Widget _buildControlButton({

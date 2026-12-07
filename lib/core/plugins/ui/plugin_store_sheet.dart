@@ -32,6 +32,8 @@ class PluginStoreSheet extends ConsumerStatefulWidget {
       title: AppLocalizations.of(context)!.activitiesStoreTitle,
       maxWidth: 1040,
       maxHeightFactor: 0.9,
+      // Search stays pinned; the grid scrolls itself.
+      scrollable: false,
       child: const PluginStoreSheet(),
     );
   }
@@ -125,7 +127,7 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
     final visible = _visible;
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (readOnly || isFull)
           Padding(
@@ -150,10 +152,10 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
             ),
           ),
         _searchField(context, l10n),
-        Flexible(
+        Expanded(
           child: visible.isEmpty
               ? Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(
                     l10n.activitiesStoreNoResults,
                     textAlign: TextAlign.center,
@@ -164,16 +166,17 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
                   ),
                 )
               : GridView.builder(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    // On a full HD display the sheet is 1040 wide, which
-                    // is four of these; anything narrower drops a column.
-                    maxCrossAxisExtent: 260,
-                    mainAxisExtent: 206,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
+                  // 16px only after the last row, once the list is fully scrolled.
+                  padding: const EdgeInsets.only(bottom: 16),
+                  gridDelegate:
+                      const SliverGridDelegateWithMaxCrossAxisExtent(
+                        // On a full HD display the sheet is 1040 wide, which
+                        // is four of these; anything narrower drops a column.
+                        maxCrossAxisExtent: 260,
+                        mainAxisExtent: 206,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                      ),
                   itemCount: visible.length,
                   itemBuilder: (context, index) {
                     final entry = visible[index];
@@ -190,7 +193,9 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
                       ),
                       onStart: () => unawaited(_start(entry)),
                       onRemove:
-                          instance == null || readOnly || _stoppingSlug != null
+                          instance == null ||
+                              readOnly ||
+                              _stoppingSlug != null
                           ? null
                           : () => unawaited(_stop(instance)),
                       onInfo: () => unawaited(
@@ -280,7 +285,7 @@ class _PluginStoreSheetState extends ConsumerState<PluginStoreSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppHugeIcon(icon: icon, color: scheme.onSurfaceVariant, size: 28),
+          AppHugeIcon(icon: icon, color: scheme.onSurfaceVariant),
           const SizedBox(height: 12),
           Text(
             message,
@@ -549,7 +554,7 @@ class _PluginCard extends StatelessWidget {
     ColorScheme scheme,
   ) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 8, 3),
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
