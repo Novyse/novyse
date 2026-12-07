@@ -75,10 +75,11 @@ Use the `./scripts/run.sh` script to launch the app during development. It autom
 **Supported platforms:** `web`, `linux`, `windows`, `macos`, `android`, `ios`.
 
 #### What `run.sh` does:
-1. **Branch Synchronization:** Runs `scripts/sync-branch.sh` to ensure `pubspec.yaml` name and description are in sync with `lib/core/config/global.dart`.
-2. **Platform Runtime Sync:** Runs `scripts/sync-platform.sh <platform>` to ensure runtime configuration files (e.g., Xcode `AppEnvironment.xcconfig` for iOS/macOS, `web/manifest.json` and `web/index.html` for Web) match the active branch.
-3. **Environment Checks:** Validates dependencies and system requirements via `scripts/check/check-dependencies.sh` and `scripts/check/check-platform.sh`.
-4. **Target Execution:** Launches `flutter run` with target-optimized flags (e.g. `--web-port 8081` on Web, `--no-enable-impeller` on Linux). Any additional arguments passed to `run.sh` are forwarded directly to `flutter run`:
+1. **Snapshot of generated files:** Records every file the sync scripts rewrite (`scripts/lib/generated.sh`) so they can be restored when `flutter run` exits — the working tree ends exactly as it started.
+2. **Branch Synchronization:** Runs `scripts/sync-branch.sh` to ensure `pubspec.yaml` name and description are in sync.
+3. **Platform Runtime Sync:** Runs `scripts/sync-platform.sh <platform>` to ensure runtime configuration files (e.g., Xcode `AppEnvironment.xcconfig` for iOS/macOS, `web/manifest.json` and `web/index.html` for Web) match the active deployment.
+4. **Environment Checks:** Validates dependencies and system requirements via `scripts/check/check-dependencies.sh` and `scripts/check/check-platform.sh`.
+5. **Target Execution:** Launches `flutter run` with target-optimized flags (e.g. `--web-port 8081` on Web, `--no-enable-impeller` on Linux) and `--dart-define=APP_BRANCH=<resolved branch>`. Any additional arguments passed to `run.sh` are forwarded directly to `flutter run`, so you can still override the define by hand:
 
 ```bash
 # Examples:
@@ -86,6 +87,22 @@ Use the `./scripts/run.sh` script to launch the app during development. It autom
 ./scripts/run.sh linux --dart-define=API_URL=http://localhost:3000
 ./scripts/run.sh android -d <device_id>
 ```
+
+#### Deployment identity (`APP_BRANCH`)
+
+The branch is no longer committed in the sources: `lib/core/config/global.dart` reads it from the
+`APP_BRANCH` build define, defaulting to `development`. `scripts/platform/common.sh` is the single
+resolver (`APP_BRANCH` → `GITHUB_REF_NAME` → the current git branch) and an invalid value aborts
+the build instead of silently falling back to `development`. Running from a `production` checkout
+therefore produces production metadata; anywhere else produces `Novyse.dev`.
+
+```bash
+# Force the production identity from any branch (local verification build):
+APP_BRANCH=production ./scripts/build.sh linux --skip-packaging
+```
+
+Generated files are restored on exit. To inspect what a build wrote, disable the restore with
+`KEEP_GENERATED=1`.
 
 ### Testing & Code Coverage
 

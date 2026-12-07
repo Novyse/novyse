@@ -47,8 +47,7 @@ CURRENT_VERSION=$(grep "^version:" "$PUBSPEC" | head -n 1)
 
 if [ "$CURRENT_VERSION" != "$NEW_VERSION" ]; then
   sed_inplace "s/^version:.*/${NEW_VERSION}/" "$PUBSPEC"
-  git add "$PUBSPEC"
-  echo "🔄 [SYNC-VERSION] Updated pubspec.yaml to: $NEW_VERSION (staged)"
+  echo "🔄 [SYNC-VERSION] Updated pubspec.yaml to: $NEW_VERSION (unstaged)"
 else
   echo "✅ [SYNC-VERSION] pubspec.yaml is already up to date ($NEW_VERSION)"
 fi

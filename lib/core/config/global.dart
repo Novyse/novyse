@@ -1,7 +1,11 @@
 library;
 
-/// The active deployment branch.
-const String branch = 'development'; // 'development' | 'production'
+/// The active deployment branch, injected at build time with
+/// `--dart-define=APP_BRANCH=production`; defaults to `development`.
+const String branch = String.fromEnvironment(
+  'APP_BRANCH',
+  defaultValue: 'development',
+);
 
 /// Application metadata.
 const String appName = branch == 'production' ? 'Novyse' : 'Novyse.dev';

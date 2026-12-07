@@ -77,9 +77,11 @@ jobs:
             exit 0
           fi
 
-          # The body of the head commit, from the third line onward, is the
-          # user-facing summary. The first line is the internal Git title.
-          commit_message="$(git log -1 --pretty=%B)"
+          # The body of the newest commit touching the legal documents, from the
+          # third line onward, is the user-facing summary (the first line is the
+          # internal Git title).
+          commit_message="$(git log -1 --pretty=%B -- \
+            legal/terms-of-service.md legal/privacy-policy.md LICENSE)"
           summary="$(printf '%s\n' "$commit_message" | tail -n +3)"
 
           skip_notify=false

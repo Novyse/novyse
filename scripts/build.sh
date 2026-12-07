@@ -8,6 +8,11 @@ source "$ROOT_DIR/scripts/extract-metadata.sh"
 
 DIST_DIR="$ROOT_DIR/dist"
 
+# Identity of the artifact; $BRANCH comes from scripts/platform/common.sh.
+DART_DEFINES=(--dart-define=APP_BRANCH="$BRANCH")
+
+source "$SCRIPT_DIR/lib/generated.sh"
+
 # Portable lowercase helper
 to_lower() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
@@ -262,6 +267,17 @@ validate_compatibility
 cd "$ROOT_DIR"
 mkdir -p "$DIST_DIR"
 
+# 0. Baseline: only modifications introduced by this build are an error.
+BASELINE=""
+if git -C "$ROOT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+  BASELINE="$(mktemp)"
+  git -C "$ROOT_DIR" status --porcelain --untracked-files=no | sort > "$BASELINE"
+fi
+if [ "${KEEP_GENERATED:-0}" != "1" ]; then
+  snapshot_generated
+  trap 'restore_generated' EXIT
+fi
+
 # 1. Synchronize branch metadata (pubspec name & description)
 bash "$SCRIPT_DIR/sync-branch.sh"
 
@@ -370,7 +386,7 @@ generate_helper_policy() {
 
 build_linux() {
   echo "🐧 Building Linux for $APP_NAME..."
-  flutter build linux --release
+  flutter build linux --release "${DART_DEFINES[@]}"
 
   # Ensure helper binaries retain executable permissions
   find "$ROOT_DIR/build/linux/x64/release/bundle" -type f -name "desktop-updater-helper" -exec chmod 755 {} + 2>/dev/null || true
@@ -409,7 +425,7 @@ build_linux() {
 
 build_windows() {
   echo "🪟 Building Windows for $APP_NAME..."
-  flutter build windows --release
+  flutter build windows --release "${DART_DEFINES[@]}"
 
   generate_helper_policy "windows" "$ROOT_DIR/build/windows/x64/runner/Release"
 
@@ -434,7 +450,7 @@ build_windows() {
 
 build_macos() {
   echo "🍏 Building macOS for $APP_NAME..."
-  flutter build macos --release
+  flutter build macos --release "${DART_DEFINES[@]}"
 
   if [ "$SKIP_PACKAGING" -eq 0 ]; then
     echo "📦 Packaging macOS distributables..."
@@ -470,10 +486,10 @@ build_android() {
   if is_format_selected "apk"; then
     if [ "$SPLIT_PER_ABI" -eq 1 ]; then
       echo "  📲 Building APKs (split per ABI)..."
-      flutter build apk --release --split-per-abi
+      flutter build apk --release "${DART_DEFINES[@]}" --split-per-abi
     else
       echo "  📲 Building universal APK..."
-      flutter build apk --release
+      flutter build apk --release "${DART_DEFINES[@]}"
     fi
 
     # Copy APKs to dist/ with branch + version + OS aware names:
@@ -493,7 +509,7 @@ build_android() {
 
   if is_format_selected "aab"; then
     echo "  📦 Building App Bundle (AAB)..."
-    flutter build appbundle --release
+    flutter build appbundle --release "${DART_DEFINES[@]}"
     find "$ROOT_DIR/build/app/outputs/bundle/release" -maxdepth 1 -name "*.aab" 2>/dev/null | while read -r aab_file; do
       cp "$aab_file" "$DIST_DIR/${PKG_NAME}-${APP_VERSION}-android.aab"
       echo "✅ [ANDROID] Copied AAB: $DIST_DIR/${PKG_NAME}-${APP_VERSION}-android.aab"
@@ -510,7 +526,7 @@ build_android() {
 
 build_ios() {
   echo "📱 Building iOS for $APP_NAME ($APP_ID)..."
-  flutter build ipa --release --no-codesign
+  flutter build ipa --release --no-codesign "${DART_DEFINES[@]}"
   find "$ROOT_DIR/build/ios/archive" -name "*.xcarchive" 2>/dev/null | while read -r archive_file; do
     (cd "$(dirname "$archive_file")" && zip -r -q "$DIST_DIR/${PKG_NAME}-${APP_VERSION}-ios.xcarchive.zip" "$(basename "$archive_file")")
   done
@@ -521,7 +537,7 @@ build_web() {
   # Regenerate web/sqflite_sw.js and web/sqlite3.wasm when the package changed
   (cd "$ROOT_DIR" && dart run sqflite_common_ffi_web:setup)
   # Wasm build with a JavaScript fallback for browsers without WasmGC support.
-  flutter build web --release --wasm
+  flutter build web --release --wasm "${DART_DEFINES[@]}"
 
   # Copy public static assets (e.g., .well-known/assetlinks.json) if present.
   # The trailing `/.` also copies hidden entries such as `.well-known`.
@@ -580,6 +596,16 @@ case "$PLATFORM" in
     fi
     ;;
 esac
+
+if [ "${KEEP_GENERATED:-0}" != "1" ]; then
+  restore_generated            # idempotent
+  if [ -n "${BASELINE:-}" ]; then
+    bash "$SCRIPT_DIR/check/check-generated.sh" "$BASELINE"
+  fi
+fi
+if [ -n "${BASELINE:-}" ]; then
+  rm -f "$BASELINE"
+fi
 
 echo ""
 echo "🎉 Build completed! Distributables located in:"

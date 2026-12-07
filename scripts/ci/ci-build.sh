@@ -21,6 +21,8 @@ cd "$ROOT_DIR"
 
 source "$ROOT_DIR/scripts/extract-metadata.sh"
 
+DART_DEFINES=(--dart-define=APP_BRANCH="$BRANCH")
+
 if [ -n "${PKG_NAME:-}" ] && [ -n "${APP_VERSION:-}" ]; then
   ANDROID_BASE="${PKG_NAME}-${APP_VERSION}-android"
 else
@@ -42,9 +44,9 @@ build_android() {
   bash "$ROOT_DIR/scripts/sync-licenses.sh"
   bash "$ROOT_DIR/scripts/sync-platform.sh"
 
-  flutter build apk --release
-  flutter build apk --release --split-per-abi
-  flutter build appbundle --release
+  flutter build apk --release "${DART_DEFINES[@]}"
+  flutter build apk --release "${DART_DEFINES[@]}" --split-per-abi
+  flutter build appbundle --release "${DART_DEFINES[@]}"
 
   mkdir -p dist
   find build/app/outputs/bundle -name "*.aab" 2>/dev/null | while read -r aab_path; do

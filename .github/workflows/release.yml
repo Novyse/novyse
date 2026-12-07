@@ -38,24 +38,33 @@ jobs:
           git config user.name "GitHub Action Bot"
           git config user.email "bot@novyse.com"
 
+      # A legal update may be waiting for its import into development.
+      - name: Verify production is an ancestor of development
+        run: |
+          git fetch origin production
+          if ! git merge-base --is-ancestor origin/production development; then
+            echo "::error::production contains commits missing from development."
+            echo "A legal update is probably waiting to be imported (legal/README.md §3)."
+            echo "Inspect with: git log --oneline development..origin/production"
+            exit 1
+          fi
+
       - name: Update Version in global.dart & pubspec
         run: |
           sed -i "s/const String appVersion = '[^']*';/const String appVersion = '${{ inputs.version }}';/g" lib/core/config/global.dart
           bash scripts/sync-version.sh
-          bash scripts/sync-platform.sh
-          git commit -am "chore: bump version to ${{ inputs.version }} and sync platform metadata" || true
+          git commit -am "chore: bump version to ${{ inputs.version }}" || true
 
-      - name: Merge into target branch
+      # Identity comes from APP_BRANCH, so production can only fast-forward.
+      - name: Fast-forward production
         run: |
-          git checkout production
-          git merge development
-
-      - name: Set Branch in global.dart
-        run: |
-          sed -i "s/const String branch = '[^']*';/const String branch = 'production';/g" lib/core/config/global.dart
-          bash scripts/sync-platform.sh
-          bash scripts/sync-branch.sh || true
-          git commit -am "chore: set branch to production" || true
+          git fetch origin production
+          git switch -C production origin/production
+          git merge --ff-only development
+          test "$(git rev-list --count production..development)" = "0" || {
+            echo "::error::production is not aligned with development after the fast-forward."
+            exit 1
+          }
 
       - name: Push to GitHub
         run: |

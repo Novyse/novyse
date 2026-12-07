@@ -2,15 +2,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/config/global.dart';
 
 void main() {
-  test('describes the development deployment', () {
-    expect(branch, 'development');
-    expect(appName, 'Novyse.dev');
-    expect(appId, 'com.novyse.dev');
-    expect(desktopId, 'com.novyse.dev.novyse');
-    expect(appScheme, 'novyse.dev');
-    expect(installerName, 'Novyse.dev-Setup');
-    expect(packageName, 'novyse-dev');
-    expect(updateChannel, 'dev');
+  // Expectations derive from the define, so this file is green with and without
+  // `--dart-define=APP_BRANCH=production`.
+  const isProd = branch == 'production';
+  const devSuffix = isProd ? '' : '.dev';
+
+  test('branch matches the APP_BRANCH define', () {
+    const expected = String.fromEnvironment(
+      'APP_BRANCH',
+      defaultValue: 'development',
+    );
+    expect(branch, expected);
+  });
+
+  test('describes the active deployment', () {
+    expect(appName, isProd ? 'Novyse' : 'Novyse.dev');
+    expect(appId, isProd ? 'com.novyse' : 'com.novyse.dev');
+    expect(
+      desktopId,
+      isProd ? 'com.novyse.novyse' : 'com.novyse.dev.novyse',
+    );
+    expect(appScheme, isProd ? 'novyse' : 'novyse.dev');
+    expect(installerName, isProd ? 'Novyse-Setup' : 'Novyse.dev-Setup');
+    expect(packageName, isProd ? 'novyse' : 'novyse-dev');
+    expect(updateChannel, isProd ? 'production' : 'dev');
   });
 
   test('exposes the app metadata', () {
@@ -28,20 +43,23 @@ void main() {
     expect(copyright, startsWith('Copyright ©'));
   });
 
-  test('builds the development domains', () {
-    expect(getDomain('api'), 'api.dev.novyse.com');
-    expect(getDomain('auth'), 'auth.dev.novyse.com');
-    expect(getDomain('staging'), 'staging.dev.novyse.com');
+  test('builds the domains for the active branch', () {
+    expect(getDomain('api'), 'api$devSuffix.novyse.com');
+    expect(getDomain('auth'), 'auth$devSuffix.novyse.com');
+    expect(getDomain('staging'), 'staging$devSuffix.novyse.com');
   });
 
   test('builds the service URLs from the domains', () {
-    expect(apiBaseUrl, 'https://api.dev.novyse.com');
-    expect(authBaseUrl, 'https://auth.dev.novyse.com');
+    expect(apiBaseUrl, 'https://api$devSuffix.novyse.com');
+    expect(authBaseUrl, 'https://auth$devSuffix.novyse.com');
     expect(
       realtimeBaseUrl,
-      'wss://realtime.dev.novyse.com/connection/websocket',
+      'wss://realtime$devSuffix.novyse.com/connection/websocket',
     );
-    expect(appUrl, 'http://localhost:8081');
+    expect(
+      appUrl,
+      isProd ? 'https://app.novyse.com' : 'http://localhost:8081',
+    );
   });
 
   test('builds the store and project URLs', () {

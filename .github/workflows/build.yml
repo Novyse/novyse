@@ -31,6 +31,8 @@ jobs:
   build-android:
     if: ${{ inputs.os == 'all' || inputs.os == 'android' }}
     runs-on: ubuntu-latest
+    env:
+      APP_BRANCH: ${{ inputs.ref == 'production' && 'production' || 'development' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,6 +71,8 @@ jobs:
   build-linux:
     if: ${{ inputs.os == 'all' || inputs.os == 'linux' }}
     runs-on: ubuntu-latest
+    env:
+      APP_BRANCH: ${{ inputs.ref == 'production' && 'production' || 'development' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -116,6 +120,8 @@ jobs:
   build-windows:
     if: ${{ inputs.os == 'all' || inputs.os == 'windows' }}
     runs-on: windows-latest
+    env:
+      APP_BRANCH: ${{ inputs.ref == 'production' && 'production' || 'development' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -148,6 +154,8 @@ jobs:
   build-macos:
     if: ${{ inputs.os == 'all' || inputs.os == 'macos' }}
     runs-on: macos-latest
+    env:
+      APP_BRANCH: ${{ inputs.ref == 'production' && 'production' || 'development' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -229,6 +237,8 @@ jobs:
   build-web:
     if: ${{ inputs.os == 'all' || inputs.os == 'web' }}
     runs-on: ubuntu-latest
+    env:
+      APP_BRANCH: ${{ inputs.ref == 'production' && 'production' || 'development' }}
     steps:
       - uses: actions/checkout@v7
         with:

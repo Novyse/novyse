@@ -41,6 +41,13 @@ esac
 
 shift # Remove OS from arguments so subsequent arguments can be passed to flutter
 
+# Restore the generated files when flutter run exits.
+source "$SCRIPT_DIR/lib/generated.sh"
+if [ "${KEEP_GENERATED:-0}" != "1" ]; then
+  snapshot_generated
+  trap 'restore_generated' EXIT
+fi
+
 # Synchronize branch and target platform configuration
 PLATFORM_SYNC_TARGET="$OS_TARGET"
 [ "$PLATFORM_SYNC_TARGET" = "mac" ] && PLATFORM_SYNC_TARGET="macos"
@@ -64,26 +71,29 @@ case "$OS_TARGET" in
     # Regenerate web/sqflite_sw.js and web/sqlite3.wasm when the package changed
     (cd "$ROOT_DIR" && dart run sqflite_common_ffi_web:setup)
     echo "🚀 Launching on Web (Chrome, port 8081)..."
-    exec flutter run -d chrome --web-port 8081 "$@"
+    # No exec: the EXIT trap has to restore the generated files.
+    flutter run -d chrome --web-port 8081 \
+      --dart-define=APP_BRANCH="$BRANCH" "$@"
     ;;
   linux)
     echo "🚀 Launching on Linux (no-enable-impeller)..."
-    exec flutter run -d linux --no-enable-impeller "$@"
+    flutter run -d linux --no-enable-impeller \
+      --dart-define=APP_BRANCH="$BRANCH" "$@"
     ;;
   windows)
     echo "🚀 Launching on Windows..."
-    exec flutter run -d windows "$@"
+    flutter run -d windows --dart-define=APP_BRANCH="$BRANCH" "$@"
     ;;
   macos|mac)
     echo "🚀 Launching on macOS..."
-    exec flutter run -d macos "$@"
+    flutter run -d macos --dart-define=APP_BRANCH="$BRANCH" "$@"
     ;;
   android)
     echo "🚀 Launching on Android..."
-    exec flutter run -d android "$@"
+    flutter run -d android --dart-define=APP_BRANCH="$BRANCH" "$@"
     ;;
   ios)
     echo "🚀 Launching on iOS..."
-    exec flutter run -d ios "$@"
+    flutter run -d ios --dart-define=APP_BRANCH="$BRANCH" "$@"
     ;;
 esac

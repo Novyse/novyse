@@ -136,6 +136,10 @@ jobs:
             ./scripts/test.sh affected "$BASE_REF"
           fi
 
+      - name: Run Tests with production metadata
+        if: github.ref_name == 'production' || github.base_ref == 'production'
+        run: flutter test --no-pub --dart-define=APP_BRANCH=production
+
       - name: Check the coverage report exists
         if: github.ref_name == 'production' || github.base_ref == 'production'
         run: test -f coverage/lcov.info

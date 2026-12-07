@@ -20,9 +20,49 @@ sed_inplace() {
   fi
 }
 
-# 1. Extract active deployment branch
-BRANCH=$(sed -n "s/.*const[[:space:]]\{1,\}String[[:space:]]\{1,\}branch[[:space:]]*=[[:space:]]*['\"]\([^'\"]\{1,\}\)['\"].*/\1/p" "$_GLOBAL_DART" | head -n 1)
-[ -z "$BRANCH" ] && BRANCH="development"
+# 1. Resolve the active deployment branch: APP_BRANCH, then GITHUB_REF_NAME,
+#    then the current git branch.
+ALLOWED_BRANCHES="development production"
+
+branch_is_valid() {
+  case " $ALLOWED_BRANCHES " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+resolve_branch() {
+  # 1. Explicit override (CI, local production builds).
+  if [ -n "${APP_BRANCH:-}" ]; then
+    echo "$APP_BRANCH"
+    return 0
+  fi
+
+  # 2. GitHub Actions branch ref; tags and pull request refs are ignored.
+  if [ -n "${GITHUB_REF_NAME:-}" ] && branch_is_valid "$GITHUB_REF_NAME"; then
+    echo "$GITHUB_REF_NAME"
+    return 0
+  fi
+
+  # 3. Local checkout: production only on the production branch, otherwise dev.
+  local current
+  current="$(git -C "$_ROOT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  if [ "$current" = "production" ]; then
+    echo "production"
+  else
+    echo "development"
+  fi
+}
+
+# Validated in the caller's shell: an exit inside $(...) would not abort the build.
+if [ -n "${APP_BRANCH:-}" ] && ! branch_is_valid "$APP_BRANCH"; then
+  echo "❌ [COMMON ERROR] APP_BRANCH='$APP_BRANCH' is not valid. Expected: $ALLOWED_BRANCHES" >&2
+  exit 1
+fi
+
+BRANCH="$(resolve_branch)"
+export BRANCH
+export APP_BRANCH="$BRANCH"
 
 # 2. Pure Bash resolver for constants in global.dart
 get_dart_field() {

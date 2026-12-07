@@ -3,6 +3,22 @@
 All builds and packaging are executed via `./scripts/build.sh <platform> [options]`.
 Outputs are generated in the `dist/` directory.
 
+### Deployment identity (`APP_BRANCH`)
+
+`lib/core/config/global.dart` no longer commits the branch: it reads it from the `APP_BRANCH`
+build define, so the same sources produce both deployments.
+
+| Build | Produces |
+| :--- | :--- |
+| `./scripts/build.sh <platform>` on `development` (or any feature branch) | `Novyse.dev`, `com.novyse.dev`, `*.dev.novyse.com` |
+| `./scripts/build.sh <platform>` on a `production` checkout | `Novyse`, `com.novyse`, `*.novyse.com` |
+| `APP_BRANCH=production ./scripts/build.sh <platform>` | production, from any branch (explicit override) |
+| CI `build.yml` with `ref: production` | production |
+
+- `scripts/platform/common.sh` is the only resolver (`APP_BRANCH` → `GITHUB_REF_NAME` → current git branch). Any other value (`prod`, `Production`, empty) aborts the build before it starts.
+- The platform files that Xcode, the browser and the installers must read — `ios/Flutter/AppEnvironment.xcconfig`, `ios/Runner/Runner.entitlements`, `macos/Runner/Configs/AppEnvironment.xcconfig`, `macos/Runner/Configs/AppInfo.xcconfig`, `web/index.html`, `web/manifest.json` — stay **committed with the development values** on both branches. `build.sh` and `run.sh` snapshot and restore them, and `scripts/check/check-generated.sh` fails the build if a tracked file is still modified afterwards. Nothing there is ever edited by hand.
+- Invariant: a `production` ref always produces production metadata. Nothing else does. Corollary: reading those files straight from the `production` branch (instead of from a built artifact) shows `.dev` values — only the artifact carries the deployment identity.
+
 ### Platforms & Supported Formats
 
 - **Linux:**

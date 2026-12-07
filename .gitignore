@@ -66,8 +66,12 @@ novyse-release.keystore
 /ios/Runner/Assets.xcassets/AppIconDark.appiconset/
 /ios/Runner/Assets.xcassets/AppIconSakura.appiconset/
 
-# Build 
+# Build
 dist/
 .cache/
 *.dukey
 .flatpak-build/
+/linux/packaging/*.desktop
+/linux/packaging/*.metainfo.xml
+/linux/packaging/flatpak/
+/linux/packaging/snap/
