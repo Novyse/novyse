@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
-import 'package:novyse/core/settings/catalog/comms_category.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/utils/platform.dart';
 
@@ -270,10 +269,13 @@ void main() {
       expect(heavy.description, isNotNull);
       // DeepFilterNet is out of the shipped build: on desktop the slot stays
       // visible but non-selectable, elsewhere it is hidden. Where it is shown,
-      // the install guide is one tap away.
+      // a link under the description opens the install sheet instead of
+      // sending the user to a page.
       expect(heavy.disabled, isTrue);
       expect(heavy.hidden, !isDesktop);
-      expect(heavy.url, deepFilterNetGuideUrl);
+      expect(heavy.url, isNull);
+      expect(heavy.linkActionId, 'installDeepFilterNet');
+      expect(heavy.linkLabel, isNotNull);
     });
 
     test('video offers low-to-high qualities + extended fps', () {

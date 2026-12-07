@@ -34,17 +34,17 @@ class SettingsSelectRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final text = valueText;
-    final dim = disabled && subtitleWidget == null;
-    final content = Opacity(
-      opacity: dim ? 0.5 : 1.0,
-      child: SettingsBaseRow(
-        icon: icon,
-        leading: leading,
-        title: title,
-        subtitle: subtitle ?? text,
-        subtitleWidget: subtitleWidget,
-        onTap: disabled ? null : onTap,
-        trailing: Container(
+    // The row is greyed while disabled, but a link in [subtitleWidget] (e.g.
+    // "download the pack") keeps its colour: it is the only way out.
+    final content = SettingsBaseRow(
+      icon: icon,
+      leading: leading,
+      title: title,
+      subtitle: subtitle ?? text,
+      subtitleWidget: subtitleWidget,
+      dimmed: disabled,
+      onTap: disabled ? null : onTap,
+      trailing: Container(
           width: 22,
           height: 22,
           decoration: BoxDecoration(
@@ -68,7 +68,6 @@ class SettingsSelectRow extends StatelessWidget {
                 )
               : null,
         ),
-      ),
     );
     return content;
   }

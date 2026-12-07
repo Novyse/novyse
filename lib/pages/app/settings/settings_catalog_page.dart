@@ -87,6 +87,7 @@ class SettingsGroupPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(settingsCatalogRevisionProvider);
     final page = SettingsCatalog.findPage(categoryId, pageId);
     if (page == null) {
       return const SettingsPageTemplate(title: '', children: []);

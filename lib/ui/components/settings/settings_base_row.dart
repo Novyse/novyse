@@ -20,6 +20,11 @@ class SettingsBaseRow extends StatelessWidget {
   /// Uses [ColorScheme.error] for icon and title instead of primary/onSurface.
   final bool danger;
 
+  /// Greys out the title, the plain subtitle and the trailing slot, leaving
+  /// [subtitleWidget] at full strength: the way out of a disabled row (a link
+  /// to install what it needs) must still look alive.
+  final bool dimmed;
+
   final VoidCallback? onTap;
   final Widget? trailing;
 
@@ -32,6 +37,7 @@ class SettingsBaseRow extends StatelessWidget {
     this.subtitleWidget,
     this.errorText,
     this.danger = false,
+    this.dimmed = false,
     this.onTap,
     this.trailing,
   });
@@ -58,6 +64,7 @@ class SettingsBaseRow extends StatelessWidget {
             : null);
 
     final subtitleText = subtitle;
+    final dim = dimmed ? 0.5 : 1.0;
 
     final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 15),
@@ -72,12 +79,15 @@ class SettingsBaseRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 15,
-                    color: danger ? colorScheme.error : colorScheme.onSurface,
+                Opacity(
+                  opacity: dim,
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w500,
+                      fontSize: 15,
+                      color: danger ? colorScheme.error : colorScheme.onSurface,
+                    ),
                   ),
                 ),
                 if (subtitleWidget != null) ...[
@@ -85,11 +95,14 @@ class SettingsBaseRow extends StatelessWidget {
                   subtitleWidget!,
                 ] else if (subtitleText != null && subtitleText.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(
-                    subtitleText,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colorScheme.onSurfaceVariant,
+                  Opacity(
+                    opacity: dim,
+                    child: Text(
+                      subtitleText,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -107,7 +120,10 @@ class SettingsBaseRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+          if (trailing != null) ...[
+            const SizedBox(width: 12),
+            Opacity(opacity: dim, child: trailing!),
+          ],
         ],
       ),
     );

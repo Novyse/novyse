@@ -112,6 +112,13 @@ class SettingOption {
   final bool hidden;
   final String? url;
 
+  /// Action the description opens instead of [url]
+  final String? linkActionId;
+
+  /// Label of the link line. When set, [description] stays plain text above it;
+  /// when absent the description itself is the link.
+  final String Function(AppLocalizations)? linkLabel;
+
   const SettingOption(
     this.value,
     this.label, {
@@ -119,6 +126,8 @@ class SettingOption {
     this.disabled = false,
     this.hidden = false,
     this.url,
+    this.linkActionId,
+    this.linkLabel,
   });
 }
 

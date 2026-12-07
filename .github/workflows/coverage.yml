@@ -112,10 +112,10 @@ jobs:
             assets/images/icons/generated
           key: generated-${{ runner.os }}-${{ hashFiles('pubspec.lock', 'assets/images/icons/**', 'tool/gen_launcher_icons.dart') }}
 
-      - name: Install GTK build dependencies
+      - name: Install test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev
+          sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev libmpv-dev
 
       - name: Restore native assets hooks cache
         uses: actions/cache@v4

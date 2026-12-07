@@ -144,6 +144,66 @@ void main() {
     expect(find.text('Beta'), findsNothing);
   });
 
+  testWidgets('the select sheet reads its options from the catalog', (
+    tester,
+  ) async {
+    // A stale item: the options it carries are not the ones in the catalog.
+    final stale = _item(
+      key: 'comms.noiseFilter',
+      defaultValue: 'off',
+      options: [SettingOption('off', (_) => 'Off')],
+    );
+
+    final harness = await _open(
+      tester,
+      (context, ref) =>
+          showSettingsSelectSheet(context: context, ref: ref, item: stale),
+    );
+
+    // Installing the DeepFilterNet pack rewrites `heavy` while this sheet is
+    // open: the options come from the catalog, not from the captured item.
+    expect(find.text('RNNoise'), findsOneWidget);
+    expect(find.text('DeepFilterNet'), findsOneWidget);
+
+    harness.container.read(settingsCatalogRevisionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+
+    expect(find.text('DeepFilterNet'), findsOneWidget);
+  });
+
+  testWidgets('an option link opens the DeepFilterNet sheet', (tester) async {
+    final item = _item(
+      key: 'test.key',
+      defaultValue: 'a',
+      options: [
+        SettingOption('a', (_) => 'Alpha'),
+        SettingOption(
+          'heavy',
+          (_) => 'DeepFilterNet',
+          description: (_) => 'Not available',
+          disabled: true,
+          linkActionId: 'installDeepFilterNet',
+          linkLabel: (_) => 'Download DeepFilterNet',
+        ),
+      ],
+    );
+
+    await _open(
+      tester,
+      (context, ref) =>
+          showSettingsSelectSheet(context: context, ref: ref, item: item),
+    );
+
+    expect(find.text('Not available'), findsOneWidget);
+
+    await tester.tap(find.text('Download DeepFilterNet'));
+    await tester.pumpAndSettle();
+
+    // A second sheet of the app, not a browser.
+    expect(find.text(l10n.settingsDeepFilterNetManual), findsOneWidget);
+    expect(find.text(l10n.settingsDeepFilterNetDownload), findsOneWidget);
+  });
+
   testWidgets('select sheet prefers the callback when given', (tester) async {
     String? picked;
     final item = _item(

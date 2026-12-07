@@ -4,6 +4,7 @@
 /// Hierarchy: `Category -> Page -> Group -> Item`.
 library;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/settings/settings_models.dart';
 
 import 'catalog/account_category.dart';
@@ -19,10 +20,12 @@ import 'catalog/system_category.dart';
 
 export 'settings_models.dart';
 
+final settingsCatalogRevisionProvider = StateProvider<int>((_) => 0);
+
 class SettingsCatalog {
   SettingsCatalog._();
 
-  static final List<SettingCategory> categories = [
+  static List<SettingCategory> get categories => [
     ...accountCategory,
     ...chatSettingsCategory,
     ...customizationCategory,
