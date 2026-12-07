@@ -528,12 +528,29 @@ fi
 
 REPO_DIR="$ROOT/build/flatpak-repo"
 BUILD_DIR="$ROOT/build/flatpak-build"
-rm -rf "$REPO_DIR" "$BUILD_DIR"
-flatpak-builder --user --force-clean --sandbox --install-deps-from=flathub \
-  --repo="$REPO_DIR" \
-  --mirror-screenshots-url=https://dl.flathub.org/media \
-  --compose-url-policy=full \
-  "$BUILD_DIR" "$TMP/$APP_ID.yml"
+STATE_DIR="$ROOT/build/flatpak-state"
+rm -rf "$REPO_DIR" "$BUILD_DIR" "$STATE_DIR"
+
+flatpak_builder() {
+  flatpak-builder --user --force-clean --sandbox --install-deps-from=flathub \
+    --state-dir="$STATE_DIR" \
+    --repo="$REPO_DIR" \
+    --mirror-screenshots-url=https://dl.flathub.org/media \
+    --compose-url-policy=full \
+    "$BUILD_DIR" "$TMP/$APP_ID.yml"
+}
+attempt=1
+until flatpak_builder; do
+  if [ "$attempt" -ge 3 ]; then
+    echo "❌ [FLATPAK] flatpak-builder failed on $attempt consecutive attempts" >&2
+    exit 1
+  fi
+  retry_delay=$((attempt * 20))
+  echo "⚠️  [FLATPAK] attempt $attempt/3 failed, retrying in ${retry_delay}s (already downloaded sources are reused)" >&2
+  sleep "$retry_delay"
+  rm -rf "$BUILD_DIR" "$REPO_DIR"
+  attempt=$((attempt + 1))
+done
 
 mkdir -p "$ROOT/dist"
 FLATPAK_NAME="${PKG_NAME}-${APP_VERSION}-linux.flatpak"
