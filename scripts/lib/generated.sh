@@ -10,6 +10,8 @@ GENERATED_FILES=(
   "ios/Runner/Runner.entitlements"
   "macos/Runner/Configs/AppEnvironment.xcconfig"
   "macos/Runner/Configs/AppInfo.xcconfig"
+  "macos/Runner.xcodeproj/project.pbxproj"
+  "macos/Runner.xcworkspace/contents.xcworkspacedata"
   "lib/core/updater/updater_keys.dart"
   "web/index.html"
   "web/manifest.json"
