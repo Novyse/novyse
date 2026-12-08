@@ -52,14 +52,18 @@ Future<DesktopUpdaterController> createDesktopUpdaterController({
 }
 
 /// Clears a wedged pending-install marker left behind by a failed attempt.
-Future<void> clearStalePendingDesktopInstall() async {
+///
+/// [keepForRecovery] is true while native recovery is still in flight
+Future<void> clearStalePendingDesktopInstall({
+  bool keepForRecovery = false,
+}) async {
+  if (keepForRecovery) return;
   try {
     final recoveryStore = await createUpdateRecoveryStore();
     final marker = await recoveryStore.readPendingInstall(
       channel: _updateChannel,
     );
     if (marker == null) return;
-    if (marker.updateVersion == config.appVersion) return;
     final stagingPath = marker.stagingPath;
     if (stagingPath != null && stagingPath.isNotEmpty) {
       try {
@@ -82,17 +86,20 @@ Future<void> clearStalePendingDesktopInstall() async {
 
 Future<void> recoverPendingDesktopInstall() async {
   if (kIsWeb) return;
-  if (currentPlatform != AppPlatform.desktop ||
-      currentInstallSource != AppInstallSource.direct ||
-      !canSelfUpdateInstallation()) {
-    return;
+  var keepForRecovery = false;
+  if (currentPlatform == AppPlatform.desktop &&
+      currentInstallSource == AppInstallSource.direct &&
+      canSelfUpdateInstallation()) {
+    DesktopUpdaterController? controller;
+    try {
+      controller = await createDesktopUpdaterController();
+      await controller.recoverPendingInstall();
+      keepForRecovery = controller.state is UpdateInstalling;
+    } catch (e) {
+      debugPrint('[updater] pending-install recovery skipped: $e');
+    } finally {
+      controller?.dispose();
+    }
   }
-  try {
-    final controller = await createDesktopUpdaterController();
-    await controller.recoverPendingInstall();
-    controller.dispose();
-  } catch (e) {
-    debugPrint('[updater] pending-install recovery skipped: $e');
-  }
-  await clearStalePendingDesktopInstall();
+  await clearStalePendingDesktopInstall(keepForRecovery: keepForRecovery);
 }
