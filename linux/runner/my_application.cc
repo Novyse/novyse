@@ -7,6 +7,12 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
+#if GLIB_CHECK_VERSION(2, 74, 0)
+#define NOVYSE_APPLICATION_FLAGS G_APPLICATION_DEFAULT_FLAGS
+#else
+#define NOVYSE_APPLICATION_FLAGS G_APPLICATION_FLAGS_NONE
+#endif
+
 struct _MyApplication {
   GtkApplication parent_instance;
   char **dart_entrypoint_arguments;
@@ -23,9 +29,40 @@ static void first_frame_cb(MyApplication *self, FlView *view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+static void queue_resize_leaves(GtkWidget *widget) {
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget),
+                         (GtkCallback)queue_resize_leaves, nullptr);
+  } else {
+    gtk_widget_queue_resize(widget);
+  }
+}
+
+// TODO: remove when fixed
+// Works around flutter/flutter#197519 (Flutter 3.50 on Wayland): GTK destroys
+// the toplevel's wl_surface when the window is hidden, and FlView's subsurface
+// renderer looks for the replacement before it exists, so a window shown again
+// stays black. A resize makes the renderer look again once the window is
+// mapped. Once the engine fix ships this is a harmless extra layout pass.
+static gboolean window_map_cb(GtkWidget *window, GdkEvent *event,
+                              gpointer view) {
+  queue_resize_leaves(GTK_WIDGET(view));
+  return FALSE;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication *application) {
   MyApplication *self = MY_APPLICATION(application);
+
+  // Launching the app again is forwarded here by GApplication instead of
+  // starting a second process
+  GList *windows = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (windows != nullptr) {
+    GtkWidget *existing = GTK_WIDGET(windows->data);
+    gtk_widget_show(existing);
+    gtk_window_present(GTK_WINDOW(existing));
+    return;
+  }
   GtkWindow *window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -93,6 +130,7 @@ static void my_application_activate(GApplication *application) {
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+  g_signal_connect(window, "map-event", G_CALLBACK(window_map_cb), view);
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.
@@ -183,5 +221,5 @@ MyApplication *my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     NOVYSE_APPLICATION_FLAGS, nullptr));
 }

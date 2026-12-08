@@ -1,4 +1,5 @@
-import 'dart:async' show Future;
+import 'dart:async' show Future, unawaited;
+import 'dart:ffi' as ffi;
 import 'dart:io' show Platform, exit;
 import 'dart:ui' show AppExitResponse, AppLifecycleState;
 
@@ -142,13 +143,7 @@ abstract final class DesktopWindowController {
         current?.hide();
         return;
       }
-      _forceQuit = true;
-      if (!isCustomChromeEnabled) return;
-      _guard('quit', () => Application.instance.quit(0));
-      Future.delayed(
-        const Duration(milliseconds: 500),
-        () => _guard('exit', () => exit(0)),
-      );
+      _quit();
     });
   }
 
@@ -218,15 +213,25 @@ abstract final class DesktopWindowController {
     });
   }
 
-  static void quitApp() {
+  static void _quit() {
     _forceQuit = true;
     if (!isCustomChromeEnabled) return;
-    _guard('quit', () => Application.instance.quit(0));
-    Future.delayed(
-      const Duration(milliseconds: 500),
-      () => _guard('exit', () => exit(0)),
-    );
+    _guard('disposeTray', () => unawaited(DesktopTrayController.dispose()));
+    if (Platform.isLinux) {
+      try {
+        ffi.DynamicLibrary.process()
+            .lookupFunction<ffi.Void Function(ffi.Int32), void Function(int)>(
+              '_exit',
+            )(0);
+        return;
+      } catch (e) {
+        debugPrint('[Window] _exit unavailable: $e');
+      }
+    }
+    exit(0);
   }
+
+  static void quitApp() => _quit();
 
   static void resetForceQuitForTest() {
     _forceQuit = false;
