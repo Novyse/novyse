@@ -161,6 +161,7 @@ class _TurnstileWidgetState extends State<TurnstileWidget> {
   String _generateHtml() {
     final siteKey = jsonEncode(widget.siteKey);
     final theme = jsonEncode(widget.theme);
+    final fallbackColor = widget.theme == 'light' ? '#ffffff' : '#0b0b0f';
     final actionParam = widget.action != null
         ? 'action: ${jsonEncode(widget.action)},'
         : '';
@@ -173,7 +174,7 @@ class _TurnstileWidgetState extends State<TurnstileWidget> {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <script id="cf-turnstile-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <style>
     * {
       box-sizing: border-box;
@@ -181,7 +182,7 @@ class _TurnstileWidgetState extends State<TurnstileWidget> {
       padding: 0;
     }
     html, body {
-      background-color: transparent !important;
+      background-color: $fallbackColor !important;
       width: 100%;
       height: 100%;
       display: flex;
@@ -204,7 +205,8 @@ class _TurnstileWidgetState extends State<TurnstileWidget> {
     var rendered = false;
     var widgetId = null;
     var errorCount = 0;
-    var loadDeadline = Date.now() + 20000;
+    var scriptRetries = 0;
+    var loadDeadline = Date.now() + 15000;
 
     function postToApp(type, value) {
       if (!window.TurnstileBridge) return;
@@ -213,6 +215,25 @@ class _TurnstileWidgetState extends State<TurnstileWidget> {
         payload.value = String(value);
       }
       TurnstileBridge.postMessage(JSON.stringify(payload));
+    }
+
+    function retryScript() {
+      if (rendered || window.turnstile) return;
+      if (scriptRetries >= 2) {
+        postToApp('error', 'turnstile-script-failed');
+        return;
+      }
+      scriptRetries++;
+      var previous = document.getElementById('cf-turnstile-script');
+      if (previous) previous.remove();
+      var script = document.createElement('script');
+      script.id = 'cf-turnstile-script';
+      script.src =
+        'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&retry=' +
+        scriptRetries;
+      script.async = true;
+      document.head.appendChild(script);
+      setTimeout(retryScript, 5000);
     }
 
     function renderTurnstile() {
@@ -275,6 +296,7 @@ class _TurnstileWidgetState extends State<TurnstileWidget> {
       }
     }
 
+    setTimeout(retryScript, 5000);
     window.addEventListener('load', renderTurnstile);
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
       renderTurnstile();
