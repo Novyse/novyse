@@ -281,8 +281,14 @@ fi
 # 1. Synchronize branch metadata (pubspec name & description)
 bash "$SCRIPT_DIR/sync-branch.sh"
 
-# 2. Synchronize version in pubspec.yaml
-bash "$SCRIPT_DIR/sync-version.sh"
+# 2. Synchronize version in pubspec.yaml. The package stage reuses the
+# version bumped by the unsigned stage; running it twice would skip a
+# build number without rebuilding the binary.
+if [ "${NOVYSE_WINDOWS_STAGE:-full}" != "package" ]; then
+  bash "$SCRIPT_DIR/sync-version.sh"
+else
+  echo "⏭️  [SYNC-VERSION] Package stage reuses the unsigned build's version."
+fi
 
 # 3. Synchronize desktop update keys
 bash "$SCRIPT_DIR/sync-update-keys.sh"
@@ -308,6 +314,81 @@ fi
 
 # 5. Compose the launcher icons
 bash "$SCRIPT_DIR/sync-icons.sh"
+
+# desktop_updater writes ZIP entries as FAT, so extracting the artifact leaves
+# novyse and the install helper non-executable. Rebuild the same payload with
+# the system zip, which writes Unix modes, then refresh the descriptor hash.
+repack_linux_updater_zip() {
+  local zip_path="$1" release_path="$2"
+  local stage
+  for tool in unzip zip jq sha256sum; do
+    command -v "$tool" >/dev/null 2>&1 || {
+      echo "❌ [DESKTOP-UPDATER] '$tool' is required to package the Linux ZIP." >&2
+      return 1
+    }
+  done
+  [ -f "$zip_path" ] || {
+    echo "❌ [DESKTOP-UPDATER] ZIP not found: $zip_path" >&2
+    return 1
+  }
+  [ -f "$release_path" ] || {
+    echo "❌ [DESKTOP-UPDATER] Release descriptor not found: $release_path" >&2
+    return 1
+  }
+  stage="$(mktemp -d)" || return 1
+  if ! unzip -q "$zip_path" -d "$stage"; then
+    rm -rf "$stage"
+    return 1
+  fi
+  # Normalize the FAT-extracted modes, then mark the two entry points.
+  find "$stage" -type d -exec chmod 755 {} +
+  find "$stage" -type f -exec chmod 644 {} +
+  local executable
+  for executable in \
+    novyse \
+    lib/desktop-updater-helper \
+    libexec/desktop-updater-helper \
+    desktop-updater-helper; do
+    if [ -f "$stage/$executable" ]; then
+      chmod 755 "$stage/$executable"
+    fi
+  done
+  if [ ! -f "$stage/novyse" ]; then
+    echo "❌ [DESKTOP-UPDATER] ZIP has no novyse executable." >&2
+    rm -rf "$stage"
+    return 1
+  fi
+  rm -f "$zip_path" || {
+    rm -rf "$stage"
+    return 1
+  }
+  # -y keeps symlinks; -X omits extra host attributes.
+  if ! (cd "$stage" && zip -q -r -X -y "$zip_path" .); then
+    rm -rf "$stage"
+    return 1
+  fi
+  local sha length
+  sha="$(sha256sum "$zip_path" | awk '{print $1}')" || {
+    rm -rf "$stage"
+    return 1
+  }
+  length="$(wc -c < "$zip_path" | tr -d '[:space:]')" || {
+    rm -rf "$stage"
+    return 1
+  }
+  if ! jq --arg sha "$sha" --argjson length "$length" \
+    '.artifact.sha256 = $sha | .artifact.length = $length' \
+    "$release_path" > "$release_path.tmp"; then
+    rm -f "$release_path.tmp"
+    rm -rf "$stage"
+    return 1
+  fi
+  mv "$release_path.tmp" "$release_path" || {
+    rm -rf "$stage"
+    return 1
+  }
+  rm -rf "$stage"
+}
 
 build_desktop_updater_zip() {
   local du_platform="$1" input_path="$2" package_id="$3"
@@ -337,6 +418,21 @@ build_desktop_updater_zip() {
     --channel stable \
     --artifact-url "$artifact_url"; then
     echo "✅ [DESKTOP-UPDATER] Created: $out_dir"
+    if [ "$du_platform" = "linux" ]; then
+      local zip_path="$out_dir/${APP_NAME}-${APP_VERSION}-linux.zip"
+      if [ ! -f "$zip_path" ]; then
+        zip_path="$(find "$out_dir" -maxdepth 1 -type f -name '*.zip' | head -n 1)"
+      fi
+      if [ -z "$zip_path" ] || [ ! -f "$zip_path" ]; then
+        echo "❌ [DESKTOP-UPDATER] Linux updater ZIP was not created." >&2
+        exit 1
+      fi
+      # Repack with Unix modes and refresh hash/length before signing.
+      repack_linux_updater_zip "$zip_path" "$out_dir/release.json" || {
+        echo "❌ [DESKTOP-UPDATER] Failed to prepare the Linux updater ZIP." >&2
+        exit 1
+      }
+    fi
   else
     echo "⚠️  [DESKTOP-UPDATER WARNING] Packaging failed for $du_platform; continuing."
   fi
@@ -424,8 +520,27 @@ build_linux() {
 }
 
 build_windows() {
-  echo "🪟 Building Windows for $APP_NAME..."
-  flutter build windows --release "${DART_DEFINES[@]}"
+  # Production CI signs in two stages so SignPath can inspect the unsigned
+  # binaries: `unsigned` builds and stops, `package` resumes after signing.
+  # Local `full` builds stay unsigned; only the CI pipeline signs Windows.
+  local stage="${NOVYSE_WINDOWS_STAGE:-full}"
+  case "$stage" in
+    full | unsigned | package) ;;
+    *)
+      echo "❌ [WINDOWS] Unknown NOVYSE_WINDOWS_STAGE '$stage' (full|unsigned|package)." >&2
+      exit 1
+      ;;
+  esac
+
+  echo "🪟 Building Windows for $APP_NAME (stage=$stage)..."
+  if [ "$stage" != "package" ]; then
+    flutter build windows --release "${DART_DEFINES[@]}"
+  fi
+
+  if [ "$stage" = "unsigned" ]; then
+    echo "✅ [WINDOWS] Unsigned bundle ready at build/windows/x64/runner/Release."
+    return 0
+  fi
 
   generate_helper_policy "windows" "$ROOT_DIR/build/windows/x64/runner/Release"
 
