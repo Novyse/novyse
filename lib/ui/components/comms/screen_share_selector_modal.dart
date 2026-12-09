@@ -1,7 +1,7 @@
 import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:io' as io;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,7 +82,12 @@ class ScreenShareSelectorModal extends StatefulWidget {
     return false;
   }
 
+  @visibleForTesting
+  static bool? debugUseCustomPicker;
+
   static bool get useCustomPicker {
+    final override = debugUseCustomPicker;
+    if (override != null) return override;
     if (kIsWeb) return false;
     if (hasNativePicker) return false;
     return io.Platform.isLinux || io.Platform.isMacOS || io.Platform.isWindows;
