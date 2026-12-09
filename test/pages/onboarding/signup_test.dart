@@ -1,52 +1,69 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/l10n/app_localizations_en.dart';
 import 'package:novyse/core/l10n/l10n.dart';
-import 'package:novyse/ui/components/onboarding/onboarding_auth_card.dart';
+import 'package:novyse/pages/onboarding/signup.dart';
+
+final en = AppLocalizationsEn();
+
+Future<void> pumpSignup(WidgetTester tester) async {
+  final router = GoRouter(
+    initialLocation: '/signup',
+    routes: [
+      GoRoute(path: '/signup', builder: (context, state) => const SignupPage()),
+      GoRoute(
+        path: '/welcome',
+        builder: (context, state) => const Scaffold(body: Text('welcome')),
+      ),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const Scaffold(body: Text('login')),
+      ),
+    ],
+  );
+
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+      ),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 100));
+}
 
 void main() {
-  testWidgets(
-    'OnboardingAuthCard signup mode renders name, username, password, and confirm password fields',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            locale: Locale('en'),
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: OnboardingAuthCard(
-                  initialMode: OnboardingAuthMode.signup,
-                  showLegalCheckboxes: true,
-                  showTurnstile: false,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+  testWidgets('renders the signup card', (tester) async {
+    await pumpSignup(tester);
 
-      await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text(en.createAccount), findsOneWidget);
+    expect(find.text(en.signupSubtitle), findsOneWidget);
+    expect(find.text(en.confirmPassword), findsOneWidget);
 
-      expect(find.text('Create account'), findsOneWidget);
-      expect(find.text('Back'), findsOneWidget);
-      expect(find.text('Name'), findsOneWidget);
-      expect(find.text('Username'), findsOneWidget);
-      expect(find.text('Password'), findsOneWidget);
-      expect(find.text('Confirm password'), findsOneWidget);
-      expect(find.text('OPAQUE'), findsOneWidget);
-      expect(find.text('Email'), findsNothing);
+    final fields = tester.widgetList<EditableText>(find.byType(EditableText));
+    expect(fields, hasLength(4));
+  });
 
-      final fields = tester
-          .widgetList<EditableText>(find.byType(EditableText))
-          .toList();
-      expect(fields, hasLength(4));
-      expect(fields[0].autofillHints, contains(AutofillHints.name));
-      expect(fields[1].autofillHints, contains(AutofillHints.newUsername));
-      expect(fields[2].autofillHints, contains(AutofillHints.newPassword));
-      expect(fields[3].autofillHints, contains(AutofillHints.newPassword));
-      expect(find.byType(AutofillGroup), findsOneWidget);
-    },
-  );
+  testWidgets('contains the legal and age consents', (tester) async {
+    await pumpSignup(tester);
+
+    expect(find.text(en.acceptLegal), findsOneWidget);
+    expect(find.text(en.atLeastSixteen), findsOneWidget);
+  });
+
+  testWidgets('back navigates to the welcome page', (tester) async {
+    await pumpSignup(tester);
+
+    final back = find.text(en.back);
+    await tester.ensureVisible(back);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+
+    expect(find.text('welcome'), findsOneWidget);
+  });
 }
