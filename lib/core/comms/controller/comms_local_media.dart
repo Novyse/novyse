@@ -23,6 +23,7 @@ mixin CommsLocalMediaMixin
             : null,
       );
       (this as CommsNotifier).syncCommsNotification();
+      unawaited(_reconcileMicrophoneDevice());
     } catch (e) {
       debugPrint('[CommsController] Failed to toggle microphone: $e');
       state = state.copyWith(
@@ -50,6 +51,7 @@ mixin CommsLocalMediaMixin
       );
       state = state.copyWith(isAudioEnabled: enabled);
       (this as CommsNotifier).syncCommsNotification();
+      unawaited(_reconcileMicrophoneDevice());
     } catch (e) {
       debugPrint('[CommsController] Failed to set microphone state: $e');
       state = state.copyWith(

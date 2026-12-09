@@ -67,21 +67,52 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
     });
   }
 
-  /// Whether the published microphone is bound to a capture device the app
-  /// would no longer open (removed, or no longer the resolved default).
+  /// Whether the published microphone is capturing a device other than the
+  /// one the app would open now (selection changed, device removed, or a
+  /// browser that ignored the request while prompting for the permission).
   bool _inputNeedsReopen() {
     final local = state.room?.localParticipant;
     if (local == null || !state.isAudioEnabled) return false;
     final target = _microphoneDeviceId();
     for (final publication in local.audioTrackPublications) {
       final track = publication.track;
-      if (track is LocalAudioTrack &&
-          track.source == TrackSource.microphone &&
-          track.currentOptions.deviceId != target) {
+      if (track is! LocalAudioTrack ||
+          track.source != TrackSource.microphone) {
+        continue;
+      }
+      if (!CommsDevicesDefaults.microphoneCaptureMatches(
+        target: target,
+        requestedId: track.currentOptions.deviceId,
+        capturedId: isWeb ? _capturedAudioDeviceId(track) : null,
+      )) {
         return true;
       }
     }
     return false;
+  }
+
+  /// Device actually capturing [track], as reported by the media engine.
+  String? _capturedAudioDeviceId(LocalAudioTrack track) {
+    try {
+      final id = track.mediaStreamTrack.getSettings()['deviceId'];
+      if (id is String && id.isNotEmpty) return id;
+    } catch (e) {
+      debugPrint('[CommsController] Failed to read capture device: $e');
+    }
+    return null;
+  }
+
+  /// Puts the live capture back on the saved microphone.
+  Future<void> _reconcileMicrophoneDevice() async {
+    if (!isWeb || state.room?.localParticipant == null) return;
+    if (!state.isAudioEnabled) return;
+    try {
+      await ref.read(commsDevicesProvider.notifier).refresh();
+      if (!_inputNeedsReopen()) return;
+      await _reopenMicrophone();
+    } catch (e) {
+      debugPrint('[CommsController] Failed to reconcile microphone: $e');
+    }
   }
 
   void _reapplyInputAfterDeviceChange() {

@@ -62,9 +62,11 @@ mixin CommsMediaSettingsMixin on Notifier<CommsState> {
     final saved = _savedDeviceId(CommsDevicesDefaults.kAudioInputKey);
     if (saved != CommsDevicesDefaults.kDefaultId) {
       final inputs = ref.read(commsDevicesProvider).audioInputs;
-      if (inputs.isEmpty || inputs.any((device) => device.id == saved)) {
+      if (inputs.any((device) => device.id == saved)) {
         return saved;
       }
+      if (isWeb) return null;
+      if (inputs.isEmpty) return saved;
     }
     if (currentPlatform != AppPlatform.desktop) return null;
     try {

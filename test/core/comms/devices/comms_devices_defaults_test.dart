@@ -21,6 +21,68 @@ void main() {
     });
   });
 
+  group('microphoneCaptureMatches', () {
+    test('requires the track to be opened on the wanted device', () {
+      expect(
+        CommsDevicesDefaults.microphoneCaptureMatches(
+          target: 'mic-1',
+          requestedId: 'mic-1',
+          capturedId: null,
+        ),
+        isTrue,
+      );
+      expect(
+        CommsDevicesDefaults.microphoneCaptureMatches(
+          target: 'mic-1',
+          requestedId: 'mic-2',
+          capturedId: 'mic-1',
+        ),
+        isFalse,
+      );
+    });
+
+    test('detects a browser that captured another device', () {
+      expect(
+        CommsDevicesDefaults.microphoneCaptureMatches(
+          target: 'mic-1',
+          requestedId: 'mic-1',
+          capturedId: 'mic-2',
+        ),
+        isFalse,
+      );
+      expect(
+        CommsDevicesDefaults.microphoneCaptureMatches(
+          target: 'mic-1',
+          requestedId: 'mic-1',
+          capturedId: 'mic-1',
+        ),
+        isTrue,
+      );
+    });
+
+    test('does not restart while the capture device is unknown', () {
+      expect(
+        CommsDevicesDefaults.microphoneCaptureMatches(
+          target: 'mic-1',
+          requestedId: 'mic-1',
+          capturedId: null,
+        ),
+        isTrue,
+      );
+    });
+
+    test('the system default has no device to compare', () {
+      expect(
+        CommsDevicesDefaults.microphoneCaptureMatches(
+          target: null,
+          requestedId: null,
+          capturedId: 'mic-2',
+        ),
+        isTrue,
+      );
+    });
+  });
+
   group('defaultOptionLabel', () {
     test('renders the plain default when the name is unknown', () {
       expect(CommsDevicesDefaults.defaultOptionLabel(null), 'Default');

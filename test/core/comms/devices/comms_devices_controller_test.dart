@@ -154,6 +154,24 @@ void main() {
     expect(state.selectedVideoInputId, CommsDevicesDefaults.kDefaultId);
   });
 
+  test('a redacted pre-permission device is not offered', () async {
+    // Browsers list a single entry with an empty id + label until a capture
+    // has been granted: it can never be opened back as a device.
+    mockSources([
+      _source('', '', 'audioinput'),
+      _source('mic-1', 'Mic One', 'audioinput'),
+    ]);
+    seed(
+      settings: {CommsDevicesDefaults.kAudioInputKey: 'mic-1'},
+    );
+
+    await notifier().refresh();
+
+    final state = container.read(commsDevicesProvider);
+    expect(state.audioInputs.map((d) => d.id), ['mic-1']);
+    expect(state.selectedAudioInputId, 'mic-1');
+  });
+
   test('the browser pseudo-device becomes the system default', () async {
     mockSources([
       _source('default', 'Default', 'audioinput', group: 'g1'),

@@ -173,14 +173,15 @@ class CommsDevicesNotifier extends Notifier<CommsDevicesState> {
     String fallback,
   ) => [
     for (var i = 0; i < raw.length; i++)
-      CommsDevice(
-        id: raw[i].deviceId,
-        label: raw[i].label.trim().isNotEmpty
-            ? raw[i].label.trim()
-            : '$fallback ${i + 1}',
-        kind: kind,
-        groupId: raw[i].groupId,
-      ),
+      if (raw[i].deviceId.trim().isNotEmpty)
+        CommsDevice(
+          id: raw[i].deviceId,
+          label: raw[i].label.trim().isNotEmpty
+              ? raw[i].label.trim()
+              : '$fallback ${i + 1}',
+          kind: kind,
+          groupId: raw[i].groupId,
+        ),
   ];
 }
 

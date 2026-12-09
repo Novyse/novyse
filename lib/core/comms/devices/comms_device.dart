@@ -59,6 +59,20 @@ abstract final class CommsDevicesDefaults {
     return savedId;
   }
 
+  /// Whether the running microphone capture is already on [target].
+  ///
+  /// [requestedId] is the device the track was opened with; [capturedId] is the
+  /// one the media engine reports for it, when the platform can report it.
+  static bool microphoneCaptureMatches({
+    required String? target,
+    required String? requestedId,
+    String? capturedId,
+  }) {
+    if (requestedId != target) return false;
+    if (target == null) return true;
+    return capturedId == null || capturedId == target;
+  }
+
   static const _pseudoIds = {'default', 'communications'};
 
   /// Folds the system default into a single `Default: name` option.

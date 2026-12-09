@@ -143,6 +143,7 @@ mixin CommsConnectionMixin
           if (!_isDisposed) {
             state = state.copyWith(isAudioEnabled: true);
             (this as CommsNotifier).syncCommsNotification();
+            await _reconcileMicrophoneDevice();
           }
         } catch (e) {
           debugPrint('[CommsController] Error enabling default microphone: $e');
