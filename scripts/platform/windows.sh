@@ -114,6 +114,9 @@ generate_wix_wxs() {
   <Product Id="*" Name="${APP_NAME}" Language="1033" Version="${win_ver}" Manufacturer="${AUTHOR_NAME}" UpgradeCode="E1D4A7F2-81F1-4A59-86BC-71D62D55A67B">
     <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <!-- Lets the running app locate its MSI uninstall entry and disable
+         in-app updates, which cannot replace a per-machine install. -->
+    <Property Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" />
     <MediaTemplate EmbedCab="yes" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
