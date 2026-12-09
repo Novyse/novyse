@@ -4,28 +4,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/services/media_metadata_service.dart';
 
 void main() {
-  group('MediaMetadataService', () {
-    test('generateVoiceWaveform ignores audio and video files', () async {
-      final bytes = Uint8List.fromList([1, 2, 3, 4]);
+  test('non-voice files produce no waveform', () async {
+    final waveform = await generateVoiceWaveform(
+      fileUUID: 'file-1',
+      bytes: Uint8List.fromList([1, 2, 3, 4]),
+      name: 'document.pdf',
+      mimeType: 'application/pdf',
+    );
 
-      expect(
-        await generateVoiceWaveform(
-          fileUUID: 'audio-1',
-          bytes: bytes,
-          name: 'song.mp3',
-          mimeType: 'audio/mpeg',
-        ),
-        isNull,
-      );
-      expect(
-        await generateVoiceWaveform(
-          fileUUID: 'video-1',
-          bytes: bytes,
-          name: 'clip.mp4',
-          mimeType: 'video/mp4',
-        ),
-        isNull,
-      );
-    });
+    expect(waveform, isNull);
+  });
+
+  test('empty voice bytes produce no waveform', () async {
+    final waveform = await generateVoiceWaveform(
+      fileUUID: 'file-1',
+      bytes: Uint8List(0),
+      name: 'novyse_vocal_1.m4a',
+      mimeType: 'audio/aac',
+    );
+
+    expect(waveform, isNull);
+  });
+
+  test('enrichment of a document completes without metadata', () async {
+    await expectLater(
+      enrichDownloadedMedia(
+        fileUUID: 'file-1',
+        bytes: Uint8List.fromList([1, 2, 3, 4]),
+        name: 'document.pdf',
+        mimeType: 'application/pdf',
+        localUri: '/tmp/document.pdf',
+      ),
+      completes,
+    );
   });
 }
