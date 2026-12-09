@@ -16,6 +16,9 @@ import 'package:novyse/ui/components/comms/screen_share_selector_modal.dart';
 void main() {
   const channel = MethodChannel('FlutterWebRTC.Method');
 
+  ScreenShareSelectorModal.debugUseCustomPicker = true;
+  tearDownAll(() => ScreenShareSelectorModal.debugUseCustomPicker = null);
+
   final en = AppLocalizationsEn();
 
   /// The custom-picker branch is active only where the OS does not provide a

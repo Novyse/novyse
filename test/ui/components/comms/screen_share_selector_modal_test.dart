@@ -32,18 +32,19 @@ Future<void> _pump(
           body: Center(
             child: TextButton(
               onPressed: () async {
-                _result = await Navigator.of(context).push<ScreenShareSetupResult>(
-                  MaterialPageRoute(
-                    builder: (_) => Scaffold(
-                      body: SingleChildScrollView(
-                        child: ScreenShareSelectorModal(
-                          initial: initial,
-                          isPremium: isPremium,
+                _result = await Navigator.of(context)
+                    .push<ScreenShareSetupResult>(
+                      MaterialPageRoute(
+                        builder: (_) => Scaffold(
+                          body: SingleChildScrollView(
+                            child: ScreenShareSelectorModal(
+                              initial: initial,
+                              isPremium: isPremium,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                );
+                    );
               },
               child: const Text('open'),
             ),
@@ -57,12 +58,13 @@ Future<void> _pump(
   await tester.pump();
 }
 
-ScreenShareQualityFields _fields(WidgetTester tester) =>
-    tester.widget<ScreenShareQualityFields>(
-      find.byType(ScreenShareQualityFields),
-    );
+ScreenShareQualityFields _fields(WidgetTester tester) => tester
+    .widget<ScreenShareQualityFields>(find.byType(ScreenShareQualityFields));
 
 void main() {
+  ScreenShareSelectorModal.debugUseCustomPicker = true;
+  tearDownAll(() => ScreenShareSelectorModal.debugUseCustomPicker = null);
+
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, (call) async {

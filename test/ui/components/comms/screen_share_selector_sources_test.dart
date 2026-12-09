@@ -21,6 +21,11 @@ void main() {
   const channel = MethodChannel('FlutterWebRTC.Method');
   final l10n = lookupAppL10n(const Locale('en'));
 
+  // The CI host can be Wayland, where the modal would choose the native-picker
+  // flow: force the enumerator flow so the custom-picker branches are tested.
+  ScreenShareSelectorModal.debugUseCustomPicker = true;
+  tearDownAll(() => ScreenShareSelectorModal.debugUseCustomPicker = null);
+
   /// The picker only exists where the OS has none (X11/macOS/Windows).
   final customPicker = ScreenShareSelectorModal.useCustomPicker;
 
@@ -31,14 +36,17 @@ void main() {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   );
 
-  Map<String, dynamic> source(String id, String name, {String type = 'screen'}) =>
-      {
-        'id': id,
-        'name': name,
-        'type': type,
-        'thumbnailSize': {'width': 320, 'height': 180, 'scaleFactor': 1.0},
-        'thumbnail': thumbnail,
-      };
+  Map<String, dynamic> source(
+    String id,
+    String name, {
+    String type = 'screen',
+  }) => {
+    'id': id,
+    'name': name,
+    'type': type,
+    'thumbnailSize': {'width': 320, 'height': 180, 'scaleFactor': 1.0},
+    'thumbnail': thumbnail,
+  };
 
   void mockCapturer(List<Map<String, dynamic>>? sources) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -115,10 +123,8 @@ void main() {
         .onChanged(type);
   }
 
-  ScreenShareQualityFields fields(WidgetTester tester) =>
-      tester.widget<ScreenShareQualityFields>(
-        find.byType(ScreenShareQualityFields),
-      );
+  ScreenShareQualityFields fields(WidgetTester tester) => tester
+      .widget<ScreenShareQualityFields>(find.byType(ScreenShareQualityFields));
 
   setUp(() {
     requestedTypes.clear();
