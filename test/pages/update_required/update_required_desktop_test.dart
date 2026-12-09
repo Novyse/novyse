@@ -70,6 +70,7 @@ void main() {
     await tester.pumpWidget(_app(minVersion: '1.2.3'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text(l10n.updaterUpdateNow));
     await tester.tap(find.text(l10n.updaterUpdateNow));
     // The backend does not exist under `flutter test`, so the phase is only
     // observed while it is working: an indeterminate bar and the status line.

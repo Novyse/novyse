@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novyse/core/updater/install_guidance.dart';
+import 'package:novyse/core/updater/linux_package_kind.dart';
 import 'package:novyse/core/updater/self_update_capability.dart';
+import 'package:novyse/core/updater/windows_install_kind.dart';
 import 'package:novyse/core/utils/platform.dart';
 
 void main() {
@@ -33,6 +36,26 @@ void main() {
       );
     });
 
+    test('Windows MSI and protected installs never self-update', () {
+      for (final kind in [
+        WindowsInstallKind.msi,
+        WindowsInstallKind.protected,
+      ]) {
+        expect(
+          canSelfUpdate(
+            platform: desktopDirect.platform,
+            os: AppOS.windows,
+            source: desktopDirect.source,
+            installWritable: true,
+            hasTrustedKeys: true,
+            windowsKind: kind,
+          ),
+          isFalse,
+          reason: kind.name,
+        );
+      }
+    });
+
     test('macOS never self-updates (uncertified builds)', () {
       expect(
         canSelfUpdate(
@@ -46,7 +69,7 @@ void main() {
       );
     });
 
-    test('linux only for writable portable installs (tarballs)', () {
+    test('linux only for writable portable installs (tar/zip)', () {
       expect(
         canSelfUpdate(
           platform: desktopDirect.platform,
@@ -156,12 +179,11 @@ void main() {
       LinuxPackageKind kind({
         bool appImage = false,
         Set<String> tokens = const {},
-      }) =>
-          resolveLinuxPackageKind(
-            source: AppInstallSource.systemPackage,
-            isAppImage: appImage,
-            osReleaseTokens: tokens,
-          );
+      }) => resolveLinuxPackageKind(
+        source: AppInstallSource.systemPackage,
+        isAppImage: appImage,
+        osReleaseTokens: tokens,
+      );
 
       expect(kind(appImage: true), LinuxPackageKind.appimage);
       expect(kind(tokens: {'fedora'}), LinuxPackageKind.rpm);
@@ -209,15 +231,17 @@ void main() {
     });
 
     test('linux system packages resolve per distro kind', () {
-      InstallGuidance guidance(LinuxPackageKind kind) =>
-          resolveInstallGuidance(
-            os: AppOS.linux,
-            source: AppInstallSource.systemPackage,
-            linuxKind: kind,
-            installWritable: false,
-          );
+      InstallGuidance guidance(LinuxPackageKind kind) => resolveInstallGuidance(
+        os: AppOS.linux,
+        source: AppInstallSource.systemPackage,
+        linuxKind: kind,
+        installWritable: false,
+      );
 
-      expect(guidance(LinuxPackageKind.appimage), InstallGuidance.linuxAppImage);
+      expect(
+        guidance(LinuxPackageKind.appimage),
+        InstallGuidance.linuxAppImage,
+      );
       expect(guidance(LinuxPackageKind.rpm), InstallGuidance.linuxRpm);
       expect(guidance(LinuxPackageKind.deb), InstallGuidance.linuxDeb);
       expect(
@@ -247,15 +271,41 @@ void main() {
       );
     });
 
-    test('windows direct resolves to none', () {
+    test('windows direct resolves per install kind', () {
+      InstallGuidance guidance(WindowsInstallKind kind) =>
+          resolveInstallGuidance(
+            os: AppOS.windows,
+            source: AppInstallSource.direct,
+            linuxKind: LinuxPackageKind.portable,
+            installWritable: true,
+            windowsKind: kind,
+          );
+
+      expect(guidance(WindowsInstallKind.portable), InstallGuidance.none);
+      expect(guidance(WindowsInstallKind.msi), InstallGuidance.windowsMsi);
       expect(
-        resolveInstallGuidance(
-          os: AppOS.windows,
-          source: AppInstallSource.direct,
-          linuxKind: LinuxPackageKind.portable,
-          installWritable: true,
-        ),
-        InstallGuidance.none,
+        guidance(WindowsInstallKind.protected),
+        InstallGuidance.windowsProtected,
+      );
+    });
+
+    test('windows system package resolves per install kind', () {
+      InstallGuidance guidance(WindowsInstallKind kind) =>
+          resolveInstallGuidance(
+            os: AppOS.windows,
+            source: AppInstallSource.systemPackage,
+            installWritable: true,
+            windowsKind: kind,
+          );
+
+      expect(guidance(WindowsInstallKind.msi), InstallGuidance.windowsMsi);
+      expect(
+        guidance(WindowsInstallKind.protected),
+        InstallGuidance.windowsProtected,
+      );
+      expect(
+        guidance(WindowsInstallKind.portable),
+        InstallGuidance.windowsProtected,
       );
     });
   });

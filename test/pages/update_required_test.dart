@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/updater/install_guidance.dart';
 import 'package:novyse/core/updater/self_update_capability.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/pages/update_required.dart';
@@ -89,7 +90,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('This install is managed by Flathub. Update it through that store.'),
+      find.text(
+        'This install is managed by Flathub. Update it through that store.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Update Now'), findsNothing);
@@ -106,7 +109,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('This install is managed by Snap Store. Update it through that store.'),
+      find.text(
+        'This install is managed by Snap Store. Update it through that store.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Update Now'), findsNothing);
@@ -263,6 +268,26 @@ void main() {
       await pumpGuidance(tester, guidance: InstallGuidance.readOnlyInstall);
 
       expect(find.textContaining('not writable'), findsOneWidget);
+    });
+
+    testWidgets('renders Windows MSI banner', (tester) async {
+      await pumpGuidance(
+        tester,
+        os: AppOS.windows,
+        guidance: InstallGuidance.windowsMsi,
+      );
+
+      expect(find.textContaining('MSI package'), findsOneWidget);
+    });
+
+    testWidgets('renders Windows protected-folder banner', (tester) async {
+      await pumpGuidance(
+        tester,
+        os: AppOS.windows,
+        guidance: InstallGuidance.windowsProtected,
+      );
+
+      expect(find.textContaining('protected Windows folder'), findsOneWidget);
     });
 
     testWidgets('renders snap banner with command', (tester) async {
