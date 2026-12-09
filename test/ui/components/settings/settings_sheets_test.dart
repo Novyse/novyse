@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
+import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/settings/settings_sheets.dart';
 
 final l10n = lookupAppL10n(const Locale('en'));
@@ -281,9 +283,7 @@ void main() {
     // not after the row's 15px bottom padding.
     final gap =
         tester
-            .getRect(
-              find.text('Not available, see the installation guide'),
-            )
+            .getRect(find.text('Not available, see the installation guide'))
             .top -
         tester.getRect(find.text('Heavy')).bottom;
     expect(gap, lessThanOrEqualTo(4));
@@ -378,7 +378,9 @@ void main() {
     await tester.tap(find.text(l10n.settingsCommonDone));
     await tester.pumpAndSettle();
 
-    final written = (harness.settings.writes['test.multi'] as String).split(',');
+    final written = (harness.settings.writes['test.multi'] as String).split(
+      ',',
+    );
     expect(written.toSet(), {'b', 'c'});
     expect(find.byType(CheckboxListTile), findsNothing);
   });
@@ -427,10 +429,7 @@ void main() {
   });
 
   testWidgets('text sheet saves the edited text', (tester) async {
-    final item = _item(
-      component: SettingComponent.textInput,
-      key: 'test.text',
-    );
+    final item = _item(component: SettingComponent.textInput, key: 'test.text');
 
     final harness = await _open(
       tester,
@@ -449,10 +448,7 @@ void main() {
   });
 
   testWidgets('text sheet submits from the keyboard', (tester) async {
-    final item = _item(
-      component: SettingComponent.textInput,
-      key: 'test.text',
-    );
+    final item = _item(component: SettingComponent.textInput, key: 'test.text');
 
     final harness = await _open(
       tester,
@@ -472,11 +468,15 @@ void main() {
 
     await _open(
       tester,
-      (context, ref) => showSettingsComingSoonSheet(context: context, item: item),
+      (context, ref) =>
+          showSettingsComingSoonSheet(context: context, item: item),
     );
 
     expect(find.text(l10n.settingsCommonComingSoonTitle), findsOneWidget);
-    expect(find.textContaining(l10n.settingsCommonComingSoonMessage), findsOneWidget);
+    expect(
+      find.textContaining(l10n.settingsCommonComingSoonMessage),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text(l10n.settingsCommonDone));
     await tester.pumpAndSettle();
@@ -489,15 +489,59 @@ void main() {
 
     var result = true;
     await _open(tester, (context, ref) {
-      showSettingsConfirmSheet(context: context, ref: ref, item: item).then(
-        (value) => result = value,
-      );
+      showSettingsConfirmSheet(
+        context: context,
+        ref: ref,
+        item: item,
+      ).then((value) => result = value);
     });
 
     await tester.tap(find.text(l10n.settingsCommonCancel));
     await tester.pumpAndSettle();
 
     expect(result, isFalse);
+  });
+
+  testWidgets('delete profile sheet needs the exact handle', (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        settingsControllerProvider.overrideWith(() => _FakeSettings({})),
+        localUserProvider.overrideWithValue(
+          const UserModel(uuid: 'u1', name: 'Ada', handle: 'ada'),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      _app(
+        container,
+        (context, ref) => showDeleteProfileSheet(context: context, ref: ref),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.deleteProfileConfirmTitle), findsOneWidget);
+    expect(
+      find.text(l10n.deleteProfileConfirmInstruction('ada')),
+      findsOneWidget,
+    );
+
+    final delete = find.widgetWithText(AppButton, l10n.delete);
+    expect(tester.widget<AppButton>(delete).onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), 'ada');
+    await tester.pump();
+    expect(tester.widget<AppButton>(delete).onPressed, isNotNull);
+
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await tester.pump();
+    expect(tester.widget<AppButton>(delete).onPressed, isNull);
+
+    await tester.tap(find.widgetWithText(AppButton, l10n.settingsCommonCancel));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.deleteProfileConfirmTitle), findsNothing);
   });
 
   testWidgets('confirm sheet returns true and closes without an action', (
@@ -507,9 +551,11 @@ void main() {
 
     var result = false;
     await _open(tester, (context, ref) {
-      showSettingsConfirmSheet(context: context, ref: ref, item: item).then(
-        (value) => result = value,
-      );
+      showSettingsConfirmSheet(
+        context: context,
+        ref: ref,
+        item: item,
+      ).then((value) => result = value);
     });
 
     await tester.tap(find.text(l10n.settingsCommonConfirm));
