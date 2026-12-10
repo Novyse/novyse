@@ -281,14 +281,8 @@ fi
 # 1. Synchronize branch metadata (pubspec name & description)
 bash "$SCRIPT_DIR/sync-branch.sh"
 
-# 2. Synchronize version in pubspec.yaml. The package stage reuses the
-# version bumped by the unsigned stage; running it twice would skip a
-# build number without rebuilding the binary.
-if [ "${NOVYSE_WINDOWS_STAGE:-full}" != "package" ]; then
-  bash "$SCRIPT_DIR/sync-version.sh"
-else
-  echo "⏭️  [SYNC-VERSION] Package stage reuses the unsigned build's version."
-fi
+# 2. Synchronize version in pubspec.yaml.
+bash "$SCRIPT_DIR/sync-version.sh"
 
 # 3. Synchronize desktop update keys
 bash "$SCRIPT_DIR/sync-update-keys.sh"
@@ -520,27 +514,8 @@ build_linux() {
 }
 
 build_windows() {
-  # Production CI signs in two stages so SignPath can inspect the unsigned
-  # binaries: `unsigned` builds and stops, `package` resumes after signing.
-  # Local `full` builds stay unsigned; only the CI pipeline signs Windows.
-  local stage="${NOVYSE_WINDOWS_STAGE:-full}"
-  case "$stage" in
-    full | unsigned | package) ;;
-    *)
-      echo "❌ [WINDOWS] Unknown NOVYSE_WINDOWS_STAGE '$stage' (full|unsigned|package)." >&2
-      exit 1
-      ;;
-  esac
-
-  echo "🪟 Building Windows for $APP_NAME (stage=$stage)..."
-  if [ "$stage" != "package" ]; then
-    flutter build windows --release "${DART_DEFINES[@]}"
-  fi
-
-  if [ "$stage" = "unsigned" ]; then
-    echo "✅ [WINDOWS] Unsigned bundle ready at build/windows/x64/runner/Release."
-    return 0
-  fi
+  echo "🪟 Building Windows for $APP_NAME..."
+  flutter build windows --release "${DART_DEFINES[@]}"
 
   generate_helper_policy "windows" "$ROOT_DIR/build/windows/x64/runner/Release"
 
