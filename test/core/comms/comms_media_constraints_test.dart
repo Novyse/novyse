@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:livekit_client/livekit_client.dart';
+import 'package:novyse/core/comms/audio/audio_filter.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/utils/platform.dart';
@@ -38,6 +39,19 @@ void main() {
       expect(capture.highPassFilter, isFalse);
       expect(capture.voiceIsolation, isFalse);
       expect(capture.typingNoiseDetection, isFalse);
+    });
+
+    test('echo cancellation follows the setting', () {
+      expect(
+        CommsMediaConstraints.audioCapture(deviceId: 'mic-1').echoCancellation,
+        isFalse,
+      );
+      final cancelling = CommsMediaConstraints.audioCapture(
+        deviceId: 'mic-1',
+        echoCancellation: true,
+      );
+      expect(cancelling.echoCancellation, isTrue);
+      expect(cancelling.noiseSuppression, isFalse);
     });
 
     test('voice publish encoding is maximum quality stereo', () {
@@ -230,26 +244,49 @@ void main() {
   group('Comms settings catalog wiring', () {
     SettingItem item(String key) => SettingsCatalog.findBySettingKey(key)!;
 
-    test('audio filters stay present but disabled and off', () {
+    test('the audio filters are on offer and off by default', () {
       for (final key in [
-        'comms.echoCancellation',
-        'comms.expander',
-        'comms.noiseGateDb',
-        'comms.keystrokeAttenuation',
+        AudioFilter.highPassKey,
+        AudioFilter.expanderKey,
+        AudioFilter.gateKey,
+        AudioFilter.keystrokeKey,
+        CommsMediaConstraints.echoCancellationKey,
       ]) {
         final entry = item(key);
-        expect(entry.disabled, isTrue, reason: key);
+        expect(entry.disabled, isFalse, reason: key);
+        expect(entry.defaultValue, isFalse, reason: key);
+        expect(entry.component, SettingComponent.switchToggle, reason: key);
       }
-      expect(item('comms.echoCancellation').defaultValue, isFalse);
-      expect(item('comms.expander').defaultValue, isFalse);
-      expect(item('comms.keystrokeAttenuation').defaultValue, isFalse);
+      // The parameters only appear once their stage is on.
+      final gate = item(AudioFilter.gateThresholdKey);
+      expect(gate.component, SettingComponent.stepper);
+      expect(gate.disabled, isFalse);
+      expect(gate.defaultValue, AudioFilter.gateDefaultDb);
+      expect(gate.min, -60);
+      expect(gate.max, 0);
+      expect(gate.step, 1);
+      expect(gate.visibleWhen?.settingKey, AudioFilter.gateKey);
+
+      final amount = item(AudioFilter.expanderAmountKey);
+      expect(amount.component, SettingComponent.stepper);
+      expect(amount.defaultValue, AudioFilter.expanderDefaultAmount);
+      expect(amount.step, 5);
+      expect(amount.visibleWhen?.settingKey, AudioFilter.expanderKey);
+
+      // The cutoff is the user's call, not a fixed 90 Hz.
+      final cutoff = item(AudioFilter.highPassFrequencyKey);
+      expect(cutoff.component, SettingComponent.stepper);
+      expect(cutoff.defaultValue, AudioFilter.highPassDefaultHz);
+      expect(cutoff.min, AudioFilter.highPassMinHz);
+      expect(cutoff.max, AudioFilter.highPassMaxHz);
+      expect(cutoff.visibleWhen?.settingKey, AudioFilter.highPassKey);
     });
 
     test('noise reduction defaults to RNNoise and offers every node', () {
-      final node = item('comms.noiseFilter');
+      final node = item(AudioFilter.modeKey);
       expect(node.disabled, isFalse);
-      // The filter is on out of the box: RNNoise light is the cheap node.
-      expect(node.defaultValue, 'light');
+      // Everything starts off: the user chooses what to run.
+      expect(node.defaultValue, 'off');
       expect(node.scope, SettingScope.local);
       expect(node.onOptionPicked, isNotNull);
       expect(node.options!.map((option) => option.value).toList(), [

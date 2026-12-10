@@ -64,7 +64,7 @@ mixin CommsConnectionMixin
           dynacast: true,
           defaultAudioPublishOptions:
               CommsMediaConstraints.maxQualityAudioPublish,
-          defaultAudioCaptureOptions: CommsMediaConstraints.audioCapture(),
+          defaultAudioCaptureOptions: microphoneCaptureOptions(),
           defaultVideoPublishOptions: CommsMediaConstraints.cameraPublishFrom(
             ref.read(settingsControllerProvider),
           ),
@@ -95,7 +95,7 @@ mixin CommsConnectionMixin
         debugPrint('[CommsController] Error starting audio: $e');
       }
 
-      await applyNoiseFilterSetting();
+      await applyAudioFilterSetting();
 
       state = state.copyWith(
         room: () => newRoom,
@@ -136,7 +136,7 @@ mixin CommsConnectionMixin
           await ref.read(commsDevicesProvider.notifier).refresh();
           await newRoom?.localParticipant?.setMicrophoneEnabled(
             true,
-            audioCaptureOptions: CommsMediaConstraints.audioCapture(
+            audioCaptureOptions: microphoneCaptureOptions(
               deviceId: _microphoneDeviceId(),
             ),
           );

@@ -12,7 +12,7 @@ mixin CommsLocalMediaMixin
       final next = !state.isAudioEnabled;
       await localParticipant.setMicrophoneEnabled(
         next,
-        audioCaptureOptions: CommsMediaConstraints.audioCapture(
+        audioCaptureOptions: microphoneCaptureOptions(
           deviceId: _microphoneDeviceId(),
         ),
       );
@@ -45,7 +45,7 @@ mixin CommsLocalMediaMixin
     try {
       await localParticipant.setMicrophoneEnabled(
         enabled,
-        audioCaptureOptions: CommsMediaConstraints.audioCapture(
+        audioCaptureOptions: microphoneCaptureOptions(
           deviceId: _microphoneDeviceId(),
         ),
       );

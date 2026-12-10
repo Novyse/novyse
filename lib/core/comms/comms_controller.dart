@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart';
-import 'package:novyse/core/comms/audio/noise_filter.dart';
+import 'package:novyse/core/comms/audio/audio_filter.dart';
 import 'package:novyse/core/comms/audio/share_audio.dart';
 import 'package:novyse/core/comms/comms_audio.dart';
 import 'package:novyse/core/comms/comms_models.dart';
@@ -65,8 +65,16 @@ class CommsNotifier extends Notifier<CommsState>
     });
     ref.listen<Map<String, Object?>>(settingsControllerProvider, (prev, next) {
       _hydrateVolumes(next);
-      if (prev?[NoiseFilter.modeKey] != next[NoiseFilter.modeKey]) {
-        unawaited(applyNoiseFilterSetting());
+      if (prev?[AudioFilter.modeKey] != next[AudioFilter.modeKey] ||
+          AudioFilter.filtersChanged(prev, next)) {
+        debugPrint(
+          '[AudioFilter] settings changed: ${AudioFilter.changedKeys(prev, next).join(', ')}',
+        );
+        unawaited(applyAudioFilterSetting());
+      }
+      if (prev?[CommsMediaConstraints.echoCancellationKey] !=
+          next[CommsMediaConstraints.echoCancellationKey]) {
+        unawaited(_reopenMicrophone());
       }
     });
     ref.listen<ChatListState>(chatListProvider, (prev, next) {

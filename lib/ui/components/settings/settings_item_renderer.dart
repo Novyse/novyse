@@ -193,6 +193,7 @@ class SettingsItemRenderer extends ConsumerWidget {
           value = defaultVal;
         }
         final errorText = _resolveStepperError(context, ref, item, value);
+        final digits = item.fractionDigits;
         final row = SettingsBaseRow(
           icon: item.icon,
           title: title,
@@ -203,17 +204,20 @@ class SettingsItemRenderer extends ConsumerWidget {
             step: item.step ?? 1.0,
             min: minVal,
             max: maxVal,
+            fractionDigits: digits,
             hasError: errorText != null,
             onChanged: (isDisabled || settingKey == null)
                 ? (_) {}
                 : (next) {
+                    final rounded = double.parse(next.toStringAsFixed(digits));
+                    final value = digits == 0 ? rounded.round() : rounded;
                     final picked = item.onOptionPicked;
                     if (picked != null) {
-                      picked(ref, next.round().toString());
+                      picked(ref, value.toString());
                     } else {
                       ref
                           .read(settingsControllerProvider.notifier)
-                          .set(settingKey, next.round());
+                          .set(settingKey, value);
                     }
                   },
           ),

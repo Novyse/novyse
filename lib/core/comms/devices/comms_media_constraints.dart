@@ -22,6 +22,7 @@ abstract final class CommsMediaConstraints {
   static const shareCustomQualityKey = 'comms.shareCustomQuality';
   static const shareCustomFpsKey = 'comms.shareCustomFps';
   static const shareCustomBitrateKey = 'comms.shareCustomBitrate';
+  static const echoCancellationKey = 'comms.echoCancellation';
 
   // Setting value ids (mirror the catalog option values).
   static const video240p = '240p';
@@ -72,11 +73,18 @@ abstract final class CommsMediaConstraints {
 
   /// Microphone capture with WebRTC's software processing disabled,
   /// except the automatic gain control, which stays on by design.
-  static AudioCaptureOptions audioCapture({String? deviceId}) {
+  ///
+  /// [echoCancellation] is the one other WebRTC stage the app offers: an echo
+  /// canceller needs the playback signal as a reference, which only the audio
+  /// processing module has, so the Rust chain cannot do it.
+  static AudioCaptureOptions audioCapture({
+    String? deviceId,
+    bool echoCancellation = false,
+  }) {
     return AudioCaptureOptions(
       deviceId: deviceId,
       noiseSuppression: false,
-      echoCancellation: false,
+      echoCancellation: echoCancellation,
       autoGainControl: true,
       highPassFilter: false,
       voiceIsolation: false,

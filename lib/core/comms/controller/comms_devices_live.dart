@@ -76,8 +76,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
     final target = _microphoneDeviceId();
     for (final publication in local.audioTrackPublications) {
       final track = publication.track;
-      if (track is! LocalAudioTrack ||
-          track.source != TrackSource.microphone) {
+      if (track is! LocalAudioTrack || track.source != TrackSource.microphone) {
         continue;
       }
       if (!CommsDevicesDefaults.microphoneCaptureMatches(
@@ -142,17 +141,13 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
             track.source != TrackSource.microphone) {
           continue;
         }
-        await track.restartTrack(
-          CommsMediaConstraints.audioCapture(deviceId: target),
-        );
+        await track.restartTrack(microphoneCaptureOptions(deviceId: target));
         reopened = true;
       }
       if (!reopened) {
         await local.setMicrophoneEnabled(
           true,
-          audioCaptureOptions: CommsMediaConstraints.audioCapture(
-            deviceId: target,
-          ),
+          audioCaptureOptions: microphoneCaptureOptions(deviceId: target),
         );
       }
     } catch (e) {
@@ -179,16 +174,14 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
         if (target != null) {
           await track.setDeviceId(target);
         } else if (track.currentOptions.deviceId != null) {
-          await track.restartTrack(CommsMediaConstraints.audioCapture());
+          await track.restartTrack(microphoneCaptureOptions());
         }
         switched = true;
       }
       if (!switched && state.isAudioEnabled) {
         await local.setMicrophoneEnabled(
           true,
-          audioCaptureOptions: CommsMediaConstraints.audioCapture(
-            deviceId: target,
-          ),
+          audioCaptureOptions: microphoneCaptureOptions(deviceId: target),
         );
       }
     } catch (e) {

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/comms/audio/noise_filter.dart';
+import 'package:novyse/core/comms/audio/audio_filter.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_actions.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
@@ -92,7 +92,8 @@ Future<void> showSettingsSelectSheet({
   );
 }
 
-class _SelectOptionRow extends ConsumerWidget {  final SettingItem item;
+class _SelectOptionRow extends ConsumerWidget {
+  final SettingItem item;
   final SettingOption option;
   final Future<void> Function() onPick;
 
@@ -393,9 +394,8 @@ Future<void> showSettingsSliderSheet({
           Center(
             child: Text(
               current.toStringAsFixed(current % 1 == 0 ? 0 : 1),
-              style: Theme.of(
-                sheetContext,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(sheetContext).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: 8),
@@ -609,7 +609,7 @@ class _DeepFilterNetBodyState extends ConsumerState<_DeepFilterNetBody> {
       // running capture.
       await widget.ref
           .read(settingsControllerProvider.notifier)
-          .set(NoiseFilter.modeKey, NoiseNode.heavy.name);
+          .set(AudioFilter.modeKey, NoiseNode.heavy.name);
 
       _reloadPages();
       await _reload();
@@ -653,10 +653,10 @@ class _DeepFilterNetBodyState extends ConsumerState<_DeepFilterNetBody> {
       // The node cannot outlive the files: fall back to the shipped filter
       // before the pack disappears.
       final settings = widget.ref.read(settingsControllerProvider);
-      if (settings[NoiseFilter.modeKey] == NoiseNode.heavy.name) {
+      if (settings[AudioFilter.modeKey] == NoiseNode.heavy.name) {
         await widget.ref
             .read(settingsControllerProvider.notifier)
-            .set(NoiseFilter.modeKey, NoiseNode.light.name);
+            .set(AudioFilter.modeKey, NoiseNode.light.name);
       }
 
       await DfnInstaller.remove();
@@ -748,8 +748,7 @@ class _DeepFilterNetBodyState extends ConsumerState<_DeepFilterNetBody> {
     final failure = switch (_failure) {
       _DeepFilterNetFailure.install => l10n.settingsDeepFilterNetFailed,
       _DeepFilterNetFailure.remove => l10n.settingsDeepFilterNetRemoveFailed,
-      _DeepFilterNetFailure.notLoaded =>
-        l10n.settingsDeepFilterNetNotLoaded,
+      _DeepFilterNetFailure.notLoaded => l10n.settingsDeepFilterNetNotLoaded,
       null => null,
     };
 

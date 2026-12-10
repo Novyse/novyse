@@ -24,8 +24,7 @@ typedef SettingOptionPicked = Future<void> Function(
 
 typedef SettingDateTimeValue = DateTime? Function(WidgetRef ref);
 
-typedef SettingDateTimeChanged =
-    void Function(WidgetRef ref, DateTime value);
+typedef SettingDateTimeChanged = void Function(WidgetRef ref, DateTime value);
 
 typedef SettingValueCleared = void Function(WidgetRef ref);
 
@@ -34,17 +33,16 @@ class SettingColorValue {
   final double angle;
   final String? previewText;
 
-  const SettingColorValue({
-    this.gradient,
-    this.angle = 90,
-    this.previewText,
-  });
+  const SettingColorValue({this.gradient, this.angle = 90, this.previewText});
 }
 
 typedef SettingColorValueLoader = SettingColorValue Function(WidgetRef ref);
 
-typedef SettingColorChanged =
-    void Function(WidgetRef ref, LinearGradient gradient, double angle);
+typedef SettingColorChanged = void Function(
+  WidgetRef ref,
+  LinearGradient gradient,
+  double angle,
+);
 
 /// Conditional visibility: the item renders only when the persisted setting
 /// at [settingKey] equals [equals] (falls back to [defaultValue] when unset).
@@ -86,11 +84,7 @@ enum SettingComponent {
   stepper,
 }
 
-enum SettingDateTimeMode {
-  date,
-  time,
-  dateTime,
-}
+enum SettingDateTimeMode { date, time, dateTime }
 
 /// A stable selectable value with a localized label ([label]).
 ///
@@ -168,6 +162,9 @@ class SettingItem {
   final double? min;
   final double? max;
   final double? step;
+
+  /// Decimals kept by a [SettingComponent.stepper] (0 keeps it an integer).
+  final int fractionDigits;
   final String? actionId;
   final String? externalUrl;
   final String? customRendererId;
@@ -206,6 +203,7 @@ class SettingItem {
     this.min,
     this.max,
     this.step,
+    this.fractionDigits = 0,
     this.actionId,
     this.externalUrl,
     this.customRendererId,

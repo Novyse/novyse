@@ -29,6 +29,29 @@ mixin CommsMediaSettingsMixin on Notifier<CommsState> {
     return fallback;
   }
 
+  /// Reads a persisted boolean setting with [fallback] when missing.
+  bool _savedMediaBool(String key, bool fallback) {
+    try {
+      final raw = ref.read(settingsControllerProvider)[key];
+      if (raw is bool) return raw;
+    } catch (_) {}
+    return fallback;
+  }
+
+  /// Whether the WebRTC echo canceller is requested.
+  bool get isEchoCancellationEnabled =>
+      _savedMediaBool(CommsMediaConstraints.echoCancellationKey, false);
+
+  /// Capture options for the microphone the app would open now: the saved
+  /// device and the saved echo-cancellation choice, everything else off.
+  AudioCaptureOptions microphoneCaptureOptions({
+    String? deviceId,
+    bool? echoCancellation,
+  }) => CommsMediaConstraints.audioCapture(
+    deviceId: deviceId,
+    echoCancellation: echoCancellation ?? isEchoCancellationEnabled,
+  );
+
   /// Reads a persisted int setting or returns null when missing/invalid.
   int? _savedMediaIntOrNull(String key) {
     try {
@@ -41,12 +64,16 @@ mixin CommsMediaSettingsMixin on Notifier<CommsState> {
   }
 
   /// Noise reduction node selected in settings.
-  NoiseNode get noiseFilterNode => NoiseFilter.fromSetting(
-    ref.read(settingsControllerProvider)[NoiseFilter.modeKey],
+  NoiseNode get noiseFilterNode => AudioFilter.fromSetting(
+    ref.read(settingsControllerProvider)[AudioFilter.modeKey],
   );
 
-  /// Installs the noise reduction node for the current setting.
-  Future<void> applyNoiseFilterSetting() => NoiseFilter.apply(noiseFilterNode);
+  /// Installs the noise reduction node and the extra filters for the current
+  /// settings, with every stage the user switched on.
+  Future<void> applyAudioFilterSetting() async {
+    final settings = ref.read(settingsControllerProvider);
+    await AudioFilter.applyAll(settings);
+  }
 
   /// Whether muting the speaker automatically mutes the microphone.
   bool get isMuteMicWithSpeakerEnabled =>
