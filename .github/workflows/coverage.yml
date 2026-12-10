@@ -114,8 +114,12 @@ jobs:
 
       - name: Install test dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev libmpv-dev
+          # Snapcraft's bundled core24 apt cannot parse Ubuntu 26.04 amd64v3 lists.
+          # Without this the apt lists stay empty and every package is "not found".
+          printf '#clear APT::Architecture-Variants;\nAPT::Architecture-Variants "";\n' | sudo tee /etc/apt/apt.conf.d/99zz-disable-amd64v3 >/dev/null
+          sudo rm -f /var/lib/apt/lists/*amd64v3* || true
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libmpv-dev
 
       - name: Restore native assets hooks cache
         uses: actions/cache@v4
