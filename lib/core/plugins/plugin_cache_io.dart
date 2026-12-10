@@ -31,7 +31,12 @@ class PluginCache {
   @visibleForTesting
   PluginCache.forTesting(this._root, {Dio? dio}) : _dio = dio ?? Dio();
 
-  static final PluginCache instance = PluginCache._();
+  static final PluginCache _default = PluginCache._();
+
+  @visibleForTesting
+  static PluginCache? debugInstance;
+
+  static PluginCache get instance => debugInstance ?? _default;
 
   /// Total size allowed on disk.
   static const int budgetBytes = 50 * 1024 * 1024;

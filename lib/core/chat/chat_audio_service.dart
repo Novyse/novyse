@@ -13,7 +13,10 @@ class ChatAudioService extends ChangeNotifier {
 
   static final ChatAudioService instance = ChatAudioService._();
 
-  final AudioPlayer _player = AudioPlayer();
+  // Built on first playback: reading the state of the service (the send path
+  // asks whether a draft is playing) must not need the audio engine.
+  AudioPlayer? _playerInstance;
+  AudioPlayer get _player => _playerInstance ??= AudioPlayer();
 
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<Duration>? _positionSub;
@@ -493,7 +496,8 @@ class ChatAudioService extends ChangeNotifier {
     _positionSub?.cancel();
     _durationSub?.cancel();
     _completeSub?.cancel();
-    _player.dispose();
+    _playerInstance?.dispose();
+    _playerInstance = null;
     super.dispose();
   }
 }

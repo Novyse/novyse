@@ -4,6 +4,37 @@ import 'package:flutter/foundation.dart';
 
 import '../services/auth.dart';
 
+/// One answer of the QR endpoints, detached from the auth SDK types.
+class QrCodeResult {
+  const QrCodeResult({required this.success, this.data, this.error});
+
+  final bool success;
+  final Map<String, dynamic>? data;
+  final String? error;
+}
+
+/// The two QR endpoints the controller talks to; injectable for tests.
+abstract class QrCodeApi {
+  Future<QrCodeResult> newSession();
+  Future<QrCodeResult> status(String token);
+}
+
+class _AuthQrCodeApi implements QrCodeApi {
+  const _AuthQrCodeApi();
+
+  @override
+  Future<QrCodeResult> newSession() async {
+    final res = await auth.qrcode.newSession();
+    return QrCodeResult(success: res.success, data: res.data, error: res.error);
+  }
+
+  @override
+  Future<QrCodeResult> status(String token) async {
+    final res = await auth.qrcode.status(token);
+    return QrCodeResult(success: res.success, data: res.data, error: res.error);
+  }
+}
+
 /// State of QR Code authentication, countdown timer, and loading/error status.
 class QrCodeState {
   const QrCodeState({
@@ -38,9 +69,11 @@ class QrCodeState {
 /// Controller managing QR Code session generation, status polling,
 /// countdown timer, and automatic refresh upon expiration.
 class QrCodeController extends ChangeNotifier {
-  QrCodeController({this.onAuthorized});
+  QrCodeController({this.onAuthorized, QrCodeApi? api})
+    : _api = api ?? const _AuthQrCodeApi();
 
   final ValueChanged<Map<String, dynamic>>? onAuthorized;
+  final QrCodeApi _api;
 
   QrCodeState _state = const QrCodeState();
   QrCodeState get state => _state;
@@ -67,7 +100,7 @@ class QrCodeController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final res = await auth.qrcode.newSession();
+      final res = await _api.newSession();
       if (_isDisposed) return;
 
       if (res.success && res.data != null) {
@@ -126,7 +159,7 @@ class QrCodeController extends ChangeNotifier {
         final pollingToken = _state.qrToken;
         if (_isDisposed || pollingToken == null) return;
         try {
-          final res = await auth.qrcode.status(pollingToken);
+          final res = await _api.status(pollingToken);
           if (_isDisposed) return;
           if (res.success && res.data != null) {
             final statusData = res.data;

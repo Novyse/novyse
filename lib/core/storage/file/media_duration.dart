@@ -12,6 +12,9 @@ import 'package:novyse/core/utils/media_kit_initializer.dart';
 class MediaDuration {
   MediaDuration._();
 
+  @visibleForTesting
+  static Future<int?> Function(String source)? debugDurationReader;
+
   /// Returns the duration in whole seconds, or `null` when [uri]/[bytes] do not
   /// point to a playable audio/video file or the container has no duration.
   static Future<int?> read({
@@ -54,6 +57,9 @@ class MediaDuration {
   }
 
   static Future<int?> _readDuration(String source) async {
+    final reader = debugDurationReader;
+    if (reader != null) return reader(source);
+
     MediaKitInitializer.ensureInitialized();
 
     final player = Player();

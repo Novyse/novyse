@@ -15,8 +15,18 @@ class FcmService {
   bool _initialized = false;
   void Function(RemoteMessage message)? onForegroundMessage;
 
+  /// Forces [isSupported] in tests, where no mobile platform is present.
+  @visibleForTesting
+  static bool? debugSupported;
+
+  /// Reads the auth token; replaceable in tests.
+  @visibleForTesting
+  static Future<String?> Function()? debugTokenReader;
+
   /// Push is mobile-only until a web Firebase app exists.
   bool get isSupported {
+    final forced = debugSupported;
+    if (forced != null) return forced;
     if (kIsWeb) return false;
     return currentOS == AppOS.android || currentOS == AppOS.ios;
   }
@@ -82,7 +92,8 @@ class FcmService {
 
   /// Sends [token] to the backend and records it as the last confirmed one.
   Future<bool> saveToken(String token) async {
-    final authToken = await auth_service.auth.token.get();
+    final readToken = debugTokenReader ?? auth_service.auth.token.get;
+    final authToken = await readToken();
     if (authToken == null || authToken.isEmpty) {
       debugPrint('[FcmService] Not logged in, skip token sync');
       return false;
@@ -92,7 +103,7 @@ class FcmService {
     final confirmed = prefs.getString(_kFcmTokenKey);
     if (confirmed == token) return true;
 
-    final ok = await Gateway.instance.notification.setFCMToken(token);
+    final ok = await apiGateway.notification.setFCMToken(token);
     if (ok) {
       await prefs.setString(_kFcmTokenKey, token);
       debugPrint('[FcmService] Push token synced');
@@ -123,7 +134,7 @@ class FcmService {
       debugPrint('[FcmService] deleteToken failed: $e');
     }
     try {
-      await Gateway.instance.notification.deleteFCMToken();
+      await apiGateway.notification.deleteFCMToken();
     } catch (e) {
       debugPrint('[FcmService] server token delete failed: $e');
     }

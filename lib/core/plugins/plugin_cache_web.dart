@@ -16,7 +16,12 @@ import 'package:novyse/core/plugins/plugin_exception.dart';
 class PluginCache {
   PluginCache._({Dio? dio}) : _dio = dio ?? Dio();
 
-  static final PluginCache instance = PluginCache._();
+  static final PluginCache _default = PluginCache._();
+
+  @visibleForTesting
+  static PluginCache? debugInstance;
+
+  static PluginCache get instance => debugInstance ?? _default;
 
   final Dio _dio;
 
