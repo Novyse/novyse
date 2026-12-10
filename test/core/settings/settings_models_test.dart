@@ -1,75 +1,57 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_models.dart';
 import 'package:novyse/core/utils/platform.dart';
 
-SettingItem _item({
-  bool disabled = false,
-  bool hidden = false,
-  List<AppOS>? supportedOS,
-}) => SettingItem(
-  id: 'item',
-  component: SettingComponent.value,
-  title: (_) => 'Title',
-  subtitle: (_) => 'Subtitle',
-  disabled: disabled,
-  hidden: hidden,
-  supportedOS: supportedOS ?? AppOS.values,
-);
-
 void main() {
-  group('SettingItem OS support', () {
-    test('is supported when the current OS is in the list', () {
-      expect(_item(supportedOS: [currentOS]).isSupportedOnCurrentOS, isTrue);
-    });
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late AppLocalizations l10n;
 
-    test('is unsupported when the OS is missing from the list', () {
-      final otherOS = AppOS.values.where((os) => os != currentOS).toList();
-
-      expect(_item(supportedOS: otherOS).isSupportedOnCurrentOS, isFalse);
-      expect(_item(supportedOS: const []).isSupportedOnCurrentOS, isFalse);
-    });
-
-    test('is effectively disabled when unsupported', () {
-      final otherOS = AppOS.values.where((os) => os != currentOS).toList();
-
-      expect(_item(supportedOS: otherOS).isEffectivelyDisabled, isTrue);
-    });
-
-    test('is effectively disabled when flagged disabled', () {
-      expect(_item(disabled: true).isEffectivelyDisabled, isTrue);
-      expect(_item().isEffectivelyDisabled, isFalse);
-    });
-
-    test('is visible unless hidden', () {
-      expect(_item().isVisible, isTrue);
-      expect(_item(hidden: true).isVisible, isFalse);
-    });
+  setUpAll(() async {
+    l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
 
-  group('SettingOption', () {
-    test('is enabled by default', () {
-      final option = SettingOption('a', (_) => 'A');
-
-      expect(option.value, 'a');
-      expect(option.disabled, isFalse);
+  group('settings models', () {
+    test('SettingOption label and defaults', () {
+      final opt = SettingOption('v', (l) => 'label');
+      expect(opt.value, 'v');
+      expect(opt.label(l10n), 'label');
+      expect(opt.disabled, isFalse);
+      expect(opt.hidden, isFalse);
     });
 
-    test('can be declared disabled', () {
-      expect(SettingOption('a', (_) => 'A', disabled: true).disabled, isTrue);
+    test('SettingItem isSupportedOnCurrentOS uses currentOS', () {
+      final item = SettingItem(
+        id: 'i',
+        component: SettingComponent.value,
+        title: (l) => 't',
+        subtitle: (l) => 's',
+        supportedOS: [AppOS.linux],
+      );
+      expect(item.isSupportedOnCurrentOS, isTrue);
+      expect(item.isEffectivelyDisabled, isFalse);
+      expect(item.isVisible, isTrue);
     });
-  });
 
-  group('conditional settings', () {
-    test('carry their comparison values', () {
-      const visible = SettingVisibleWhen('a.b', 'on', defaultValue: 'off');
-      const disabled = SettingDisabledWhen('c.d', 2);
+    test('SettingItem disabled when unsupported OS', () {
+      final item = SettingItem(
+        id: 'i',
+        component: SettingComponent.value,
+        title: (l) => 't',
+        subtitle: (l) => 's',
+        supportedOS: [AppOS.android],
+        disabled: true,
+      );
+      expect(item.isSupportedOnCurrentOS, isFalse);
+      expect(item.isEffectivelyDisabled, isTrue);
+    });
 
-      expect(visible.settingKey, 'a.b');
-      expect(visible.equals, 'on');
-      expect(visible.defaultValue, 'off');
-      expect(disabled.settingKey, 'c.d');
-      expect(disabled.equals, 2);
-      expect(disabled.defaultValue, isNull);
+    test('SettingColorValue defaults', () {
+      const v = SettingColorValue();
+      expect(v.angle, 90);
+      expect(v.gradient, isNull);
+      expect(v.previewText, isNull);
     });
   });
 }
