@@ -561,6 +561,10 @@ void main() {
     expect(l10n.settingsItemExpanderTitle, isA<String>());
     expect(l10n.settingsItemExportLogsSubtitle, isA<String>());
     expect(l10n.settingsItemExportLogsTitle, isA<String>());
+    expect(l10n.settingsExportLogsPreparing, isA<String>());
+    expect(l10n.settingsExportLogsEmpty, isA<String>());
+    expect(l10n.settingsExportLogsFailed, isA<String>());
+    expect(l10n.settingsExportLogsSuccess('logs.zip'), isA<String>());
     expect(l10n.settingsItemFirstDaySubtitle, isA<String>());
     expect(l10n.settingsItemFirstDayTitle, isA<String>());
     expect(l10n.settingsItemForumsNotifSubtitle, isA<String>());
@@ -844,8 +848,14 @@ void main() {
     expect(l10n.settingsOptionMobileDownloadFilesLabel, isA<String>());
     expect(l10n.settingsOptionMobileDownloadPhotosLabel, isA<String>());
     expect(l10n.settingsOptionMobileDownloadVideosLabel, isA<String>());
-    expect(l10n.settingsOptionProfilePhotoVisibilityContactsLabel, isA<String>());
-    expect(l10n.settingsOptionProfilePhotoVisibilityEveryoneLabel, isA<String>());
+    expect(
+      l10n.settingsOptionProfilePhotoVisibilityContactsLabel,
+      isA<String>(),
+    );
+    expect(
+      l10n.settingsOptionProfilePhotoVisibilityEveryoneLabel,
+      isA<String>(),
+    );
     expect(l10n.settingsOptionProfilePhotoVisibilityNobodyLabel, isA<String>());
     expect(l10n.settingsOptionReleaseChannelBetaLabel, isA<String>());
     expect(l10n.settingsOptionReleaseChannelNightlyLabel, isA<String>());
@@ -1609,6 +1619,10 @@ void main() {
     expect(l10n.settingsItemExpanderTitle, isA<String>());
     expect(l10n.settingsItemExportLogsSubtitle, isA<String>());
     expect(l10n.settingsItemExportLogsTitle, isA<String>());
+    expect(l10n.settingsExportLogsPreparing, isA<String>());
+    expect(l10n.settingsExportLogsEmpty, isA<String>());
+    expect(l10n.settingsExportLogsFailed, isA<String>());
+    expect(l10n.settingsExportLogsSuccess('logs.zip'), isA<String>());
     expect(l10n.settingsItemFirstDaySubtitle, isA<String>());
     expect(l10n.settingsItemFirstDayTitle, isA<String>());
     expect(l10n.settingsItemForumsNotifSubtitle, isA<String>());
@@ -1892,8 +1906,14 @@ void main() {
     expect(l10n.settingsOptionMobileDownloadFilesLabel, isA<String>());
     expect(l10n.settingsOptionMobileDownloadPhotosLabel, isA<String>());
     expect(l10n.settingsOptionMobileDownloadVideosLabel, isA<String>());
-    expect(l10n.settingsOptionProfilePhotoVisibilityContactsLabel, isA<String>());
-    expect(l10n.settingsOptionProfilePhotoVisibilityEveryoneLabel, isA<String>());
+    expect(
+      l10n.settingsOptionProfilePhotoVisibilityContactsLabel,
+      isA<String>(),
+    );
+    expect(
+      l10n.settingsOptionProfilePhotoVisibilityEveryoneLabel,
+      isA<String>(),
+    );
     expect(l10n.settingsOptionProfilePhotoVisibilityNobodyLabel, isA<String>());
     expect(l10n.settingsOptionReleaseChannelBetaLabel, isA<String>());
     expect(l10n.settingsOptionReleaseChannelNightlyLabel, isA<String>());

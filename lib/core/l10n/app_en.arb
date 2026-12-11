@@ -969,6 +969,17 @@
   "settingsItemExpanderReleaseTitle": "Expander Release (ms)",
   "settingsItemExportLogsSubtitle": "Sanitized zero-PII archive",
   "settingsItemExportLogsTitle": "Export Diagnostic Logs",
+  "settingsExportLogsPreparing": "Preparing diagnostic logs…",
+  "settingsExportLogsSuccess": "Logs exported: {file}",
+  "@settingsExportLogsSuccess": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsExportLogsEmpty": "No log records available yet",
+  "settingsExportLogsFailed": "The logs could not be exported",
   "settingsItemFirstDaySubtitle": "Calendar week start",
   "settingsItemFirstDayTitle": "First Day of the Week",
   "settingsItemForumsNotifSubtitle": "Alerts for subscribed topics",

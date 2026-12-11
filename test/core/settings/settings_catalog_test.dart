@@ -64,6 +64,7 @@ void main() {
         'version',
         'release_channel',
         'check_updates',
+        'export_logs',
         'resource_links',
         'roadmap',
         'patchnotes',
@@ -139,6 +140,15 @@ void main() {
           expect(item.disabled, isTrue, reason: item.id);
         }
       }
+    });
+
+    test('the diagnostic log export is enabled', () {
+      final item = SettingsCatalog.allItems.firstWhere(
+        (i) => i.id == 'export_logs',
+      );
+      expect(item.disabled, isFalse);
+      expect(item.component, SettingComponent.action);
+      expect(item.actionId, 'exportLogs');
     });
 
     test('QR login scanner is enabled and limited to camera platforms', () {

@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'package:novyse/core/auth/session_cleanup.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
+import 'package:novyse/core/logging/log_export_action.dart';
 import 'package:novyse/core/router/router.dart';
 import 'package:novyse/core/services/auth.dart' as auth_service;
 import 'package:novyse/core/updater/manual_update_check.dart';
@@ -54,7 +56,7 @@ Future<bool> runSettingsAction(
     case 'deleteProfile':
       final result = await auth_service.auth.account.delete();
       if (!result.success) {
-        debugPrint('[settings-action] deleteProfile failed: ${result.error}');
+        AppLog.warn(LogEvents.settingsSync, message: 'delete profile failed', err: result.error);
         return false;
       }
       await performLogout(ref);
@@ -80,6 +82,8 @@ Future<bool> runSettingsAction(
       );
     case 'checkUpdates':
       return handleManualUpdateCheck(ref, context);
+    case 'exportLogs':
+      return exportDiagnosticLogs(context);
     default:
       return false;
   }

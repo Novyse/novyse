@@ -43,7 +43,6 @@ final List<SettingCategory> infoDiagnosticsFlatEntriesCategory = [
         component: SettingComponent.action,
         scope: SettingScope.local,
         actionId: 'exportLogs',
-        disabled: true,
         icon: HugeIcons.strokeRoundedDownload01,
       ),
     ],

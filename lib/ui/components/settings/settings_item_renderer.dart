@@ -413,6 +413,7 @@ class SettingsItemRenderer extends ConsumerWidget {
           'openPrivacyPolicy',
           'openTermsOfService',
           'checkUpdates',
+          'exportLogs',
         };
         if (directActions.contains(item.actionId)) {
           return wrapDisabled(
