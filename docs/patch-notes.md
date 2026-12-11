@@ -5,7 +5,7 @@ This guide explains how to generate standardized patch notes for Novyse.
 To get title + body of every commit:
 
 > ```bash
-> git log [HASH]^..HEAD --reverse --pretty="%s%n%b%n" > commit
+> bash scripts/git-print.sh > commit
 > ```
 
 ## LLM Prompt for Patch Notes Generation
