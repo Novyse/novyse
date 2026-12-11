@@ -14,6 +14,9 @@ import 'package:novyse/core/appicon/app_icon_binder.dart';
 import 'package:novyse/core/config/global.dart';
 import 'package:novyse/core/events/global_event_receiver.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_bootstrap.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/fcm_service.dart';
 import 'package:novyse/core/notifications/notification_binder.dart';
 import 'package:novyse/core/notifications/notification_manager.dart';
@@ -51,12 +54,22 @@ Future<void> _initFirebase() async {
     }
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   } catch (e) {
-    debugPrint('[main] Firebase init skipped: $e');
+    AppLog.warn(
+      LogEvents.appStart,
+      message: 'firebase init skipped',
+      err: e,
+    );
   }
 }
 
-void main(List<String> args) async {
+void main(List<String> args) {
+  LogBootstrap.runGuarded(() => _boot(args));
+}
+
+Future<void> _boot(List<String> args) async {
+  final startup = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
+  await LogBootstrap.init();
   if (kIsWeb) usePathUrlStrategy();
   if (!kIsWeb) {
     if (Platform.isLinux) {
@@ -81,6 +94,10 @@ void main(List<String> args) async {
   }
   await onboardingManager.checkInitialSession();
   final prefs = await SharedPreferences.getInstance();
+  AppLog.info(
+    LogEvents.appReady,
+    data: <String, Object?>{'initMs': startup.elapsedMilliseconds},
+  );
   runApp(
     ProviderScope(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],

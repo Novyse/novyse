@@ -1,10 +1,11 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-
 import 'package:novyse/core/config/global.dart' as config;
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/http_logging.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/auth.dart';
 import 'package:novyse/core/utils/platform.dart';
 
@@ -38,7 +39,8 @@ Dio createDefaultDio({Map<String, dynamic>? extraHeaders}) {
         return handler.next(options);
       },
       onResponse: (response, handler) async {
-        // Persist session ID when the server sends one.
+        // Authentication session ID, persisted when the server sends one.
+        // It is not a log identifier and is never written to a record.
         final newSessionId = response.headers.value('x-set-session-id');
         if (newSessionId != null) {
           switch (currentPlatform) {
@@ -52,20 +54,13 @@ Dio createDefaultDio({Map<String, dynamic>? extraHeaders}) {
           }
         }
 
-        if (kDebugMode) {
-          debugPrint(
-            'Response: ${response.requestOptions.method.toUpperCase()} '
-            '${response.requestOptions.path} ${response.data}',
-          );
-        }
-
         return handler.next(response);
       },
       onError: (error, handler) async {
         final status = error.response?.statusCode;
 
         if (status == 426) {
-          debugPrint('Client update required (426 Upgrade Required)');
+          AppLog.warn(LogEvents.httpError, message: 'client update required', data: <String, Object?>{'status': 426});
           final responseData = error.response?.data;
           final innerData = responseData is Map ? responseData['data'] : null;
           final minVersion = innerData is Map
@@ -82,19 +77,7 @@ Dio createDefaultDio({Map<String, dynamic>? extraHeaders}) {
     ),
   );
 
-  if (kDebugMode) {
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          debugPrint(
-            'Starting Request: ${options.method.toUpperCase()} ${options.path} '
-            '${options.queryParameters} ${options.data ?? ''}',
-          );
-          return handler.next(options);
-        },
-      ),
-    );
-  }
+  dio.interceptors.add(HttpLoggingInterceptor());
 
   return dio;
 }
