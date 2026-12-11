@@ -1,10 +1,12 @@
 import 'dart:io' show Directory, File;
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_file.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/file_download_service.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
 import 'package:novyse/core/stores/message_store.dart';
@@ -71,7 +73,7 @@ class MessageShareService {
         _warn(ref, l10n.shareLinuxFilesUnsupported);
       }
     } catch (e) {
-      debugPrint('[MessageShare] share failed: $e');
+      AppLog.error(LogEvents.fileShare, message: 'message share failed', err: e);
       _fail(ref, l10n.shareFailed);
     } finally {
       await cleanupTemp(resolved.tempFiles);
@@ -144,7 +146,7 @@ class MessageShareService {
       if (uri == null || uri.isEmpty) return null;
       return await copyUriToShareTemp(uri, file.name);
     } catch (e) {
-      debugPrint('[MessageShare] resolve failed for ${file.name}: $e');
+      AppLog.warn(LogEvents.fileShare, message: 'share file resolve failed', err: e);
       return null;
     }
   }
@@ -180,7 +182,7 @@ class MessageShareService {
       await source.copy(dest.path);
       return (xfile: XFile(dest.path, name: safeName), tempFile: dest);
     } catch (e) {
-      debugPrint('[MessageShare] temp copy failed: $e');
+      AppLog.warn(LogEvents.fileShare, message: 'temp copy failed', err: e);
       return null;
     }
   }

@@ -6,6 +6,8 @@ import 'dart:ui' show AppExitResponse, AppLifecycleState;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/ui/components/window/desktop_tray_controller.dart';
 import 'package:novyse/ui/components/window/window_style.dart';
 
@@ -19,7 +21,7 @@ abstract final class DesktopWindowController {
     try {
       fn();
     } catch (e) {
-      debugPrint('[Window] $op failed: $e');
+      AppLog.warn(LogEvents.desktop, message: 'window operation failed', data: <String, Object?>{'op': op}, err: e);
     }
   }
 
@@ -105,7 +107,7 @@ abstract final class DesktopWindowController {
         window.focus();
       }
     } catch (e) {
-      debugPrint('[Window] init failed: $e');
+      AppLog.error(LogEvents.desktop, message: 'window init failed', err: e);
     }
   }
 
@@ -225,7 +227,7 @@ abstract final class DesktopWindowController {
             )(0);
         return;
       } catch (e) {
-        debugPrint('[Window] _exit unavailable: $e');
+        AppLog.warn(LogEvents.desktop, message: 'exit unavailable', err: e);
       }
     }
     exit(0);

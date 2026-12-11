@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/storage/file/file_storage.dart';
@@ -96,7 +96,11 @@ class ProfilePictureService {
 
       return true;
     } catch (e) {
-      debugPrint('ProfilePictureService: uploadProfilePicture error: $e');
+      AppLog.error(
+        LogEvents.profileMedia,
+        message: 'avatar upload failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -163,7 +167,11 @@ class ProfilePictureService {
 
       return true;
     } catch (e) {
-      debugPrint('ProfilePictureService: uploadBannerPicture error: $e');
+      AppLog.error(
+        LogEvents.profileMedia,
+        message: 'banner upload failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -181,7 +189,11 @@ class ProfilePictureService {
 
       return true;
     } catch (e) {
-      debugPrint('ProfilePictureService: removeProfilePicture error: $e');
+      AppLog.error(
+        LogEvents.profileMedia,
+        message: 'avatar remove failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -199,7 +211,11 @@ class ProfilePictureService {
 
       return true;
     } catch (e) {
-      debugPrint('ProfilePictureService: removeBannerPicture error: $e');
+      AppLog.error(
+        LogEvents.profileMedia,
+        message: 'banner remove failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -264,7 +280,11 @@ class ProfilePictureService {
 
       return true;
     } catch (e) {
-      debugPrint('ProfilePictureService: uploadCardPicture error: $e');
+      AppLog.error(
+        LogEvents.profileMedia,
+        message: 'card upload failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -282,7 +302,11 @@ class ProfilePictureService {
 
       return true;
     } catch (e) {
-      debugPrint('ProfilePictureService: removeCardPicture error: $e');
+      AppLog.error(
+        LogEvents.profileMedia,
+        message: 'card remove failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -300,14 +324,20 @@ class ProfilePictureService {
       if (!meta.success ||
           meta.downloadURL == null ||
           meta.downloadURL!.isEmpty) {
-        debugPrint(
-          'ProfilePictureService: Gateway retrieve failed for $fileUUID',
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'download metadata unavailable',
+          data: <String, Object?>{'fileRef': fileUUID},
         );
         return null;
       }
 
       if (meta.mimeType == null || meta.size == null) {
-        debugPrint('ProfilePictureService: Meta data is missing for $fileUUID');
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'metadata incomplete',
+          data: <String, Object?>{'fileRef': fileUUID},
+        );
         return null;
       }
 
@@ -326,8 +356,10 @@ class ProfilePictureService {
       );
 
       if (bytes.isEmpty) {
-        debugPrint(
-          'ProfilePictureService: Downloaded empty bytes for $fileUUID',
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'downloaded empty body',
+          data: <String, Object?>{'fileRef': fileUUID},
         );
         return null;
       }
@@ -335,8 +367,10 @@ class ProfilePictureService {
       // 4. Save bytes to local file storage
       final saveResult = await _storage.save.byBytes(bytes, fileUUID);
       if (saveResult.ref.isEmpty) {
-        debugPrint(
-          'ProfilePictureService: File save returned empty ref for $fileUUID',
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'save returned empty ref',
+          data: <String, Object?>{'fileRef': fileUUID},
         );
         return null;
       }
@@ -346,8 +380,11 @@ class ProfilePictureService {
 
       return saveResult.ref;
     } catch (e) {
-      debugPrint(
-        'ProfilePictureService: downloadProfilePicture error for $fileUUID: $e',
+      AppLog.error(
+        LogEvents.fileDownload,
+        message: 'profile picture download failed',
+        data: <String, Object?>{'fileRef': fileUUID},
+        err: e,
       );
       return null;
     }
@@ -392,8 +429,10 @@ class ProfilePictureService {
         if (inFlight != null) unawaited(inFlight);
       }
     } catch (error) {
-      debugPrint(
-        'ProfilePictureService: Profile picture ref fetch/download error: $error',
+      AppLog.error(
+        LogEvents.fileDownload,
+        message: 'profile picture ref fetch failed',
+        err: error,
       );
       return null;
     }

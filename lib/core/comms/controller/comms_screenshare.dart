@@ -69,7 +69,7 @@ mixin CommsScreenshareMixin
         audioTarget: audioTarget,
       );
     } catch (e) {
-      debugPrint('[CommsController] Screen share failed or cancelled: $e');
+      AppLog.warn(LogEvents.commsScreen, message: 'screen share failed or cancelled', err: e);
       if (state.activeScreenShareTrackSids.isEmpty) {
         await CommsScreenshareAndroid.teardownProjectionService();
       }
@@ -101,7 +101,7 @@ mixin CommsScreenshareMixin
         audioTarget: audioTarget,
       );
     } catch (e) {
-      debugPrint('[CommsController] Preview share publish failed: $e');
+      AppLog.warn(LogEvents.commsScreen, message: 'preview share publish failed', err: e);
       return null;
     }
   }
@@ -142,17 +142,11 @@ mixin CommsScreenshareMixin
       });
     } catch (_) {}
 
-    final params = config.resolveParams(
+    config.resolveParams(
       sourceWidth: sourceWidth,
       sourceHeight: sourceHeight,
     );
-    debugPrint(
-      '[CommsMedia] publish share: mode=${config.mode} '
-      '${params.dimensions.width}x${params.dimensions.height} '
-      'fps=${params.encoding?.maxFramerate} '
-      'bitrate=${params.encoding?.maxBitrate} audio=$captureScreenAudio '
-      'target=${audioTarget ?? 'none'}',
-    );
+    AppLog.debug(LogEvents.commsScreen, message: 'screen share publishing');
     final pub = await local.publishVideoTrack(
       videoTrack,
       publishOptions: config.publishOptions(
@@ -200,17 +194,11 @@ mixin CommsScreenshareMixin
     if (audioTarget != null) {
       final started = await _startShareAudio(videoSid, audioTarget);
       if (!started) {
-        debugPrint(
-          '[CommsController] Screen share published without audio: '
-          'target $audioTarget was refused',
-        );
+        AppLog.warn(LogEvents.commsScreen, message: 'screen share published without audio');
       }
     }
 
-    debugPrint(
-      '[CommsMedia] screen share published: videoSid=$videoSid '
-      'audioSid=${state.screenShareAudioSids[videoSid]}',
-    );
+    AppLog.info(LogEvents.commsScreen, message: 'screen share published');
     return videoSid;
   }
 
@@ -257,7 +245,7 @@ mixin CommsScreenshareMixin
       );
       return true;
     } catch (e) {
-      debugPrint('[CommsController] Failed to publish share audio: $e');
+      AppLog.error(LogEvents.commsScreen, message: 'publish share audio failed', err: e);
       await ShareAudio.stop(session);
       return false;
     }
@@ -275,7 +263,7 @@ mixin CommsScreenshareMixin
         await audioPub?.track?.stop();
         await local.removePublishedTrack(audioSid);
       } catch (e) {
-        debugPrint('[CommsController] Error stopping share audio: $e');
+        AppLog.warn(LogEvents.commsScreen, message: 'stop share audio failed', err: e);
       }
     }
     final session = _shareAudioSessions.remove(videoSid);
@@ -326,7 +314,7 @@ mixin CommsScreenshareMixin
       );
       return true;
     } catch (e) {
-      debugPrint('[CommsController] Failed to switch share source: $e');
+      AppLog.error(LogEvents.commsScreen, message: 'switch share source failed', err: e);
       return false;
     }
   }
@@ -417,7 +405,7 @@ mixin CommsScreenshareMixin
         await CommsScreenshareAndroid.teardownProjectionService();
       }
     } catch (e) {
-      debugPrint('[CommsController] Error stopping screen share: $e');
+      AppLog.warn(LogEvents.commsScreen, message: 'stop screen share failed', err: e);
       if (state.activeScreenShareTrackSids.isEmpty) {
         await CommsScreenshareAndroid.teardownProjectionService();
       }
@@ -459,7 +447,7 @@ mixin CommsScreenshareMixin
           await pub.subscribe();
         }
       } catch (e) {
-        debugPrint('[CommsController] Failed to toggle share video: $e');
+        AppLog.warn(LogEvents.commsScreen, message: 'toggle share video failed', err: e);
       }
     }
 
@@ -488,7 +476,7 @@ mixin CommsScreenshareMixin
       try {
         await pub.setVideoQuality(vq);
       } catch (e) {
-        debugPrint('[CommsController] Failed to set remote video quality: $e');
+        AppLog.warn(LogEvents.commsScreen, message: 'set remote video quality failed', err: e);
       }
     }
     state = state.copyWith(

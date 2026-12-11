@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_field_parser.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_repository_context.dart';
 
@@ -25,7 +26,7 @@ class MessageFavoriteRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error adding favorite message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'favorite add failed', data: <String, Object?>{'op': 'add', 'table': 'favorites'}, err: e);
       return false;
     }
   }
@@ -48,7 +49,7 @@ class MessageFavoriteRepository {
       }
       return true;
     } catch (e) {
-      debugPrint('Error adding multiple favorites: $e');
+      AppLog.warn(LogEvents.dbError, message: 'favorite batch add failed', data: <String, Object?>{'op': 'addAll', 'table': 'favorites'}, err: e);
       return false;
     }
   }
@@ -63,7 +64,7 @@ class MessageFavoriteRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error removing favorite message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'favorite remove failed', data: <String, Object?>{'op': 'remove', 'table': 'favorites'}, err: e);
       return false;
     }
   }
@@ -78,7 +79,7 @@ class MessageFavoriteRepository {
       );
       return rows.isNotEmpty;
     } catch (e) {
-      debugPrint('Error checking favorite message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'favorite check failed', data: <String, Object?>{'op': 'read', 'table': 'favorites'}, err: e);
       return false;
     }
   }
@@ -115,7 +116,7 @@ class MessageFavoriteRepository {
       }
       return out;
     } catch (e) {
-      debugPrint('Error listing favorite messages: $e');
+      AppLog.warn(LogEvents.dbError, message: 'favorites read failed', data: <String, Object?>{'op': 'read', 'table': 'favorites'}, err: e);
       return [];
     }
   }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_field_parser.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -21,9 +22,7 @@ class MessageMutations {
       final createdAt = MessageFieldParser.parseCreatedAtString(message);
 
       if (rawId == null || chatUUID == null || senderUUID == null) {
-        debugPrint(
-          'Missing required message fields: id=$rawId, chatUUID=$chatUUID, senderUUID=$senderUUID',
-        );
+        AppLog.warn(LogEvents.dbError, message: 'message insert skipped: missing fields', data: <String, Object?>{'op': 'add', 'table': 'messages'});
         return false;
       }
 
@@ -186,7 +185,7 @@ class MessageMutations {
 
       return true;
     } catch (e) {
-      debugPrint('Error adding message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'message add failed', data: <String, Object?>{'op': 'add', 'table': 'messages'}, err: e);
       return false;
     }
   }
@@ -369,7 +368,7 @@ class MessageMutations {
 
       return true;
     } catch (e) {
-      debugPrint('Error adding multiple messages: $e');
+      AppLog.warn(LogEvents.dbError, message: 'message batch add failed', data: <String, Object?>{'op': 'addAll', 'table': 'messages'}, err: e);
       return false;
     }
   }
@@ -501,7 +500,7 @@ class MessageMutations {
 
       return true;
     } catch (e) {
-      debugPrint('Error editing message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'message edit failed', data: <String, Object?>{'op': 'update', 'table': 'messages'}, err: e);
       return false;
     }
   }
@@ -520,7 +519,7 @@ class MessageMutations {
       );
       return true;
     } catch (e) {
-      debugPrint('Error deleting message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'message delete failed', data: <String, Object?>{'op': 'delete', 'table': 'messages'}, err: e);
       return false;
     }
   }

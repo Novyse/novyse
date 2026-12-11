@@ -25,7 +25,7 @@ mixin CommsLocalMediaMixin
       (this as CommsNotifier).syncCommsNotification();
       unawaited(_reconcileMicrophoneDevice());
     } catch (e) {
-      debugPrint('[CommsController] Failed to toggle microphone: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'microphone toggle failed', err: e);
       state = state.copyWith(
         errorMessageBuilder: () =>
             (l10n) => l10n.commsMicAccessError,
@@ -53,7 +53,7 @@ mixin CommsLocalMediaMixin
       (this as CommsNotifier).syncCommsNotification();
       unawaited(_reconcileMicrophoneDevice());
     } catch (e) {
-      debugPrint('[CommsController] Failed to set microphone state: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'microphone state failed', err: e);
       state = state.copyWith(
         errorMessageBuilder: () =>
             (l10n) => l10n.commsMicAccessError,
@@ -82,7 +82,7 @@ mixin CommsLocalMediaMixin
       state = state.copyWith(isVideoEnabled: next);
       (this as CommsNotifier).syncCommsNotification();
     } catch (e) {
-      debugPrint('[CommsController] Failed to toggle camera: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'camera toggle failed', err: e);
       state = state.copyWith(
         errorMessageBuilder: () =>
             (l10n) => l10n.commsCameraAccessError,
@@ -111,7 +111,7 @@ mixin CommsLocalMediaMixin
       state = state.copyWith(isVideoEnabled: enabled);
       (this as CommsNotifier).syncCommsNotification();
     } catch (e) {
-      debugPrint('[CommsController] Failed to set camera state: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'camera state failed', err: e);
       state = state.copyWith(
         errorMessageBuilder: () =>
             (l10n) => l10n.commsCameraAccessError,

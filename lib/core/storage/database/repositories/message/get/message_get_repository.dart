@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_field_parser.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_repository_context.dart';
 
@@ -38,7 +39,7 @@ class MessageGetByRepository {
       await _repo.addInfos(msg);
       return msg;
     } catch (e) {
-      debugPrint('Error retrieving message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'message read failed', data: <String, Object?>{'op': 'read', 'table': 'messages'}, err: e);
       return null;
     }
   }
@@ -71,7 +72,7 @@ class MessageGetByRepository {
       }
       return messages;
     } catch (e) {
-      debugPrint('Error retrieving messages by chat UUID: $e');
+      AppLog.warn(LogEvents.dbError, message: 'chat messages read failed', data: <String, Object?>{'op': 'read', 'table': 'messages'}, err: e);
       return [];
     }
   }
@@ -111,7 +112,7 @@ class MessageGetByRepository {
       }
       return messages;
     } catch (e) {
-      debugPrint('Error retrieving messages by chatUUID and subID: $e');
+      AppLog.warn(LogEvents.dbError, message: 'sub messages read failed', data: <String, Object?>{'op': 'read', 'table': 'messages'}, err: e);
       return [];
     }
   }

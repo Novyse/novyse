@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:centrifuge/centrifuge.dart' as centrifuge;
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 /// Publishes an app-to-server event on the `chat:<chatUUID>` channel of the
 /// chats the server subscribed the [client] to.
@@ -17,12 +18,21 @@ Future<void> publishOnChat(
   Map<String, dynamic> data,
 ) async {
   if (client == null) {
-    debugPrint('Cannot publish on chat:$chatUUID: not connected');
+    AppLog.warn(
+      LogEvents.realtimePublish,
+      message: 'publish skipped: not connected',
+      data: <String, Object?>{'chatRef': chatUUID},
+    );
     return;
   }
   try {
     await client.publish('chat:$chatUUID', utf8.encode(jsonEncode(data)));
   } catch (error) {
-    debugPrint('Publish on chat:$chatUUID failed: $error');
+    AppLog.error(
+      LogEvents.realtimePublish,
+      message: 'publish failed',
+      data: <String, Object?>{'chatRef': chatUUID},
+      err: error,
+    );
   }
 }

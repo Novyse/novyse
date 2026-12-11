@@ -40,7 +40,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
             _reapplyInputAfterDeviceChange();
           });
     } catch (e) {
-      debugPrint('[CommsController] Device watch failed: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'device watch failed', err: e);
     }
   }
 
@@ -96,7 +96,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
       final id = track.mediaStreamTrack.getSettings()['deviceId'];
       if (id is String && id.isNotEmpty) return id;
     } catch (e) {
-      debugPrint('[CommsController] Failed to read capture device: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'capture device read failed', err: e);
     }
     return null;
   }
@@ -110,7 +110,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
       if (!_inputNeedsReopen()) return;
       await _reopenMicrophone();
     } catch (e) {
-      debugPrint('[CommsController] Failed to reconcile microphone: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'microphone reconcile failed', err: e);
     }
   }
 
@@ -151,7 +151,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
         );
       }
     } catch (e) {
-      debugPrint('[CommsController] Failed to reopen microphone: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'microphone reopen failed', err: e);
     }
   }
 
@@ -185,7 +185,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
         );
       }
     } catch (e) {
-      debugPrint('[CommsController] Failed to switch microphone: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'microphone switch failed', err: e);
     }
   }
 
@@ -244,7 +244,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
           params.encodings = encodings;
           if (await sender.setParameters(params)) updated = true;
         } catch (e) {
-          debugPrint('[CommsController] Failed to push sender encoding: $e');
+          AppLog.warn(LogEvents.commsDevices, message: 'sender encoding push failed', err: e);
         }
       }
       if (updated) {
@@ -269,7 +269,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
               );
       }
     } catch (e) {
-      debugPrint('[CommsController] Failed to push sender encoding: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'sender encoding push failed', err: e);
     }
     return updated;
   }
@@ -322,7 +322,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
         'apply video settings: camera track restarted',
       );
     } catch (e) {
-      debugPrint('[CommsController] Failed to apply video settings: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'video settings apply failed', err: e);
     }
   }
 
@@ -352,7 +352,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
       }
       await _restartCameraTrack(cameraTrack, target);
     } catch (e) {
-      debugPrint('[CommsController] Failed to switch camera: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'camera switch failed', err: e);
       state = state.copyWith(
         errorMessageBuilder: () =>
             (l10n) => l10n.commsCameraAccessError,
@@ -372,9 +372,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
         await track.switchCamera(deviceId, fastSwitch: fastSwitch);
         return;
       } catch (e) {
-        debugPrint(
-          '[CommsController] Fast camera switch failed, restarting: $e',
-        );
+        AppLog.warn(LogEvents.commsDevices, message: 'fast camera switch failed, restarting', err: e);
       }
       await track.switchCamera(deviceId);
     } else {
@@ -416,7 +414,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
     try {
       cameras = await Hardware.instance.videoInputs();
     } catch (e) {
-      debugPrint('[CommsController] Failed to enumerate cameras: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'camera enumerate failed', err: e);
       return null;
     }
     final seen = <String>{};
@@ -458,7 +456,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
         ref.read(commsDevicesProvider),
       );
     } catch (e) {
-      debugPrint('[CommsController] Failed to apply audio output: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'audio output apply failed', err: e);
     }
   }
 

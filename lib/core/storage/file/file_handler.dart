@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 class PickedFileAsset {
   final String name;
@@ -85,7 +86,7 @@ class FileHandler {
         return assets;
       }
     } catch (e) {
-      debugPrint('FileHandler pickFile error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'pick file failed', data: <String, Object?>{'action': 'pickFile'}, err: e);
     }
     return [];
   }
@@ -102,7 +103,7 @@ class FileHandler {
         return assets;
       }
     } catch (e) {
-      debugPrint('FileHandler pickMedia error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'pick media failed', data: <String, Object?>{'action': 'pickMedia'}, err: e);
     }
     return [];
   }
@@ -114,7 +115,7 @@ class FileHandler {
       if (file == null) return null;
       return await PickedFileAsset.fromPlatformFile(file);
     } catch (e) {
-      debugPrint('FileHandler pickSingleImage error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'pick image failed', data: <String, Object?>{'action': 'pickSingleImage'}, err: e);
     }
     return null;
   }
@@ -128,7 +129,7 @@ class FileHandler {
       if (file == null) return null;
       return await PickedFileAsset.fromPlatformFile(file);
     } catch (e) {
-      debugPrint('FileHandler pickSingleGif error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'pick gif failed', data: <String, Object?>{'action': 'pickSingleGif'}, err: e);
     }
     return null;
   }
@@ -145,7 +146,7 @@ class FileHandler {
         return assets;
       }
     } catch (e) {
-      debugPrint('FileHandler pickImage error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'pick image failed', data: <String, Object?>{'action': 'pickImage'}, err: e);
     }
     return [];
   }
@@ -162,7 +163,7 @@ class FileHandler {
         return assets;
       }
     } catch (e) {
-      debugPrint('FileHandler pickVideo error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'pick video failed', data: <String, Object?>{'action': 'pickVideo'}, err: e);
     }
     return [];
   }
@@ -179,7 +180,7 @@ class FileHandler {
         return assets;
       }
     } catch (e) {
-      debugPrint('FileHandler pickAudio error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'pick audio failed', data: <String, Object?>{'action': 'pickAudio'}, err: e);
     }
     return [];
   }

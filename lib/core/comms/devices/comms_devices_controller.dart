@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/comms/devices/comms_device.dart';
 import 'package:novyse/core/comms/devices/comms_devices_state.dart';
 import 'package:novyse/core/comms/devices/os_default_audio.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
 
 /// Single source of truth for OS devices + persisted selection.
@@ -105,7 +106,7 @@ class CommsDevicesNotifier extends Notifier<CommsDevicesState> {
 
       _clampSelectionToAvailable();
     } catch (e) {
-      debugPrint('[CommsDevices] enumerate failed: $e');
+      AppLog.warn(LogEvents.commsDevices, message: 'enumerate failed', err: e);
       state = state.copyWith(loading: false, errorMessage: () => e.toString());
     } finally {
       _refreshing = false;
@@ -139,7 +140,7 @@ class CommsDevicesNotifier extends Notifier<CommsDevicesState> {
     try {
       return await ref.read(settingsControllerProvider.notifier).set(key, id);
     } catch (e) {
-      debugPrint('[CommsDevices] persist $key failed: $e');
+      AppLog.warn(LogEvents.settingsSync, message: 'persist device failed', data: <String, Object?>{'settingKey': key}, err: e);
       return false;
     }
   }

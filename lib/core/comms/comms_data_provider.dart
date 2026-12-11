@@ -6,6 +6,8 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/comms/comms_audio.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_models.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
 import 'package:novyse/core/plugins/models/activity_instance.dart';
 import 'package:novyse/core/services/api_gateway.dart';
@@ -171,7 +173,7 @@ class CommsDataNotifier
         isLoading: false,
       );
     } catch (e) {
-      debugPrint('[CommsDataProvider] Error polling remote room: $e');
+      AppLog.warn(LogEvents.commsJoin, message: 'room poll failed', err: e);
     }
   }
 

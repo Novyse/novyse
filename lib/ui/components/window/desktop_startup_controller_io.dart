@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 import 'package:novyse/core/config/global.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
 
 abstract final class DesktopStartupController {
@@ -53,7 +55,7 @@ abstract final class DesktopStartupController {
       if (content.contains('X-GNOME-Autostart-enabled=false')) return false;
       return true;
     } catch (e) {
-      debugPrint('[DesktopStartupController] _isLinuxEnabled failed: $e');
+      AppLog.warn(LogEvents.desktop, message: 'linux enabled check failed', err: e);
       return false;
     }
   }
@@ -89,9 +91,7 @@ abstract final class DesktopStartupController {
         ..writeln('X-KDE-autostart-after=panel');
       file.writeAsStringSync(content.toString(), flush: true);
     } catch (e) {
-      debugPrint(
-        '[DesktopStartupController] _writeLinuxDesktopEntry failed: $e',
-      );
+      AppLog.warn(LogEvents.desktop, message: 'linux desktop entry write failed', err: e);
     }
   }
 
@@ -104,9 +104,7 @@ abstract final class DesktopStartupController {
         file.deleteSync();
       }
     } catch (e) {
-      debugPrint(
-        '[DesktopStartupController] _removeLinuxDesktopEntry failed: $e',
-      );
+      AppLog.warn(LogEvents.desktop, message: 'linux desktop entry remove failed', err: e);
     }
   }
 
@@ -121,7 +119,7 @@ abstract final class DesktopStartupController {
       if (launcher == null) return false;
       return launcher.isEnabled;
     } catch (e) {
-      debugPrint('[DesktopStartupController] isEnabled failed: $e');
+      AppLog.warn(LogEvents.desktop, message: 'startup enabled check failed', err: e);
       return false;
     } finally {
       launcher?.dispose();
@@ -167,7 +165,7 @@ abstract final class DesktopStartupController {
         return ok;
       }
     } catch (e) {
-      debugPrint('[DesktopStartupController] setOpenOnStartup failed: $e');
+      AppLog.warn(LogEvents.desktop, message: 'set open on startup failed', err: e);
       return false;
     } finally {
       launcher?.dispose();
@@ -185,7 +183,7 @@ abstract final class DesktopStartupController {
         openInBackground: openInBackground,
       );
     } catch (e) {
-      debugPrint('[DesktopStartupController] syncWithSettings failed: $e');
+      AppLog.warn(LogEvents.desktop, message: 'startup sync with settings failed', err: e);
     }
   }
 
@@ -203,7 +201,7 @@ abstract final class DesktopStartupController {
         openInBackground: openInBackground,
       );
     } catch (e) {
-      debugPrint('[DesktopStartupController] sync failed: $e');
+      AppLog.warn(LogEvents.desktop, message: 'startup sync failed', err: e);
     }
   }
 }

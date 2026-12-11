@@ -1,10 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart';
 import 'package:novyse/core/appicon/app_icon_bundle.dart';
 import 'package:novyse/core/appicon/app_icon_catalog.dart';
 import 'package:novyse/core/config/global.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/window/desktop_tray_controller.dart';
 import 'package:novyse/ui/components/window/desktop_window_controller.dart';
@@ -28,19 +29,19 @@ abstract final class AppIconDesktop {
     final asset = Platform.isWindows ? winAsset : pngAsset;
     final filePath = AppIconBundle.resolveAssetPath(asset);
     if (filePath == null) {
-      debugPrint('[AppIconDesktop] missing asset on disk: $asset');
+      AppLog.warn(LogEvents.appIcon, message: 'asset missing');
       return false;
     }
-    debugPrint('[AppIconDesktop] apply id=$iconId themed=$themed → $asset');
+    AppLog.debug(LogEvents.appIcon, message: 'apply icon', data: <String, Object?>{'state': themed ? 'themed' : 'default'});
 
     var ok = false;
     try {
       ok = Application.instance.setIcon(filePath);
       if (!ok) {
-        debugPrint('[AppIconDesktop] setIcon failed for $filePath');
+        AppLog.warn(LogEvents.appIcon, message: 'set icon failed');
       }
     } catch (e) {
-      debugPrint('[AppIconDesktop] setIcon threw: $e');
+      AppLog.error(LogEvents.appIcon, message: 'set icon threw', err: e);
     }
 
     DesktopTrayController.setIconAsset(pngAsset);
@@ -93,14 +94,11 @@ abstract final class AppIconDesktop {
         await File(sized ?? master).copy(dest.path);
       }
     } catch (e) {
-      debugPrint('[AppIconDesktop] linux hicolor write failed: $e');
+      AppLog.error(LogEvents.appIcon, message: 'hicolor write failed', err: e);
       return;
     }
     if (reusedMaster) {
-      debugPrint(
-        '[AppIconDesktop] per-size icons missing: reused the master PNG '
-        '(run `dart tool/gen_launcher_icons.dart`)',
-      );
+      AppLog.warn(LogEvents.appIcon, message: 'per size icons missing');
     }
 
     try {

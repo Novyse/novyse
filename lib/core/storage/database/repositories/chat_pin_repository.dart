@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 import 'chat_repository.dart';
 
@@ -20,7 +22,7 @@ class ChatPinRepository {
 
       return true;
     } catch (e) {
-      debugPrint('Error pinning chat: $e');
+      AppLog.warn(LogEvents.dbError, message: 'pin chat failed', data: <String, Object?>{'op': 'pin', 'table': 'chat_pin'}, err: e);
       return false;
     }
   }
@@ -35,7 +37,7 @@ class ChatPinRepository {
 
       return true;
     } catch (e) {
-      debugPrint('Error unpinning chat: $e');
+      AppLog.warn(LogEvents.dbError, message: 'unpin chat failed', data: <String, Object?>{'op': 'unpin', 'table': 'chat_pin'}, err: e);
       return false;
     }
   }
@@ -47,7 +49,7 @@ class ChatPinRepository {
       );
       return rows.map((r) => Map<String, dynamic>.from(r)).toList();
     } catch (e) {
-      debugPrint('Error getting pinned chats: $e');
+      AppLog.warn(LogEvents.dbError, message: 'pinned chats read failed', data: <String, Object?>{'op': 'read', 'table': 'chat_pin'}, err: e);
       return [];
     }
   }

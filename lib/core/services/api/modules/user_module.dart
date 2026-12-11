@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint, immutable;
+import 'package:flutter/foundation.dart' show immutable;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 import '../api_response.dart';
 
@@ -91,7 +93,12 @@ class UserSettingsModule {
       }
       return (success: false, userEventID: null);
     } catch (e) {
-      debugPrint('[Gateway] updateSetting $key failed: $e');
+      AppLog.warn(
+        LogEvents.settingsSync,
+        message: 'setting update failed',
+        data: <String, Object?>{'settingKey': key},
+        err: e,
+      );
       return (success: false, userEventID: null);
     }
   }

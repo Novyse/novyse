@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_field_parser.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_repository_context.dart';
 
@@ -25,7 +26,7 @@ class MessageReadRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error adding read tracking: $e');
+      AppLog.warn(LogEvents.dbError, message: 'read tracking add failed', data: <String, Object?>{'op': 'add', 'table': 'reads'}, err: e);
       return false;
     }
   }
@@ -70,7 +71,7 @@ class MessageReadRepository {
         watermark: (row['watermark'] as num?)?.toInt() ?? 0,
       );
     } catch (e) {
-      debugPrint('Error getting unread anchor: $e');
+      AppLog.warn(LogEvents.dbError, message: 'unread anchor read failed', data: <String, Object?>{'op': 'read', 'table': 'reads'}, err: e);
       return (firstUnreadId: 0, watermark: 0);
     }
   }

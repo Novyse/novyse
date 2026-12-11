@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file.dart';
 import 'package:novyse/core/storage/file/waveform_generator.dart';
 
@@ -78,7 +80,7 @@ Future<void> enrichLocalMediaMetadata(
         }
       }
     } catch (e) {
-      debugPrint('[ChatQueue] Local media metadata failed: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'local media metadata failed', err: e);
     }
   }
 }

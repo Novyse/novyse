@@ -1,7 +1,8 @@
 import 'package:centrifuge/centrifuge.dart' as centrifuge;
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/realtime/disconnect.dart';
 import 'package:novyse/core/services/realtime/event_receiver.dart';
 import 'package:novyse/core/services/realtime/event_sender.dart';
@@ -46,22 +47,22 @@ final class ConnectionEvents {
 
   /// Activates the layer for the connection that just opened.
   void connected() {
-    debugPrint('Realtime connection opened!');
+    AppLog.info(LogEvents.realtimeConnect, message: 'realtime connected');
     reconnects.reset();
     ref.read(statusProvider.notifier).setSocketStatus(isConnected: true);
 
     eventReceiver.initialize(ref.read(globalEventEmitterProvider));
     // The self-echo filters key on the identity of the app's stored user.
-    eventReceiver.identify(
-      userUUID: ref.read(userStoreProvider).localUserUUID,
-    );
+    eventReceiver.identify(userUUID: ref.read(userStoreProvider).localUserUUID);
     eventSender.initialize(publisher);
   }
 
   /// Classifies a server disconnect into its reaction.
   void disconnected(centrifuge.DisconnectedEvent event) {
-    debugPrint(
-      'Realtime disconnected: ${event.code} — ${event.reason}',
+    AppLog.warn(
+      LogEvents.realtimeDisconnect,
+      message: 'realtime disconnected',
+      data: <String, Object?>{'status': event.code, 'msg': event.reason},
     );
     final isOnline = ref.read(networkProvider).isConnected;
     if (isOnline) {
@@ -75,7 +76,11 @@ final class ConnectionEvents {
         // The session was revoked elsewhere, or a refresh carried the
         // identity of another session: clear the token, go back to sign
         // in, don't reconnect.
-        debugPrint('Session invalidated by the server (${event.code})');
+        AppLog.warn(
+          LogEvents.authSessionEnd,
+          message: 'session invalidated by server',
+          data: <String, Object?>{'status': event.code},
+        );
         reconnects.reset();
         emitSessionInvalid(ref);
         break;

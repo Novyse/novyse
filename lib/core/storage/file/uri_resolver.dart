@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/file_download_service.dart';
 import 'package:novyse/core/storage/file/file_storage.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
@@ -198,7 +200,7 @@ class _UriResolverState extends State<UriResolver> {
           return;
         }
       } catch (e) {
-        debugPrint('[UriResolver] Error resolving ref "$ref": $e');
+        AppLog.warn(LogEvents.fileResolve, message: 'ref resolve failed', data: <String, Object?>{'action': 'resolveRef'}, err: e);
       }
     }
 
@@ -218,7 +220,7 @@ class _UriResolverState extends State<UriResolver> {
         }
         return;
       } catch (e) {
-        debugPrint('[UriResolver] Error resolving fileUUID "$fileUUID": $e');
+        AppLog.warn(LogEvents.fileResolve, message: 'file resolve failed', data: <String, Object?>{'action': 'resolveFile'}, err: e);
       }
     }
 

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 import 'waveform_decoder_native.dart'
     if (dart.library.js_interop) 'waveform_decoder_web.dart'
@@ -32,7 +34,7 @@ class WaveformGenerator {
       if (pcm == null || pcm.isEmpty) return empty;
       return normalizeSamples(pcm, samples: samples);
     } catch (e) {
-      debugPrint('[WaveformGenerator] decode failed: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'waveform decode failed', err: e);
       return empty;
     }
   }

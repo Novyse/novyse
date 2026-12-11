@@ -1,6 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/sounds/sounds.dart';
 
 /// Service for playing short audio UI effects and system sounds.
@@ -36,7 +37,7 @@ class SoundPlayer {
     }
 
     if (path == null || path.isEmpty) {
-      debugPrint('[SoundPlayer] Sound "$sound" not found');
+      AppLog.warn(LogEvents.mediaError, message: 'sound not found', data: <String, Object?>{'slug': sound});
       return;
     }
 
@@ -55,9 +56,9 @@ class SoundPlayer {
       });
 
       await player.play(AssetSource(sourcePath));
-      debugPrint('[SoundPlayer] Played sound: $sound ($path)');
+      AppLog.debug(LogEvents.mediaPlay, message: 'sound played', data: <String, Object?>{'slug': sound});
     } catch (e) {
-      debugPrint('[SoundPlayer] Error playing sound "$sound": $e');
+      AppLog.warn(LogEvents.mediaError, message: 'sound play failed', data: <String, Object?>{'slug': sound}, err: e);
     }
   }
 }

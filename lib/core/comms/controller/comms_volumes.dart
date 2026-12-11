@@ -109,7 +109,7 @@ mixin CommsVolumesMixin on Notifier<CommsState> {
             Map<String, double>.fromEntries(entries),
           );
     } catch (e) {
-      debugPrint('[CommsController] persist volumes failed: $e');
+      AppLog.warn(LogEvents.settingsSync, message: 'persist volumes failed', err: e);
     }
   }
 

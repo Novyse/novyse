@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 import '../api_response.dart';
 
@@ -23,7 +24,11 @@ class NotificationModule {
       final res = await _dio.delete('/notification/push-token');
       return isOk(res);
     } catch (e) {
-      debugPrint('[Gateway] deleteFCMToken failed: $e');
+      AppLog.warn(
+        LogEvents.notifToken,
+        message: 'server token delete failed',
+        err: e,
+      );
       return false;
     }
   }

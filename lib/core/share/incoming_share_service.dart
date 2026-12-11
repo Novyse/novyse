@@ -1,8 +1,10 @@
 import 'dart:io' show Directory, File;
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mime/mime.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/share/incoming_share_store.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:path/path.dart' as p;
@@ -58,9 +60,7 @@ class IncomingShareService {
     ref
         .read(incomingShareProvider.notifier)
         .setPending(text: text, files: files);
-    debugPrint(
-      '[IncomingShare] pending: text=${text.length} chars, files=${files.length}',
-    );
+    AppLog.info(LogEvents.fileShare, message: 'pending share stored', data: <String, Object?>{'count': files.length, 'len': text.length});
   }
 
   /// Consumes the pending share: returns it and clears the holder.
@@ -82,12 +82,12 @@ class IncomingShareService {
       if (sourcePath.startsWith('file://')) {
         sourcePath = Uri.parse(sourcePath).toFilePath();
       } else if (sourcePath.startsWith('content://')) {
-        debugPrint('[IncomingShare] unsupported content URI: $sourcePath');
+        AppLog.warn(LogEvents.fileShare, message: 'unsupported content uri');
         return null;
       }
       final source = File(sourcePath);
       if (!await source.exists()) {
-        debugPrint('[IncomingShare] source missing: $sourcePath');
+        AppLog.warn(LogEvents.fileShare, message: 'share source missing');
         return null;
       }
       final stat = await source.stat();
@@ -114,7 +114,7 @@ class IncomingShareService {
         mimeType: mimeType,
       );
     } catch (e) {
-      debugPrint('[IncomingShare] copy failed: $e');
+      AppLog.error(LogEvents.fileShare, message: 'share copy failed', err: e);
       return null;
     }
   }

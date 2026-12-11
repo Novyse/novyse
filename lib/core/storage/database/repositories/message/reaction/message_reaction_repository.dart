@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_field_parser.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_repository_context.dart';
 
@@ -27,7 +28,7 @@ class MessageReactionRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error adding reaction: $e');
+      AppLog.warn(LogEvents.dbError, message: 'reaction add failed', data: <String, Object?>{'op': 'add', 'table': 'reactions'}, err: e);
       return false;
     }
   }
@@ -51,7 +52,7 @@ class MessageReactionRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error removing reaction: $e');
+      AppLog.warn(LogEvents.dbError, message: 'reaction remove failed', data: <String, Object?>{'op': 'remove', 'table': 'reactions'}, err: e);
       return false;
     }
   }

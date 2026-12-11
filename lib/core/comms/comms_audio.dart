@@ -1,9 +1,10 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show Helper;
 import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/comms/comms_web_audio.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/utils/platform.dart';
 
 abstract final class CommsAudio {
@@ -95,7 +96,7 @@ abstract final class CommsAudio {
         await track.enable();
       }
     } catch (e) {
-      debugPrint('[CommsAudio] enable/disable failed: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'audio enable/disable failed', err: e);
     }
 
     if (isWeb && track is RemoteAudioTrack) {
@@ -107,7 +108,7 @@ abstract final class CommsAudio {
       final mediaTrack = track.mediaStreamTrack;
       await Helper.setVolume(platformCappedVolume(volume), mediaTrack);
     } catch (e) {
-      debugPrint('[CommsAudio] setVolume failed: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'set volume failed', err: e);
     }
   }
 

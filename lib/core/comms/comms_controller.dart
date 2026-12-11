@@ -16,6 +16,8 @@ import 'package:novyse/core/comms/devices/comms_devices_platform.dart';
 import 'package:novyse/core/comms/devices/comms_devices_state.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/comms/devices/comms_screenshare_android.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/comms_notification_service.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
@@ -25,9 +27,9 @@ import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse_audio/novyse_audio.dart';
 
 part 'controller/comms_connection.dart';
+part 'controller/comms_devices_live.dart';
 part 'controller/comms_local_media.dart';
 part 'controller/comms_media_settings.dart';
-part 'controller/comms_devices_live.dart';
 part 'controller/comms_screenshare.dart';
 part 'controller/comms_view_state.dart';
 part 'controller/comms_volumes.dart';
@@ -67,9 +69,7 @@ class CommsNotifier extends Notifier<CommsState>
       _hydrateVolumes(next);
       if (prev?[AudioFilter.modeKey] != next[AudioFilter.modeKey] ||
           AudioFilter.filtersChanged(prev, next)) {
-        debugPrint(
-          '[AudioFilter] settings changed: ${AudioFilter.changedKeys(prev, next).join(', ')}',
-        );
+        AppLog.debug(LogEvents.settingsSync, message: 'audio filter settings changed', data: <String, Object?>{'count': AudioFilter.changedKeys(prev, next).length});
         unawaited(applyAudioFilterSetting());
       }
       if (prev?[CommsMediaConstraints.echoCancellationKey] !=

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -150,7 +152,7 @@ class _UpdateRequiredPageState extends State<UpdateRequiredPage> {
       if (!mounted) return;
       setState(() => _statusText = l10n.updaterRestarting);
     } catch (e, st) {
-      debugPrint('[updater] Update failed: $e\n$st');
+      AppLog.error(LogEvents.updater, message: 'update failed', err: e, stack: st);
       if (!mounted) return;
       setState(() {
         _phase = _DesktopUpdatePhase.error;

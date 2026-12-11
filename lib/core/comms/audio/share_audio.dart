@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart'
     show ScreenAudioTrack, createScreenAudioTrack;
 import 'package:novyse/core/comms/comms_share_config.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse_audio/novyse_audio.dart';
 
@@ -66,7 +67,7 @@ abstract final class ShareAudio {
     try {
       track = await createScreenAudioTrack();
     } catch (e) {
-      debugPrint('[ShareAudio] track creation failed: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'share audio track creation failed', err: e);
       return null;
     }
     final started = await NovyseScreenAudio.start(

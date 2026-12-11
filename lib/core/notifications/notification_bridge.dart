@@ -3,6 +3,8 @@ import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 class NotificationBridge {
   NotificationBridge._();
@@ -28,11 +30,21 @@ class NotificationBridge {
             await onMessage(Map<String, dynamic>.from(data));
           }
         } catch (e) {
-          debugPrint('[NotificationBridge] receiver failed: $e');
+          AppLog.warn(
+            LogEvents.notifBridge,
+            message: 'receiver failed',
+            data: <String, Object?>{'action': 'receive'},
+            err: e,
+          );
         }
       });
     } catch (e) {
-      debugPrint('[NotificationBridge] register failed: $e');
+      AppLog.warn(
+        LogEvents.notifBridge,
+        message: 'register failed',
+        data: <String, Object?>{'action': 'register'},
+        err: e,
+      );
     }
   }
 
@@ -41,18 +53,33 @@ class NotificationBridge {
     try {
       _subscription?.cancel();
     } catch (e) {
-      debugPrint('[NotificationBridge] cancel failed: $e');
+      AppLog.warn(
+        LogEvents.notifBridge,
+        message: 'cancel failed',
+        data: <String, Object?>{'action': 'cancel'},
+        err: e,
+      );
     }
     _subscription = null;
     try {
       IsolateNameServer.removePortNameMapping(portName);
     } catch (e) {
-      debugPrint('[NotificationBridge] removePort failed: $e');
+      AppLog.warn(
+        LogEvents.notifBridge,
+        message: 'remove port failed',
+        data: <String, Object?>{'action': 'removePort'},
+        err: e,
+      );
     }
     try {
       _port?.close();
     } catch (e) {
-      debugPrint('[NotificationBridge] port close failed: $e');
+      AppLog.warn(
+        LogEvents.notifBridge,
+        message: 'port close failed',
+        data: <String, Object?>{'action': 'closePort'},
+        err: e,
+      );
     }
     _port = null;
   }
@@ -65,7 +92,12 @@ class NotificationBridge {
       port.send(Map<String, dynamic>.from(message));
       return true;
     } catch (e) {
-      debugPrint('[NotificationBridge] forward failed: $e');
+      AppLog.warn(
+        LogEvents.notifBridge,
+        message: 'forward failed',
+        data: <String, Object?>{'action': 'forward'},
+        err: e,
+      );
       return false;
     }
   }

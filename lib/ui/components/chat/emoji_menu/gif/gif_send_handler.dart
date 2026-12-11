@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:novyse/core/chat/queue/queue_manager.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_models.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_recents_store.dart';
@@ -45,14 +46,14 @@ class GifSendHandler {
         },
       );
     } catch (e) {
-      debugPrint('[GifSendHandler] Error sending GIF via queue: $e');
+      AppLog.error(LogEvents.chatSend, message: 'gif send failed', err: e);
       rethrow;
     }
 
     try {
       await ref.read(gifRecentsProvider.notifier).push(gif);
     } catch (e) {
-      debugPrint('[GifSendHandler] Error saving GIF recent: $e');
+      AppLog.warn(LogEvents.localStore, message: 'gif recent save failed', err: e);
     }
   }
 }

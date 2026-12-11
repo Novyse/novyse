@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/audio/share_audio.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/comms/screen_share_audio_field.dart';
 import 'package:novyse/ui/components/comms/screen_share_selector_modal.dart';
@@ -157,7 +159,7 @@ class _ScreenShareEditModalState extends State<ScreenShareEditModal> {
         ),
       );
     } catch (e) {
-      debugPrint('[ScreenShareEdit] Error loading desktop sources: $e');
+      AppLog.warn(LogEvents.commsScreen, message: 'desktop sources load failed', err: e);
       if (mounted) setState(() => _loadingSources = false);
     }
   }

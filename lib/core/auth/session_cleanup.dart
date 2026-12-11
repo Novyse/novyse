@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:novyse/core/auth/onboarding_manager.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/fcm_service.dart';
 import 'package:novyse/core/notifications/notification_manager.dart';
 import 'package:novyse/core/services/realtime_service.dart';
@@ -27,7 +28,12 @@ Future<void> runLogoutCleanup(WidgetRef ref) async {
     try {
       await fn();
     } catch (e) {
-      debugPrint('[logout-cleanup] $name failed: $e');
+      AppLog.warn(
+        LogEvents.authLogout,
+        message: 'logout cleanup step failed',
+        data: <String, Object?>{'action': name},
+        err: e,
+      );
     }
   }
 
@@ -93,6 +99,16 @@ Future<void> runLogoutCleanup(WidgetRef ref) async {
 }
 
 Future<void> performLogout(WidgetRef ref) async {
+  final watch = Stopwatch()..start();
+  AppLog.info(LogEvents.authLogout, message: 'logout start');
   await runLogoutCleanup(ref);
   await ref.read(authProvider.notifier).logout();
+  AppLog.info(
+    LogEvents.authLogout,
+    message: 'logout done',
+    data: <String, Object?>{
+      'state': 'done',
+      'durationMs': watch.elapsedMilliseconds,
+    },
+  );
 }

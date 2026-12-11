@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/database.dart';
 
 /// Immutable model representing a Chat message.
@@ -246,7 +248,7 @@ class MessageListNotifier
         historyLoaded: true,
       );
     } catch (e) {
-      debugPrint('MessageStore init error for ${arg.chatUUID}: $e');
+      AppLog.error(LogEvents.chatLoad, message: 'message store init failed', data: <String, Object?>{'chatUUID': arg.chatUUID}, err: e);
       state = state.copyWith(loading: false);
     } finally {
       _isInitInProgress = false;
@@ -279,7 +281,7 @@ class MessageListNotifier
         hasMore: older.length >= limit,
       );
     } catch (e) {
-      debugPrint('MessageStore loadMore error: $e');
+      AppLog.warn(LogEvents.chatLoad, message: 'load more failed', err: e);
       state = state.copyWith(loading: false);
     }
   }
@@ -308,7 +310,7 @@ class MessageListNotifier
         return model;
       }
     } catch (e) {
-      debugPrint('Error fetching message $messageId: $e');
+      AppLog.warn(LogEvents.chatLoad, message: 'message fetch failed', data: <String, Object?>{'messageID': messageId}, err: e);
     }
     return null;
   }

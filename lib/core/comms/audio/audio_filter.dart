@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse_audio/novyse_audio.dart';
 
 import 'audio_filter_stub.dart'
@@ -120,7 +121,7 @@ abstract final class AudioFilter {
     if (node == _applied) return node != NoiseNode.off;
     final applied = await applyCaptureProcessor(node);
     _applied = applied ? node : NoiseNode.off;
-    debugPrint('[AudioFilter] requested=$node applied=$_applied');
+    AppLog.debug(LogEvents.settingsSync, message: 'audio filter requested', data: <String, Object?>{'state': applied ? 'on' : 'off'});
     return applied;
   }
 
@@ -258,7 +259,7 @@ abstract final class AudioFilter {
   static Future<bool> applyAll(Map<String, Object?> settings) async {
     final filters = filtersFrom(settings);
     final applied = await apply(fromSetting(settings[modeKey]));
-    debugPrint('[AudioFilter] filters ${describe(filters)}');
+    AppLog.debug(LogEvents.settingsSync, message: 'audio filters applied');
     await applyCaptureFilters(filters);
     return applied;
   }

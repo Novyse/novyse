@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 
@@ -29,7 +29,7 @@ class ChatSearchService {
       ];
       return out;
     } catch (e) {
-      debugPrint('[ChatSearch] Remote search failed: $e');
+      AppLog.warn(LogEvents.chatError, message: 'remote search failed', err: e);
       return const [];
     }
   }

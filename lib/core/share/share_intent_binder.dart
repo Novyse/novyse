@@ -1,9 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/router/chat_routes.dart';
 import 'package:novyse/core/router/router.dart';
 import 'package:novyse/core/share/incoming_share_service.dart';
@@ -42,7 +44,7 @@ class _ShareIntentBinderState extends ConsumerState<ShareIntentBinder> {
       }
       await ReceiveSharingIntent.instance.reset();
     } catch (e) {
-      debugPrint('[ShareIntent] getInitialMedia failed: $e');
+      AppLog.warn(LogEvents.fileShare, message: 'initial media failed', err: e);
     }
     if (!mounted) return;
     // Warm start: app already running.
@@ -52,7 +54,7 @@ class _ShareIntentBinderState extends ConsumerState<ShareIntentBinder> {
         await _handleMedia(media, coldStart: false);
       },
       onError: (Object e) {
-        debugPrint('[ShareIntent] stream error: $e');
+        AppLog.warn(LogEvents.fileShare, message: 'share stream error', err: e);
       },
     );
   }
@@ -88,7 +90,7 @@ class _ShareIntentBinderState extends ConsumerState<ShareIntentBinder> {
         router.go('/chats');
       }
     } catch (e) {
-      debugPrint('[ShareIntent] navigation failed: $e');
+      AppLog.warn(LogEvents.fileShare, message: 'share navigation failed', err: e);
     }
   }
 

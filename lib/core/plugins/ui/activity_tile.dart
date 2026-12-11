@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
 import 'package:novyse/core/plugins/bridge/bridge_factory.dart';
 import 'package:novyse/core/plugins/bridge/bridge_protocol.dart';
@@ -389,7 +391,7 @@ class _ActivityTileState extends ConsumerState<ActivityTile>
     // answered after the download, so it contains those mutations too.
     _stateSeq = instance.events.isEmpty ? 0 : instance.events.last.seq;
 
-    debugPrint('[ActivityTile] ${instance.slug}@${instance.version}: resolve');
+    AppLog.debug(LogEvents.pluginUi, message: 'resolve', data: <String, Object?>{'slug': instance.slug});
 
     if (mounted) {
       setState(() {
@@ -408,7 +410,7 @@ class _ActivityTileState extends ConsumerState<ActivityTile>
     if (!mounted || generation != _generation) return;
     setState(() => _status = ActivityTileStatus.downloading);
 
-    debugPrint('[ActivityTile] ${instance.slug}: downloading');
+    AppLog.debug(LogEvents.pluginUi, message: 'downloading', data: <String, Object?>{'slug': instance.slug});
 
     final PluginBridge bridge;
     try {
@@ -428,10 +430,7 @@ class _ActivityTileState extends ConsumerState<ActivityTile>
           )
           .timeout(installTimeout);
 
-      debugPrint(
-        '[ActivityTile] ${instance.slug} installed at '
-        '${build.filePath ?? 'memory'}',
-      );
+      AppLog.debug(LogEvents.pluginUi, message: 'installed', data: <String, Object?>{'slug': instance.slug});
 
       if (!mounted || generation != _generation) return;
       setState(() => _status = ActivityTileStatus.loading);
@@ -458,26 +457,22 @@ class _ActivityTileState extends ConsumerState<ActivityTile>
         },
       );
 
-      debugPrint(
-        '[ActivityTile] ${instance.slug}: bridge ${bridge.runtimeType}',
-      );
+      AppLog.debug(LogEvents.pluginUi, message: 'bridge selected', data: <String, Object?>{'slug': instance.slug, 'type': bridge.runtimeType.toString()});
 
       await bridge.load(build);
 
-      debugPrint('[ActivityTile] ${instance.slug} mounted');
+      AppLog.info(LogEvents.pluginUi, message: 'mounted', data: <String, Object?>{'slug': instance.slug});
     } on TimeoutException catch (error) {
       if (!mounted || generation != _generation) return;
 
-      debugPrint('[ActivityTile] ${instance.slug} timed out: $error');
+      AppLog.warn(LogEvents.pluginUi, message: 'mount timed out', data: <String, Object?>{'slug': instance.slug}, err: error);
       setState(() {
         _status = ActivityTileStatus.failed;
         _error = 'E_TIMEOUT';
       });
       return;
     } on PluginCacheException catch (error) {
-      debugPrint(
-        '[ActivityTile] ${instance.slug} failed: ${error.code} ${error.message}',
-      );
+      AppLog.error(LogEvents.pluginUi, message: 'load failed', data: <String, Object?>{'slug': instance.slug, 'status': error.code});
 
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -486,7 +481,7 @@ class _ActivityTileState extends ConsumerState<ActivityTile>
       });
       return;
     } catch (error) {
-      debugPrint('[ActivityTile] ${instance.slug} failed: $error');
+      AppLog.error(LogEvents.pluginUi, message: 'load failed', data: <String, Object?>{'slug': instance.slug}, err: error);
 
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -534,7 +529,7 @@ class _ActivityTileState extends ConsumerState<ActivityTile>
         bundle: entry.bundle,
       );
     } catch (error) {
-      debugPrint('Plugin update check failed for ${instance.slug}: $error');
+      AppLog.warn(LogEvents.pluginUi, message: 'update check failed', data: <String, Object?>{'slug': instance.slug}, err: error);
     }
   }
 

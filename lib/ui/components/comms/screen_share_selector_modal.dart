@@ -11,6 +11,8 @@ import 'package:novyse/core/comms/devices/comms_bitrate_options.dart';
 import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/comms/devices/comms_screenshare_android.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/comms/screen_share_audio_field.dart';
@@ -329,7 +331,7 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
         } catch (_) {}
       }
     } catch (e) {
-      debugPrint('[ScreenShareSetup] OS capture failed or cancelled: $e');
+      AppLog.warn(LogEvents.commsScreen, message: 'os capture failed or cancelled', err: e);
       if (mounted) {
         setState(() {
           _captureLoading = false;
@@ -367,7 +369,7 @@ class _ScreenShareSelectorModalState extends State<ScreenShareSelectorModal> {
         ),
       );
     } catch (e) {
-      debugPrint('[ScreenShareSelector] Error loading desktop sources: $e');
+      AppLog.warn(LogEvents.commsScreen, message: 'desktop sources load failed', err: e);
       if (mounted) {
         setState(() {
           _sources = [];

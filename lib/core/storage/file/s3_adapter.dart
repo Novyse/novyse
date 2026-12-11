@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file_storage.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 
@@ -43,12 +44,19 @@ class S3Adapter {
         bytes ??
         (fileUriOrRef != null ? await _storage.getBytes(fileUriOrRef) : null);
     if (fileBytes == null || fileBytes.isEmpty) {
-      debugPrint('S3Adapter: Could not retrieve bytes for file: $fileUUID');
+      AppLog.warn(LogEvents.fileUpload, message: 'upload skipped: bytes unavailable', data: <String, Object?>{'fileRef': fileUUID});
       return false;
     }
 
     final token = cancelToken ?? CancelToken();
     _activeTransfers[fileUUID] = token;
+    final watch = Stopwatch()..start();
+
+    AppLog.info(
+      LogEvents.fileUpload,
+      message: 'file upload start',
+      data: <String, Object?>{'fileRef': fileUUID, 'bytes': fileBytes.length},
+    );
 
     final resolvedMime =
         (mimeType != null && mimeType.isNotEmpty && mimeType != defaultMimeType)
@@ -77,18 +85,57 @@ class S3Adapter {
         },
       );
 
-      return response.statusCode != null &&
+      final ok =
+          response.statusCode != null &&
           response.statusCode! >= 200 &&
           response.statusCode! < 300;
+      AppLog.info(
+        LogEvents.fileUpload,
+        message: 'file upload end',
+        data: <String, Object?>{
+          'fileRef': fileUUID,
+          'bytes': fileBytes.length,
+          'status': response.statusCode,
+          'state': ok ? 'ok' : 'failed',
+          'durationMs': watch.elapsedMilliseconds,
+        },
+      );
+      return ok;
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) {
-        debugPrint('S3Adapter upload cancelled for: $fileUUID');
+        
+        AppLog.warn(
+          LogEvents.fileUpload,
+          message: 'file upload cancelled',
+          data: <String, Object?>{
+            'fileRef': fileUUID,
+            'bytes': fileBytes.length,
+            'durationMs': watch.elapsedMilliseconds,
+          },
+          err: e,
+        );
         return false;
       }
-      debugPrint('S3Adapter upload error for $fileUUID: $e');
+      
+      AppLog.error(
+        LogEvents.fileUpload,
+        message: 'file upload failed',
+        data: <String, Object?>{
+          'fileRef': fileUUID,
+          'bytes': fileBytes.length,
+          'durationMs': watch.elapsedMilliseconds,
+        },
+        err: e,
+      );
       return false;
     } catch (e) {
-      debugPrint('S3Adapter upload error: $e');
+      
+      AppLog.error(
+        LogEvents.fileUpload,
+        message: 'file upload failed',
+        data: <String, Object?>{'fileRef': fileUUID},
+        err: e,
+      );
       return false;
     } finally {
       _activeTransfers.remove(fileUUID);
@@ -108,6 +155,13 @@ class S3Adapter {
 
     final token = cancelToken ?? CancelToken();
     _activeTransfers[fileUUID] = token;
+    final watch = Stopwatch()..start();
+
+    AppLog.info(
+      LogEvents.fileDownload,
+      message: 'file download start',
+      data: <String, Object?>{'fileRef': fileUUID},
+    );
 
     try {
       final response = await _dio.get<List<int>>(
@@ -126,20 +180,53 @@ class S3Adapter {
           response.statusCode! < 300 &&
           response.data != null) {
         final data = response.data!;
-        return data is Uint8List ? data : Uint8List.fromList(data);
+        final bytes = data is Uint8List ? data : Uint8List.fromList(data);
+        AppLog.info(
+          LogEvents.fileDownload,
+          message: 'file download end',
+          data: <String, Object?>{
+            'fileRef': fileUUID,
+            'bytes': bytes.length,
+            'status': response.statusCode,
+            'state': 'ok',
+            'durationMs': watch.elapsedMilliseconds,
+          },
+        );
+        return bytes;
       }
       throw Exception(
         'Failed to download file from S3: status ${response.statusCode}',
       );
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) {
-        debugPrint('S3Adapter download cancelled for: $fileUUID');
+        
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'file download cancelled',
+          data: <String, Object?>{'fileRef': fileUUID},
+          err: e,
+        );
         throw Exception('Download cancelled');
       }
-      debugPrint('S3Adapter download error for $fileUUID: $e');
+      
+      AppLog.error(
+        LogEvents.fileDownload,
+        message: 'file download failed',
+        data: <String, Object?>{
+          'fileRef': fileUUID,
+          'durationMs': watch.elapsedMilliseconds,
+        },
+        err: e,
+      );
       rethrow;
     } catch (e) {
-      debugPrint('S3Adapter download error: $e');
+      
+      AppLog.error(
+        LogEvents.fileDownload,
+        message: 'file download failed',
+        data: <String, Object?>{'fileRef': fileUUID},
+        err: e,
+      );
       rethrow;
     } finally {
       _activeTransfers.remove(fileUUID);

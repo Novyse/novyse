@@ -1,10 +1,12 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_audio_service.dart';
 import 'package:novyse/core/chat/message_file.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file_storage.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
@@ -159,7 +161,7 @@ Future<String?> resolveDraftFileUri(
       final stored = await FileStorage.instance.read(raw, mime);
       if (stored != null && stored.isNotEmpty) return stored;
     } catch (e) {
-      debugPrint('[DraftFilePreview] Storage read error: $e');
+      AppLog.warn(LogEvents.fileResolve, message: 'draft storage read failed', data: <String, Object?>{'action': 'storageRead'}, err: e);
     }
     return raw;
   }
@@ -186,7 +188,7 @@ Future<void> openDraftFileWithSystem(
   try {
     uri = await resolveDraftFileUri(file, chatUUID: chatUUID);
   } catch (e) {
-    debugPrint('[DraftFilePreview] Resolve error: $e');
+    AppLog.warn(LogEvents.fileResolve, message: 'draft ref resolve failed', data: <String, Object?>{'action': 'resolve'}, err: e);
   }
   if (!context.mounted) return;
   if (uri == null || uri.isEmpty) {
@@ -213,7 +215,7 @@ Future<void> openDraftFileWithSystem(
       }
     }
   } catch (e) {
-    debugPrint('[DraftFilePreview] Open file error: $e');
+    AppLog.warn(LogEvents.fileResolve, message: 'draft open failed', data: <String, Object?>{'action': 'open'}, err: e);
     if (context.mounted) {
       _showDraftSnack(
         context,
@@ -259,7 +261,7 @@ Future<void> openDraftMediaGallery(
     try {
       uri = await resolveDraftFileUri(files[i], chatUUID: chatUUID);
     } catch (e) {
-      debugPrint('[DraftFilePreview] Gallery resolve error: $e');
+      AppLog.warn(LogEvents.fileResolve, message: 'draft gallery resolve failed', data: <String, Object?>{'action': 'gallery'}, err: e);
     }
     uri ??= _draftRawRef(files[i]);
     if (!isPlayableMediaUri(uri)) continue;
@@ -319,7 +321,7 @@ Future<bool> toggleDraftAudioPlayback({
   try {
     uri = await resolveDraftFileUri(file, chatUUID: chatUUID);
   } catch (e) {
-    debugPrint('[DraftFilePreview] Audio resolve error: $e');
+    AppLog.warn(LogEvents.fileResolve, message: 'draft audio resolve failed', data: <String, Object?>{'action': 'audio'}, err: e);
   }
   if (!isPlayableMediaUri(uri)) return false;
   await ChatAudioService.instance.togglePlayPause(

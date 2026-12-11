@@ -5,6 +5,8 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/themes/themes.dart';
 
 /// Lightweight capture config used only for the preview (not the real share).
@@ -206,7 +208,7 @@ class _ScreenShareSourcePreviewState extends State<ScreenShareSourcePreview> {
         } catch (_) {}
       }
     } catch (e) {
-      debugPrint('[ScreenShareSourcePreview] Capture failed: $e');
+      AppLog.warn(LogEvents.commsScreen, message: 'capture failed', err: e);
       if (_disposed || !mounted || seq != _captureSeq) return;
       setState(() {
         _loading = false;

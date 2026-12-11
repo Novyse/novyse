@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:novyse/core/auth/qr_login_scanner.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
@@ -121,7 +123,7 @@ class _QrLoginScannerModalState extends State<QrLoginScannerModal>
     try {
       await _cameraController.start();
     } catch (error) {
-      debugPrint('[QrLoginScanner] camera start failed: $error');
+      AppLog.warn(LogEvents.authQrCamera, message: 'camera start failed', err: error);
     }
   }
 
@@ -129,7 +131,7 @@ class _QrLoginScannerModalState extends State<QrLoginScannerModal>
     try {
       await _cameraController.pause();
     } catch (error) {
-      debugPrint('[QrLoginScanner] camera pause failed: $error');
+      AppLog.warn(LogEvents.authQrCamera, message: 'camera pause failed', err: error);
     }
   }
 
@@ -137,7 +139,7 @@ class _QrLoginScannerModalState extends State<QrLoginScannerModal>
     try {
       await _cameraController.stop();
     } catch (error) {
-      debugPrint('[QrLoginScanner] camera stop failed: $error');
+      AppLog.warn(LogEvents.authQrCamera, message: 'camera stop failed', err: error);
     }
   }
 
@@ -158,7 +160,7 @@ class _QrLoginScannerModalState extends State<QrLoginScannerModal>
     try {
       await _cameraController.toggleTorch();
     } catch (error) {
-      debugPrint('[QrLoginScanner] torch toggle failed: $error');
+      AppLog.warn(LogEvents.authQrCamera, message: 'torch toggle failed', err: error);
     }
   }
 
@@ -166,7 +168,7 @@ class _QrLoginScannerModalState extends State<QrLoginScannerModal>
     try {
       await _cameraController.switchCamera();
     } catch (error) {
-      debugPrint('[QrLoginScanner] camera switch failed: $error');
+      AppLog.warn(LogEvents.authQrCamera, message: 'camera switch failed', err: error);
     }
   }
 

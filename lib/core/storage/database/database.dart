@@ -1,7 +1,9 @@
 import 'dart:io' as io;
 
-import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/init_sql.dart';
 import 'package:novyse/core/storage/database/repositories/chat_repository.dart';
 import 'package:novyse/core/storage/database/repositories/event_repository.dart';
@@ -88,12 +90,18 @@ class AppDatabase {
       final file = io.File(dbPath);
       if (await file.exists()) await file.delete();
     }
-    debugPrint('AppDatabase deleted database for user.');
+    
+    AppLog.info(
+      LogEvents.dbClose,
+      message: 'database deleted',
+      data: <String, Object?>{'dbName': fileNameForUser(userUUID)},
+    );
   }
 
   /// Initializes the SQLite database for [userUUID] (`novyse_<userUUID>.db`).
   /// [inMemory] is test-only and skips the uuid requirement.
   Future<void> initialize({String? userUUID, bool inMemory = false}) async {
+    final watch = Stopwatch()..start();
     // Initialize databaseFactory across Web, Desktop (Linux, Windows, macOS) and Mobile
     if (kIsWeb) {
       databaseFactory = databaseFactoryFfiWeb;
@@ -124,13 +132,28 @@ class AppDatabase {
       await close();
     }
 
-    final db = await openDatabase(
-      dbPath,
-      version: 1,
-      onCreate: (db, version) async {
-        await executeInitSql(db);
-      },
-    );
+    final Database db;
+    try {
+      db = await openDatabase(
+        dbPath,
+        version: 1,
+        onCreate: (db, version) async {
+          await executeInitSql(db);
+        },
+      );
+    } catch (error) {
+      AppLog.error(
+        LogEvents.dbError,
+        message: 'database open failed',
+        data: <String, Object?>{
+          'op': 'open',
+          'table': 'database',
+          'dbName': inMemory ? 'memory' : fileNameForUser(userUUID!),
+        },
+        err: error,
+      );
+      rethrow;
+    }
 
     // Verify and ensure tables exist even if DB file already existed
     await executeInitSql(db);
@@ -138,7 +161,15 @@ class AppDatabase {
     _currentUserUUID = userUUID;
     _dbPath = dbPath;
     _setDatabase(db);
-    debugPrint('AppDatabase initialized at: $dbPath');
+    
+    AppLog.info(
+      LogEvents.dbOpen,
+      message: 'database opened',
+      data: <String, Object?>{
+        'dbName': inMemory ? 'memory' : fileNameForUser(userUUID!),
+        'durationMs': watch.elapsedMilliseconds,
+      },
+    );
   }
 
   void _setDatabase(Database db) {
@@ -175,9 +206,15 @@ class AppDatabase {
         }
       }
       await executeInitSql(db);
-      debugPrint('AppDatabase cleared and re-initialized successfully.');
-    } catch (e) {
-      debugPrint('Error clearing database: $e');
+      AppLog.info(LogEvents.dbClose, message: 'database cleared and reinitialized');
+    } catch (error) {
+      
+      AppLog.error(
+        LogEvents.dbError,
+        message: 'database clear failed',
+        data: <String, Object?>{'op': 'clear', 'table': 'database'},
+        err: error,
+      );
     }
   }
 
@@ -187,6 +224,7 @@ class AppDatabase {
     if (db != null) {
       await db.close();
       _db = null;
+      AppLog.info(LogEvents.dbClose, message: 'database closed');
     }
     _currentUserUUID = null;
     _dbPath = null;

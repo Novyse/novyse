@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 class FileRepository {
@@ -47,7 +48,7 @@ class FileRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error adding file: $e');
+      AppLog.warn(LogEvents.dbError, message: 'file add failed', data: <String, Object?>{'op': 'add', 'table': 'files'}, err: e);
       return false;
     }
   }
@@ -68,7 +69,7 @@ class FileGetRepository {
       }
       return null;
     } catch (e) {
-      debugPrint('Error retrieving file ref: $e');
+      AppLog.warn(LogEvents.dbError, message: 'file ref read failed', data: <String, Object?>{'op': 'read', 'table': 'files'}, err: e);
       return null;
     }
   }
@@ -90,7 +91,7 @@ class FileGetRepository {
       }
       return null;
     } catch (e) {
-      debugPrint('Error retrieving all file info: $e');
+      AppLog.warn(LogEvents.dbError, message: 'file info read failed', data: <String, Object?>{'op': 'read', 'table': 'files'}, err: e);
       return null;
     }
   }
@@ -105,7 +106,7 @@ class FileGetRepository {
       }
       return 0;
     } catch (e) {
-      debugPrint('Error calculating total file size: $e');
+      AppLog.warn(LogEvents.dbError, message: 'file size total failed', data: <String, Object?>{'op': 'sum', 'table': 'files'}, err: e);
       return 0;
     }
   }
@@ -124,7 +125,7 @@ class FileUpdateRepository {
       ]);
       return true;
     } catch (e) {
-      debugPrint('Error updating file ref: $e');
+      AppLog.warn(LogEvents.dbError, message: 'file ref update failed', data: <String, Object?>{'op': 'update', 'table': 'files'}, err: e);
       return false;
     }
   }
@@ -141,7 +142,7 @@ class FileUpdateRepository {
       ]);
       return true;
     } catch (e) {
-      debugPrint('Error updating file waveform: $e');
+      AppLog.warn(LogEvents.dbError, message: 'file waveform update failed', data: <String, Object?>{'op': 'update', 'table': 'files'}, err: e);
       return false;
     }
   }
@@ -155,7 +156,7 @@ class FileUpdateRepository {
       ]);
       return true;
     } catch (e) {
-      debugPrint('Error updating file duration: $e');
+      AppLog.warn(LogEvents.dbError, message: 'file duration update failed', data: <String, Object?>{'op': 'update', 'table': 'files'}, err: e);
       return false;
     }
   }

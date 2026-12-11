@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:centrifuge/centrifuge.dart' as centrifuge;
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/auth.dart';
 import 'package:novyse/core/services/realtime/chat_publish.dart';
 import 'package:novyse/core/services/realtime/connection.dart';
@@ -61,12 +62,20 @@ class SocketService {
     _ref.listen(networkProvider, (previous, next) {
       if (next.isConnected && next.isSynced) {
         if (!isOpen) {
-          debugPrint('Network state → online+synced. Opening connection...');
+          AppLog.debug(
+            LogEvents.netState,
+            message: 'connection open on network state',
+            data: <String, Object?>{'state': 'online'},
+          );
           open();
         }
       } else {
         if (_client != null) {
-          debugPrint('Network state → offline/unsynced. Closing connection...');
+          AppLog.debug(
+            LogEvents.netState,
+            message: 'connection close on network state',
+            data: <String, Object?>{'state': 'offline'},
+          );
           close();
         }
       }
@@ -82,12 +91,18 @@ class SocketService {
     try {
       final networkState = _ref.read(networkProvider);
       if (!networkState.isConnected || !networkState.isSynced) {
-        debugPrint('Cannot open connection: Network offline or not synced');
+        AppLog.debug(
+          LogEvents.realtimeConnect,
+          message: 'open skipped: offline or unsynced',
+        );
         return;
       }
 
       if (_isConnecting || isOpen) {
-        debugPrint('Connection already in progress or already connected');
+        AppLog.debug(
+          LogEvents.realtimeConnect,
+          message: 'open skipped: already open or connecting',
+        );
         return;
       }
 
@@ -99,7 +114,10 @@ class SocketService {
       if (accessToken == null) {
         // No token available even after a (forced) refresh: the session is
         // invalid. Surface it instead of retrying forever.
-        debugPrint('Open aborted: no access token available');
+        AppLog.warn(
+          LogEvents.realtimeConnect,
+          message: 'open aborted: no access token',
+        );
         _isConnecting = false;
         emitSessionInvalid(_ref);
         return;
@@ -127,13 +145,21 @@ class SocketService {
             _events.disconnected(event);
           },
           onPublication: eventReceiver.handlePublication,
-          onError: (error) => debugPrint('Realtime error: $error'),
+          onError: (error) => AppLog.error(
+            LogEvents.realtimeError,
+            message: 'client error',
+            err: error,
+          ),
         ),
       );
 
       unawaited(client.connect());
     } catch (error) {
-      debugPrint('Realtime initialization error: $error');
+      AppLog.error(
+        LogEvents.realtimeError,
+        message: 'init failed',
+        err: error,
+      );
       _isConnecting = false;
     }
   }
@@ -141,7 +167,10 @@ class SocketService {
   void close() {
     _reconnects.reset();
     if (_client != null) {
-      debugPrint('Closing realtime connection');
+      AppLog.debug(
+        LogEvents.realtimeConnect,
+        message: 'closing connection',
+      );
     }
     _discardClient();
     _ref.read(statusProvider.notifier).setSocketStatus(isConnected: false);
@@ -150,7 +179,10 @@ class SocketService {
   /// Exposes the event sender for sending messages.
   EventSender? send() {
     if (!isOpen) {
-      debugPrint('Cannot send message: Not connected');
+      AppLog.warn(
+        LogEvents.realtimePublish,
+        message: 'send skipped: not connected',
+      );
       return null;
     }
     return eventSender;

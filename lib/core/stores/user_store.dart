@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/auth/onboarding_manager.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api/modules/user_module.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/storage/database/database.dart';
@@ -379,7 +381,7 @@ class UserNotifier extends Notifier<UserStoreState> {
         await this.fetchPresence();
       }
     } catch (e) {
-      debugPrint('UserStore init error: $e');
+      AppLog.error(LogEvents.localStore, message: 'user store init failed', err: e);
       state = state.copyWith(loading: false);
     }
   }
@@ -489,7 +491,7 @@ class UserNotifier extends Notifier<UserStoreState> {
         state = state.copyWith(users: updatedUsers);
       }
     } catch (e) {
-      debugPrint('UserStore fetchPresence error: $e');
+      AppLog.warn(LogEvents.localStore, message: 'presence fetch failed', err: e);
     }
   }
 

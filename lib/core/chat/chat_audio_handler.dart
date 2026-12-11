@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart' show Color;
 import 'package:novyse/core/chat/chat_audio_service.dart';
 import 'package:novyse/core/config/global.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 /// Registers [ChatAudioService] with the native media session.
 ///
@@ -40,7 +42,7 @@ abstract final class ChatAudioBackground {
         ),
       );
     } catch (e, st) {
-      debugPrint('[ChatAudioBackground] init skipped: $e\n$st');
+      AppLog.warn(LogEvents.mediaError, message: 'chat audio background init skipped', err: e, stack: st);
     }
   }
 }

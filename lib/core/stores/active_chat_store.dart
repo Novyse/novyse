@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
@@ -191,7 +193,7 @@ class ActiveChatNotifier extends Notifier<ActiveChatState> {
         );
       }
     } catch (e) {
-      debugPrint('ActiveChatStore setSelectedHandle error: $e');
+      AppLog.warn(LogEvents.uiAction, message: 'set selected handle failed', err: e);
     }
   }
 

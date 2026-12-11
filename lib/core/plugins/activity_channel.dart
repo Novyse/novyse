@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:centrifuge/centrifuge.dart' as centrifuge;
-import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/bridge/bridge_protocol.dart';
 
 /// The `chat:<chatUUID>:<subID>` channel of a voice room.
@@ -66,7 +67,7 @@ class ActivityChannel {
 
     final current = client();
     if (current == null) {
-      debugPrint('Activity channel $name: the connection is down');
+      AppLog.warn(LogEvents.pluginChannel, message: 'connection down', data: <String, Object?>{'channelName': name});
       return;
     }
 
@@ -92,7 +93,7 @@ class ActivityChannel {
       subscription.publication.listen(
         _onPublication,
         onError: (Object error) =>
-            debugPrint('Activity channel $name error: $error'),
+            AppLog.error(LogEvents.pluginChannel, message: 'channel error', data: <String, Object?>{'channelName': name}, err: error),
       ),
     );
 
@@ -101,7 +102,7 @@ class ActivityChannel {
     try {
       await subscription.subscribe();
     } catch (error) {
-      debugPrint('Activity channel $name: subscribe failed: $error');
+      AppLog.error(LogEvents.pluginChannel, message: 'subscribe failed', data: <String, Object?>{'channelName': name}, err: error);
 
       // Only the attempt that still owns the field may unbind: the watchdog
       // may have replaced it while this one was failing.
@@ -171,7 +172,7 @@ class ActivityChannel {
     try {
       await subscription.unsubscribe();
     } catch (error) {
-      debugPrint('Activity channel $name: unsubscribe failed: $error');
+      AppLog.warn(LogEvents.pluginChannel, message: 'unsubscribe failed', data: <String, Object?>{'channelName': name}, err: error);
 
       if (owner != null) {
         try {

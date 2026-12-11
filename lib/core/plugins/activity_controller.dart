@@ -9,6 +9,8 @@ import 'package:novyse/core/chat/chat_permission_helpers.dart';
 import 'package:novyse/core/chat/permissions.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_state.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/activity_channel.dart';
 import 'package:novyse/core/plugins/activity_stream.dart';
 import 'package:novyse/core/plugins/bridge/bridge_protocol.dart';
@@ -275,7 +277,7 @@ class ActivityController extends Notifier<ActivitiesState> {
     } catch (error) {
       // The snapshot is already here: living without the channel is better
       // than a room that shows nothing, and the next reconnect resubscribes.
-      debugPrint('Activity channel ${channel.name}: $error');
+      AppLog.error(LogEvents.pluginActivity, message: 'channel failed', data: <String, Object?>{'channelName': channel.name}, err: error);
     }
 
     _bindRoom();
@@ -475,10 +477,7 @@ class ActivityController extends Notifier<ActivitiesState> {
         case 'init':
           final instance = state.byId(instanceId);
           if (instance == null) {
-            debugPrint(
-              '[ActivityController] init for unknown instance $instanceId '
-              '(room ${state.chatUUID}, ${state.instances.length} running)',
-            );
+            AppLog.warn(LogEvents.pluginActivity, message: 'init for unknown instance', data: <String, Object?>{'pluginRef': instanceId, 'chatRef': state.chatUUID, 'count': state.instances.length});
             return BridgeReply.failure(request.id, 'E_FORBIDDEN', 'Gone');
           }
           return BridgeReply.success(request.id, _initPayload(instance));
@@ -836,7 +835,7 @@ class ActivityController extends Notifier<ActivitiesState> {
           return BridgeReply.success(request.id, null);
 
         case 'log':
-          debugPrint('[plugin $instanceId] ${request.value('args')}');
+          AppLog.debug(LogEvents.pluginActivity, message: 'plugin log', data: <String, Object?>{'pluginRef': instanceId});
           return BridgeReply.success(request.id, null);
 
         default:
@@ -847,10 +846,7 @@ class ActivityController extends Notifier<ActivitiesState> {
           );
       }
     } on PluginApiException catch (error) {
-      debugPrint(
-        '[ActivityController] ${request.method} refused: '
-        '${error.code} ${error.message}',
-      );
+      AppLog.warn(LogEvents.pluginActivity, message: 'request refused', data: <String, Object?>{'pluginRef': instanceId, 'action': request.method, 'status': error.code});
 
       return BridgeReply.failure(request.id, error.code, error.message);
     } on PluginCacheException catch (error) {
@@ -858,7 +854,7 @@ class ActivityController extends Notifier<ActivitiesState> {
     } on FormatException catch (error) {
       return BridgeReply.failure(request.id, 'E_INTERNAL', error.message);
     } catch (error) {
-      debugPrint('[ActivityController] ${request.method} failed: $error');
+      AppLog.error(LogEvents.pluginActivity, message: 'request failed', data: <String, Object?>{'pluginRef': instanceId, 'action': request.method}, err: error);
 
       return BridgeReply.failure(request.id, 'E_INTERNAL', '$error');
     }
@@ -1047,7 +1043,7 @@ class ActivityController extends Notifier<ActivitiesState> {
     } on PluginApiException catch (error) {
       state = state.copyWith(loading: false, error: () => _describe(error));
     } catch (error) {
-      debugPrint('[ActivityController] snapshot failed: $error');
+      AppLog.warn(LogEvents.pluginActivity, message: 'snapshot failed', err: error);
       state = state.copyWith(loading: false, error: () => '$error');
     }
   }
@@ -1249,10 +1245,10 @@ class ActivityController extends Notifier<ActivitiesState> {
       );
       return true;
     } on PluginCacheException catch (error) {
-      debugPrint('Activity action $instanceId: ${error.code}');
+      AppLog.error(LogEvents.pluginActivity, message: 'action cache error', data: <String, Object?>{'pluginRef': instanceId, 'status': error.code});
       return false;
     } catch (error) {
-      debugPrint('Activity action $instanceId failed: $error');
+      AppLog.error(LogEvents.pluginActivity, message: 'action failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
       return false;
     }
   }

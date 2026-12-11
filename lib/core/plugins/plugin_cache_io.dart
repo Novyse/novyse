@@ -7,6 +7,8 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:novyse/core/config/global.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/bridge/app_sdk_js.dart';
 import 'package:novyse/core/plugins/models/frame_origins.dart';
 import 'package:novyse/core/plugins/models/plugin_entry.dart';
@@ -74,12 +76,12 @@ class PluginCache {
 
     final running = _inflight[key];
     if (running != null) {
-      debugPrint('[PluginCache] $key: joining the install in flight');
+      AppLog.debug(LogEvents.pluginCache, message: 'install join', data: <String, Object?>{'pluginRef': key});
 
       return running;
     }
 
-    debugPrint('[PluginCache] $key: load requested');
+    AppLog.debug(LogEvents.pluginCache, message: 'load requested', data: <String, Object?>{'pluginRef': key});
 
     final future =
         _load(
@@ -160,22 +162,22 @@ class PluginCache {
       await staged.create(recursive: true);
 
       final bytes = archive.lengthSync();
-      debugPrint('[PluginCache] $slug@$version: $bytes bytes, extracting');
+      AppLog.debug(LogEvents.pluginCache, message: 'archive extracting', data: <String, Object?>{'pluginRef': '$slug@$version', 'bytes': bytes});
 
       await _extract(archive, staged);
       final frameOrigins = await _prepare(staged);
 
-      debugPrint('[PluginCache] $slug@$version: extracted and prepared');
+      AppLog.debug(LogEvents.pluginCache, message: 'archive extracted', data: <String, Object?>{'pluginRef': '$slug@$version'});
 
       if (target.existsSync()) target.deleteSync(recursive: true);
       await staged.rename(target.path).timeout(installStepTimeout);
 
-      debugPrint('[PluginCache] $slug@$version: moved into ${target.path}');
+      AppLog.debug(LogEvents.pluginCache, message: 'cache moved', data: <String, Object?>{'pluginRef': '$slug@$version'});
 
       await _collectVersions(slug, version).timeout(installStepTimeout);
       await _enforceBudget().timeout(installStepTimeout);
 
-      debugPrint('[PluginCache] $slug@$version: cache ready');
+      AppLog.info(LogEvents.pluginCache, message: 'cache ready', data: <String, Object?>{'pluginRef': '$slug@$version'});
 
       return PluginBuild(
         slug: slug,
@@ -214,7 +216,7 @@ class PluginCache {
 
     _invalidateStaleBuilds(directory);
 
-    debugPrint('[PluginCache] cache directory: ${directory.path}');
+    AppLog.debug(LogEvents.pluginCache, message: 'cache directory ready');
 
     return directory;
   }
@@ -317,7 +319,7 @@ class PluginCache {
     var received = 0;
 
     try {
-      debugPrint('[PluginCache] $slug@$version: GET ${bundle.downloadUrl}');
+      AppLog.debug(LogEvents.pluginCache, message: 'bundle download start', data: <String, Object?>{'pluginRef': '$slug@$version'});
 
       final response = await _dio.get<ResponseBody>(
         bundle.downloadUrl,
@@ -328,9 +330,7 @@ class PluginCache {
         ),
       );
 
-      debugPrint(
-        '[PluginCache] $slug@$version: HTTP ${response.statusCode}, reading',
-      );
+      AppLog.debug(LogEvents.pluginCache, message: 'bundle download response', data: <String, Object?>{'pluginRef': '$slug@$version', 'status': response.statusCode});
 
       final body = response.data;
       if (body == null) {

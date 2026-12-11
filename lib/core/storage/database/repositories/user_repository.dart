@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 class UserRepository {
@@ -38,7 +39,7 @@ class UserRepository {
     try {
       return await _upsertUser(db, user);
     } catch (e) {
-      debugPrint('Error adding user: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user add failed', data: <String, Object?>{'op': 'add', 'table': 'users'}, err: e);
       return false;
     }
   }
@@ -55,7 +56,7 @@ class UserRepository {
 
       return true;
     } catch (e) {
-      debugPrint('Error adding multiple users: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user batch add failed', data: <String, Object?>{'op': 'addAll', 'table': 'users'}, err: e);
       return false;
     }
   }
@@ -67,7 +68,7 @@ Future<bool> _upsertUser(DatabaseExecutor db, Map<String, dynamic> user) async {
   final name = user['name'] as String?;
 
   if (uuid == null || name == null) {
-    debugPrint('Missing required user fields: uuid=$uuid, name=$name');
+    AppLog.warn(LogEvents.dbError, message: 'user insert skipped: missing fields', data: <String, Object?>{'op': 'add', 'table': 'users'});
     return false;
   }
 
@@ -164,7 +165,7 @@ class UserGetRepository {
       }
       return user;
     } catch (e) {
-      debugPrint('Error retrieving user by UUID: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user read failed', data: <String, Object?>{'op': 'read', 'table': 'users'}, err: e);
       return null;
     }
   }
@@ -178,7 +179,7 @@ class UserGetRepository {
         ''');
       return rows.map((r) => Map<String, dynamic>.from(r)).toList();
     } catch (e) {
-      debugPrint('Error retrieving all users: $e');
+      AppLog.warn(LogEvents.dbError, message: 'users read failed', data: <String, Object?>{'op': 'read', 'table': 'users'}, err: e);
       return [];
     }
   }
@@ -204,7 +205,7 @@ class UserGetRepository {
       user['handle'] = handle;
       return user;
     } catch (e) {
-      debugPrint('Error retrieving user by handle: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user by handle read failed', data: <String, Object?>{'op': 'read', 'table': 'users'}, err: e);
       return null;
     }
   }
@@ -260,7 +261,7 @@ class UserUpdateRepository {
 
       return {'chats': chats, 'users': users};
     } catch (e) {
-      debugPrint('Error retrieving all event IDs: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user event ids read failed', data: <String, Object?>{'op': 'read', 'table': 'users'}, err: e);
       return {'chats': [], 'users': []};
     }
   }
@@ -324,7 +325,7 @@ class ProfileFieldUpdateRepository {
       ]);
       return true;
     } catch (e) {
-      debugPrint('Error updating user $_column: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user update failed', data: <String, Object?>{'op': 'update', 'table': 'users'}, err: e);
       return false;
     }
   }
@@ -343,7 +344,7 @@ class ProfilePictureRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error updating user profile picture: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user picture update failed', data: <String, Object?>{'op': 'update', 'table': 'users'}, err: e);
       return false;
     }
   }
@@ -359,7 +360,7 @@ class ProfilePictureRepository {
       }
       return null;
     } catch (e) {
-      debugPrint('Error retrieving user profile picture: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user picture read failed', data: <String, Object?>{'op': 'read', 'table': 'users'}, err: e);
       return null;
     }
   }
@@ -373,7 +374,7 @@ class ProfilePictureRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error clearing user profile picture: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user picture clear failed', data: <String, Object?>{'op': 'update', 'table': 'users'}, err: e);
       return false;
     }
   }

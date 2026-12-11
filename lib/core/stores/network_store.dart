@@ -1,6 +1,9 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
+
 import 'status_store.dart';
 
 // State
@@ -35,6 +38,7 @@ class NetworkState {
 /// Riverpod [Notifier] that manages network & sync state.
 class NetworkNotifier extends Notifier<NetworkState> {
   bool _initialized = false;
+  bool? _lastConnected;
 
   @override
   NetworkState build() {
@@ -46,19 +50,28 @@ class NetworkNotifier extends Notifier<NetworkState> {
   }
 
   void _init() {
-    Connectivity().onConnectivityChanged.listen((results) {
-      final connected =
-          results.isNotEmpty && !results.contains(ConnectivityResult.none);
-      state = state.copyWith(isConnected: connected, connectionType: results);
-      ref.read(statusProvider.notifier).setOffline(!connected);
-    });
+    Connectivity().onConnectivityChanged.listen(_apply);
+    Connectivity().checkConnectivity().then(_apply);
+  }
 
-    Connectivity().checkConnectivity().then((results) {
-      final connected =
-          results.isNotEmpty && !results.contains(ConnectivityResult.none);
-      state = state.copyWith(isConnected: connected, connectionType: results);
-      ref.read(statusProvider.notifier).setOffline(!connected);
-    });
+  /// Applies a connectivity change and records it once per actual transition.
+  void _apply(List<ConnectivityResult> results) {
+    final connected =
+        results.isNotEmpty && !results.contains(ConnectivityResult.none);
+
+    if (_lastConnected != connected) {
+      _lastConnected = connected;
+      AppLog.info(
+        LogEvents.netState,
+        data: <String, Object?>{
+          'state': connected ? 'online' : 'offline',
+          'count': results.length,
+        },
+      );
+    }
+
+    state = state.copyWith(isConnected: connected, connectionType: results);
+    ref.read(statusProvider.notifier).setOffline(!connected);
   }
 
   void setSynced(bool synced) => state = state.copyWith(isSynced: synced);

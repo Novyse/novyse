@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/audio/audio_filter.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/settings/settings_actions.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
@@ -582,7 +584,7 @@ class _DeepFilterNetBodyState extends ConsumerState<_DeepFilterNetBody> {
       final bytes = await DfnInstaller.installedBytes();
       if (mounted) setState(() => _bytes = bytes);
     } catch (error) {
-      debugPrint('[DeepFilterNet] could not size the pack: $error');
+      AppLog.warn(LogEvents.settingsSync, message: 'deep filter pack size failed', err: error);
     }
   }
 
@@ -631,7 +633,7 @@ class _DeepFilterNetBodyState extends ConsumerState<_DeepFilterNetBody> {
         });
       }
     } catch (error) {
-      debugPrint('[DeepFilterNet] install failed: $error');
+      AppLog.error(LogEvents.settingsSync, message: 'deep filter install failed', err: error);
       if (mounted) {
         setState(() {
           _busy = false;
@@ -671,7 +673,7 @@ class _DeepFilterNetBodyState extends ConsumerState<_DeepFilterNetBody> {
         });
       }
     } catch (error) {
-      debugPrint('[DeepFilterNet] remove failed: $error');
+      AppLog.error(LogEvents.settingsSync, message: 'deep filter remove failed', err: error);
       if (mounted) {
         setState(() {
           _busy = false;

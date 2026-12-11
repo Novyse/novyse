@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 class EventRepository {
@@ -38,7 +39,7 @@ class EventChatRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error updating chat event ID: $e');
+      AppLog.warn(LogEvents.dbError, message: 'chat event id update failed', data: <String, Object?>{'op': 'update', 'table': 'events'}, err: e);
       return false;
     }
   }
@@ -66,7 +67,7 @@ class EventUserProfileRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error updating user profile event ID: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user profile event id update failed', data: <String, Object?>{'op': 'update', 'table': 'events'}, err: e);
       return false;
     }
   }

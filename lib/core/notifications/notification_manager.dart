@@ -3,10 +3,11 @@ import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
-
 import 'package:novyse/core/chat/message_format.dart';
 import 'package:novyse/core/config/global.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/fcm_service.dart';
 import 'package:novyse/core/notifications/local_notification_service.dart';
 
@@ -19,7 +20,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       await Firebase.initializeApp();
     }
   } catch (e) {
-    debugPrint('[FCM background] Firebase init: $e');
+    AppLog.warn(
+      LogEvents.notifInit,
+      message: 'background firebase init failed',
+      err: e,
+    );
   }
 
   await LocalNotificationService.instance.ensureInitialized();
@@ -71,7 +76,12 @@ class NotificationManager {
           },
         );
       } catch (e, st) {
-        debugPrint('[NotificationManager] FCM init skipped: $e\n$st');
+        AppLog.warn(
+          LogEvents.notifInit,
+          message: 'fcm init skipped',
+          err: e,
+          stack: st,
+        );
       }
     }
   }
@@ -88,7 +98,10 @@ class NotificationManager {
 
   Future<void> handleRemoteMessage(RemoteMessage message) async {
     if (_isAppActive && (isSocketOpen?.call() ?? false)) {
-      debugPrint('[NotificationManager] Skip FCM (app active + socket open)');
+      AppLog.debug(
+        LogEvents.notifReceive,
+        message: 'fcm skipped: app active and socket open',
+      );
       return;
     }
     await displayFromRemoteData(message.data, source: NotificationSource.fcm);
@@ -114,7 +127,11 @@ class NotificationManager {
       try {
         messageData = Map<String, dynamic>.from(jsonDecode(rawMessage) as Map);
       } catch (e) {
-        debugPrint('[Notifications] Remote message decode failed: $e');
+        AppLog.warn(
+          LogEvents.notifReceive,
+          message: 'remote message decode failed',
+          err: e,
+        );
       }
     } else if (rawMessage is Map) {
       messageData = Map<String, dynamic>.from(rawMessage);

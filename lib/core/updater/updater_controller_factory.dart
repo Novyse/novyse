@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:desktop_updater/desktop_updater.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../config/global.dart' as config;
@@ -72,15 +74,13 @@ Future<void> clearStalePendingDesktopInstall({
           await stageDir.delete(recursive: true);
         }
       } catch (e) {
-        debugPrint('[updater] stale stage cleanup skipped: $e');
+        AppLog.warn(LogEvents.updater, message: 'stale stage cleanup skipped', err: e);
       }
     }
     await recoveryStore.clearPendingInstall(channel: _updateChannel);
-    debugPrint(
-      '[updater] cleared stale pending install for ${marker.updateVersion}.',
-    );
+    AppLog.info(LogEvents.updater, message: 'stale pending install cleared', data: <String, Object?>{'version': marker.updateVersion});
   } catch (e) {
-    debugPrint('[updater] stale pending-install cleanup skipped: $e');
+    AppLog.warn(LogEvents.updater, message: 'stale pending install cleanup skipped', err: e);
   }
 }
 
@@ -96,7 +96,7 @@ Future<void> recoverPendingDesktopInstall() async {
       await controller.recoverPendingInstall();
       keepForRecovery = controller.state is UpdateInstalling;
     } catch (e) {
-      debugPrint('[updater] pending-install recovery skipped: $e');
+      AppLog.warn(LogEvents.updater, message: 'pending install recovery skipped', err: e);
     } finally {
       controller?.dispose();
     }

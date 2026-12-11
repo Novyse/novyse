@@ -1,8 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:novyse/core/auth/onboarding_manager.dart';
 import 'package:novyse/core/chat/message_read_service.dart';
 import 'package:novyse/core/chat/queue/queue_manager.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/local_notification_service.dart';
 import 'package:novyse/core/notifications/notification_bridge.dart';
 import 'package:novyse/core/services/api_gateway.dart';
@@ -38,7 +39,12 @@ class NotificationActions {
         messageID: messageId,
       );
     } catch (e) {
-      debugPrint('[NotificationActions] markAsRead failed: $e');
+      AppLog.warn(
+        LogEvents.notifError,
+        message: 'mark as read failed',
+        data: <String, Object?>{'action': 'markRead'},
+        err: e,
+      );
     }
   }
 
@@ -53,7 +59,11 @@ class NotificationActions {
 
     final userUUID = await onboardingManager.getUserUUID();
     if (userUUID == null || userUUID.isEmpty) {
-      debugPrint('[NotificationActions] No local user, dropping quick reply');
+      AppLog.warn(
+        LogEvents.notifError,
+        message: 'quick reply dropped: no local user',
+        data: <String, Object?>{'action': 'quickReply'},
+      );
       return;
     }
     if (!AppDatabase.instance.isOpenForUser(userUUID)) {
@@ -83,7 +93,12 @@ class NotificationActions {
       );
       sent = true;
     } catch (e) {
-      debugPrint('[NotificationActions] queue reply failed: $e');
+      AppLog.warn(
+        LogEvents.notifError,
+        message: 'quick reply queue failed',
+        data: <String, Object?>{'action': 'quickReply', 'step': 'queue'},
+        err: e,
+      );
     }
 
     if (!sent) {
@@ -106,7 +121,12 @@ class NotificationActions {
           NotificationBridge.forwardMessage(confirmed);
         }
       } catch (e) {
-        debugPrint('[NotificationActions] gateway reply failed: $e');
+        AppLog.warn(
+          LogEvents.notifError,
+          message: 'quick reply gateway failed',
+          data: <String, Object?>{'action': 'quickReply', 'step': 'gateway'},
+          err: e,
+        );
       }
     }
 

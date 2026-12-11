@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
-
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/storage/database/database.dart';
 
@@ -30,7 +30,7 @@ class SettingsSync {
         );
       }
     } catch (e) {
-      debugPrint('[SettingsSync] applyRemoteValues failed: $e');
+      AppLog.warn(LogEvents.settingsSync, message: 'apply remote values failed', err: e);
     }
   }
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
 
 /// Centralized audio service for chat voice and audio messages.
@@ -218,7 +220,7 @@ class ChatAudioService extends ChangeNotifier {
 
       await _startPlayback(uri);
     } catch (e) {
-      debugPrint('[ChatAudioService] play error: $e');
+      AppLog.error(LogEvents.mediaError, message: 'audio play failed', err: e);
       _isPlaying = false;
       notifyListeners();
     }
@@ -233,9 +235,7 @@ class ChatAudioService extends ChangeNotifier {
         (!kIsWeb && (uri.startsWith('file://') || uri.startsWith('/')));
 
     if (!isValid) {
-      debugPrint(
-        '[ChatAudioService] Cannot play invalid or unresolved URI: "$uri"',
-      );
+      AppLog.warn(LogEvents.mediaError, message: 'audio play skipped: invalid uri');
       _isPlaying = false;
       notifyListeners();
       return;
@@ -260,7 +260,7 @@ class ChatAudioService extends ChangeNotifier {
             .timeout(const Duration(milliseconds: 500), onTimeout: () {});
       }
     } catch (e) {
-      debugPrint('[ChatAudioService] playback error: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'playback failed', err: e);
     }
   }
 
@@ -273,7 +273,7 @@ class ChatAudioService extends ChangeNotifier {
           onTimeout: () {},
         );
       } catch (e) {
-        debugPrint('[ChatAudioService] pause error: $e');
+        AppLog.warn(LogEvents.mediaError, message: 'pause failed', err: e);
       }
       _isPlaying = false;
       notifyListeners();
@@ -297,7 +297,7 @@ class ChatAudioService extends ChangeNotifier {
         notifyListeners();
       }
     } catch (e) {
-      debugPrint('[ChatAudioService] resume error: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'resume failed', err: e);
       _isPlaying = false;
       notifyListeners();
     }
@@ -346,7 +346,7 @@ class ChatAudioService extends ChangeNotifier {
         .pause()
         .timeout(const Duration(milliseconds: 500), onTimeout: () {})
         .catchError((Object e) {
-          debugPrint('[ChatAudioService] pause before seek error: $e');
+          AppLog.warn(LogEvents.mediaError, message: 'pause before seek failed', err: e);
         });
   }
 
@@ -373,7 +373,7 @@ class ChatAudioService extends ChangeNotifier {
       _isPlaying = true;
       notifyListeners();
     } catch (e) {
-      debugPrint('[ChatAudioService] resume after seek error: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'resume after seek failed', err: e);
       _isPlaying = false;
       notifyListeners();
     }
@@ -386,7 +386,7 @@ class ChatAudioService extends ChangeNotifier {
           .seek(targetPosition)
           .timeout(const Duration(milliseconds: 500), onTimeout: () {});
     } catch (e) {
-      debugPrint('[ChatAudioService] seek error: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'seek failed', err: e);
     }
   }
 
@@ -451,7 +451,7 @@ class ChatAudioService extends ChangeNotifier {
     try {
       await _player.setPlaybackRate(newSpeed);
     } catch (e) {
-      debugPrint('[ChatAudioService] setSpeed error: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'set speed failed', err: e);
     }
   }
 

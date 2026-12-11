@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 import '../../../core/config/global.dart';
 import '../../../core/l10n/l10n.dart';
@@ -66,7 +68,7 @@ class _TurnstileModalState extends State<TurnstileModal> {
   }
 
   void _handleError(String error) {
-    debugPrint('[Turnstile] $error');
+    AppLog.warn(LogEvents.authTurnstile, message: 'turnstile failed', err: error);
     _handleFailure();
   }
 

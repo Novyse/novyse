@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/services/media_metadata_service.dart';
 import 'package:novyse/core/storage/database/database.dart';
@@ -75,8 +76,10 @@ class FileDownloadService {
       if (!meta.success ||
           meta.downloadURL == null ||
           meta.downloadURL!.isEmpty) {
-        debugPrint(
-          '[FileDownloadService] Gateway retrieve failed for $fileUUID',
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'download metadata unavailable',
+          data: <String, Object?>{'fileRef': fileUUID},
         );
         return null;
       }
@@ -110,7 +113,11 @@ class FileDownloadService {
       );
 
       if (bytes.isEmpty) {
-        debugPrint('[FileDownloadService] Downloaded 0 bytes for $fileUUID');
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'downloaded empty body',
+          data: <String, Object?>{'fileRef': fileUUID},
+        );
         return null;
       }
 
@@ -122,8 +129,10 @@ class FileDownloadService {
 
       final saveResult = await _storage.save.byBytes(bytes, filename);
       if (saveResult.ref.isEmpty) {
-        debugPrint(
-          '[FileDownloadService] FileStorage save returned empty ref for $fileUUID',
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'save returned empty ref',
+          data: <String, Object?>{'fileRef': fileUUID},
         );
         return null;
       }
@@ -152,7 +161,12 @@ class FileDownloadService {
 
       return localUri;
     } catch (e) {
-      debugPrint('[FileDownloadService] Error downloading file $fileUUID: $e');
+      AppLog.error(
+        LogEvents.fileDownload,
+        message: 'file download failed',
+        data: <String, Object?>{'fileRef': fileUUID},
+        err: e,
+      );
       return null;
     }
   }
@@ -188,7 +202,12 @@ class FileDownloadService {
           }
         }
       } catch (e) {
-        debugPrint('[FileDownload] Local ref lookup failed: $e');
+        AppLog.warn(
+          LogEvents.fileDownload,
+          message: 'local ref lookup failed',
+          data: <String, Object?>{'fileRef': fileUUID},
+          err: e,
+        );
       }
     }
 

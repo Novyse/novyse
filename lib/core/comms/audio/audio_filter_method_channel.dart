@@ -1,11 +1,12 @@
-import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse_audio/novyse_audio.dart';
 
 /// Applies the selected [node] to the captured microphone.
 Future<bool> applyCaptureProcessor(NoiseNode node) async {
   final applied = await NovyseAudio.setNode(node);
   if (!applied) {
-    debugPrint('[AudioFilter] node $node unavailable, filter off');
+    AppLog.warn(LogEvents.settingsSync, message: 'audio filter node unavailable', data: <String, Object?>{'state': 'off'});
   }
   return applied;
 }
@@ -14,7 +15,7 @@ Future<bool> applyCaptureProcessor(NoiseNode node) async {
 Future<bool> applyCaptureFilters(AudioFilters filters) async {
   final applied = await NovyseAudio.setFilters(filters);
   if (!applied) {
-    debugPrint('[AudioFilter] filters unavailable, stages off');
+    AppLog.warn(LogEvents.settingsSync, message: 'audio filters unavailable', data: <String, Object?>{'state': 'off'});
   }
   return applied;
 }

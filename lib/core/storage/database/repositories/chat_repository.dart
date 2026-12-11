@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/repositories/handle_repository.dart';
 import 'package:novyse/core/storage/database/repositories/member_repository.dart';
 import 'package:novyse/core/storage/database/repositories/message_repository.dart';
@@ -71,7 +72,7 @@ class ChatRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error updating chat info: $e');
+      AppLog.warn(LogEvents.dbError, message: 'chat update failed', data: <String, Object?>{'op': 'update', 'table': 'chats'}, err: e);
       return false;
     }
   }
@@ -101,7 +102,7 @@ class ChatRepository {
       final members = rawMembers is List ? rawMembers : [];
 
       if (uuid == null || type == null) {
-        debugPrint('Missing required chat fields: uuid=$uuid, type=$type');
+        AppLog.warn(LogEvents.dbError, message: 'chat insert skipped: missing fields', data: <String, Object?>{'op': 'add', 'table': 'chats'});
         return false;
       }
 
@@ -202,7 +203,7 @@ class ChatRepository {
 
       return true;
     } catch (e) {
-      debugPrint('Error adding chat: $e');
+      AppLog.warn(LogEvents.dbError, message: 'chat add failed', data: <String, Object?>{'op': 'add', 'table': 'chats'}, err: e);
       return false;
     }
   }
@@ -346,7 +347,7 @@ class ChatRepository {
 
       return true;
     } catch (e) {
-      debugPrint('Error adding multiple chats: $e');
+      AppLog.warn(LogEvents.dbError, message: 'chat batch add failed', data: <String, Object?>{'op': 'addAll', 'table': 'chats'}, err: e);
       return false;
     }
   }

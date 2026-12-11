@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file_storage.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:novyse/core/storage/file/playable_uri.dart';
@@ -92,7 +94,7 @@ class MediaDuration {
       );
       return seconds != null && seconds > 0 ? seconds : null;
     } catch (e) {
-      debugPrint('[MediaDuration] read failed: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'duration read failed', err: e);
       return null;
     } finally {
       await durationSub?.cancel();

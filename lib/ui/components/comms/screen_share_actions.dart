@@ -4,6 +4,8 @@ import 'package:novyse/core/comms/audio/share_audio.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_share_config.dart';
 import 'package:novyse/core/comms/devices/comms_screenshare_android.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
 import 'package:novyse/ui/components/comms/screen_share_edit_modal.dart';
 import 'package:novyse/ui/components/comms/screen_share_selector_modal.dart';
@@ -122,10 +124,7 @@ abstract final class ScreenShareActions {
     // application that stopped playing). Fall back to the desktop mix rather
     // than leaving the share silent, and say so.
     if (!ShareAudio.isDesktopTarget(target)) {
-      debugPrint(
-        '[ScreenShareActions] audio target $target refused, '
-        'falling back to the desktop mix',
-      );
+      AppLog.warn(LogEvents.commsScreen, message: 'audio target refused, falling back to desktop mix');
       await comms.setScreenShareAudio(
         trackSid,
         true,

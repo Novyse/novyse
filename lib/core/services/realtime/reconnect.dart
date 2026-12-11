@@ -10,10 +10,11 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/stores/status_store.dart';
 
 /// Opens the connection again when a scheduled retry fires.
@@ -32,10 +33,7 @@ const _maxAuthRetries = 4;
 /// Schedules the reconnects the client starts itself after specific
 /// disconnects, with backoff.
 class ReconnectScheduler {
-  ReconnectScheduler({
-    required this.onOpen,
-    required this.onSessionInvalid,
-  });
+  ReconnectScheduler({required this.onOpen, required this.onSessionInvalid});
 
   /// Opens the connection again when a scheduled retry fires.
   final ConnectionOpener onOpen;
@@ -82,7 +80,11 @@ class ReconnectScheduler {
     _reconnectAttempts++;
     final delay = _reconnectBackoffStart * (1 << (_reconnectAttempts - 1));
     final capped = delay > _reconnectBackoffMax ? _reconnectBackoffMax : delay;
-    debugPrint('Reconnecting after server shutdown in ${capped.inSeconds}s...');
+    AppLog.debug(
+      LogEvents.realtimeReconnect,
+      message: 'reconnect scheduled',
+      data: <String, Object?>{'delayMs': capped.inMilliseconds},
+    );
     _isScheduled = true;
     _timer = Timer(capped, () {
       _timer = null;
@@ -104,9 +106,10 @@ class ReconnectScheduler {
     _authFailures++;
 
     if (_authFailures > _maxAuthRetries) {
-      debugPrint(
-        'Auth retries exhausted after $_authFailures failures '
-        '(last error: $errorCode). Treating session as invalid.',
+      AppLog.error(
+        LogEvents.authSessionEnd,
+        message: 'auth retries exhausted',
+        data: <String, Object?>{'count': _authFailures, 'status': errorCode},
       );
       _authFailures = 0;
       onSessionInvalid();
@@ -114,9 +117,15 @@ class ReconnectScheduler {
     }
 
     final delay = _authRetryBackoffStart * (1 << (_authFailures - 1));
-    debugPrint(
-      'Auth error ($errorCode), retry $_authFailures/$_maxAuthRetries '
-      'with fresh token in ${delay.inSeconds}s...',
+    AppLog.warn(
+      LogEvents.authTokenRefresh,
+      message: 'auth retry scheduled',
+      data: <String, Object?>{
+        'count': _authFailures,
+        'max': _maxAuthRetries,
+        'status': errorCode,
+        'delayMs': delay.inMilliseconds,
+      },
     );
     _timer = Timer(delay, () {
       _timer = null;

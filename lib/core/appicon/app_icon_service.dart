@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_dynamic_launcher_icon/flutter_dynamic_launcher_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:novyse/core/appicon/app_icon_catalog.dart';
 import 'package:novyse/core/appicon/app_icon_desktop.dart';
 import 'package:novyse/core/appicon/app_icon_favicon.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/utils/platform.dart';
 
 /// Applies the selected launcher / window icon.
@@ -56,7 +56,7 @@ class AppIconService {
     try {
       return await _isSupported();
     } catch (e) {
-      debugPrint('[AppIcon] isSupported failed: $e');
+      AppLog.warn(LogEvents.appIcon, message: 'support check failed', err: e);
       return false;
     }
   }
@@ -73,7 +73,7 @@ class AppIconService {
   /// Applies the catalog glyph [iconId] on the current platform.
   Future<void> applyIconId(String iconId) async {
     if (!await supportsDynamicIcons) {
-      debugPrint('[AppIcon] dynamic icons not supported, skipping $iconId');
+      AppLog.debug(LogEvents.appIcon, message: 'dynamic icons unsupported', data: <String, Object?>{'slug': iconId});
       return;
     }
     if (isDesktop) {
@@ -96,7 +96,7 @@ class AppIconService {
     try {
       return await _currentIcon();
     } catch (e) {
-      debugPrint('[AppIcon] alternateIconName failed: $e');
+      AppLog.warn(LogEvents.appIcon, message: 'alternate icon read failed', err: e);
       return null;
     }
   }

@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/ui/components/badge/animated_gradient_badge.dart';
 import 'package:novyse/ui/components/badge/badge_variants.dart';
@@ -19,7 +21,7 @@ final userBadgesProvider = FutureProvider.family<List<UserBadge>, String>((
         if (raw is Map) UserBadge.fromMap(Map<String, dynamic>.from(raw)),
     ];
   } catch (error) {
-    debugPrint('userBadgesProvider($userUUID) failed: $error');
+    AppLog.warn(LogEvents.uiAction, message: 'badges load failed', err: error);
     return const [];
   }
 });

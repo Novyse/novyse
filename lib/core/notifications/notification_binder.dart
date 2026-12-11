@@ -6,6 +6,8 @@ import 'package:novyse/core/auth/onboarding_manager.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_state.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/comms_notification_service.dart';
 import 'package:novyse/core/notifications/notification_bridge.dart';
 import 'package:novyse/core/notifications/notification_manager.dart';
@@ -100,7 +102,11 @@ class _NotificationBinderState extends ConsumerState<NotificationBinder>
     try {
       await NotificationManager.instance.requestPermissions();
     } catch (e) {
-      debugPrint('[NotificationBinder] permission request failed: $e');
+      AppLog.warn(
+        LogEvents.notifPermission,
+        message: 'permission request failed',
+        err: e,
+      );
     } finally {
       _permissionRequestInFlight = false;
     }

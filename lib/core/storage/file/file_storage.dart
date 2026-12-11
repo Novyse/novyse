@@ -2,8 +2,10 @@ import 'dart:io' as io;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
 import 'package:novyse/core/storage/file/web_blob_url.dart' as web_blob;
 import 'package:path/path.dart' as p;
@@ -176,7 +178,7 @@ class FileStorage {
             return Uint8List.fromList(res.data!);
           }
         } catch (e) {
-          debugPrint('[FileStorage] Error fetching web URI bytes: $e');
+          AppLog.warn(LogEvents.fileStorage, message: 'web uri read failed', data: <String, Object?>{'action': 'getBytesWeb'}, err: e);
         }
       }
       return null;
@@ -199,7 +201,7 @@ class FileStorage {
       }
       return null;
     } catch (e) {
-      debugPrint('FileStorage getBytes error: $e');
+      AppLog.warn(LogEvents.fileStorage, message: 'get bytes failed', data: <String, Object?>{'action': 'getBytes'}, err: e);
       return null;
     }
   }
@@ -231,7 +233,7 @@ class FileStorage {
       }
       return null;
     } catch (e) {
-      debugPrint('FileStorage getSize error: $e');
+      AppLog.warn(LogEvents.fileStorage, message: 'get size failed', data: <String, Object?>{'action': 'getSize'}, err: e);
       return null;
     }
   }
@@ -253,7 +255,7 @@ class FileStorage {
       }
       return false;
     } catch (e) {
-      debugPrint('FileStorage delete error: $e');
+      AppLog.warn(LogEvents.fileStorage, message: 'delete failed', data: <String, Object?>{'action': 'delete'}, err: e);
       return false;
     }
   }
@@ -272,7 +274,7 @@ class FileStorage {
         await dir.create(recursive: true);
       }
     } catch (e) {
-      debugPrint('FileStorage clearCurrentUser error: $e');
+      AppLog.warn(LogEvents.fileStorage, message: 'clear current user failed', data: <String, Object?>{'action': 'clearCurrentUser'}, err: e);
     }
   }
 
@@ -302,7 +304,7 @@ class FileStorage {
         await dir.create(recursive: true);
       }
     } catch (e) {
-      debugPrint('FileStorage clearAll error: $e');
+      AppLog.warn(LogEvents.fileStorage, message: 'clear all failed', data: <String, Object?>{'action': 'clearAll'}, err: e);
     }
   }
 }
@@ -347,7 +349,7 @@ class FileSaveService {
 
       return FileSaveResult(ref: finalKey, size: size);
     } catch (e) {
-      debugPrint('FileStorage save.byUri error: $e');
+      AppLog.warn(LogEvents.fileStorage, message: 'save by uri failed', data: <String, Object?>{'action': 'saveUri'}, err: e);
       rethrow;
     }
   }
@@ -374,7 +376,7 @@ class FileSaveService {
       await destFile.writeAsBytes(uint8Bytes, flush: true);
       return FileSaveResult(ref: finalKey, size: uint8Bytes.length);
     } catch (e) {
-      debugPrint('FileStorage save.byBytes error: $e');
+      AppLog.warn(LogEvents.fileStorage, message: 'save by bytes failed', data: <String, Object?>{'action': 'saveBytes'}, err: e);
       rethrow;
     }
   }

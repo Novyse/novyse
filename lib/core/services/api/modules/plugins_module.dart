@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/models/activity_instance.dart';
 import 'package:novyse/core/plugins/models/plugin_entry.dart';
 import 'package:novyse/core/plugins/plugin_exception.dart';
@@ -144,7 +145,12 @@ class PluginActivityModule {
 
       return ActivityInstance.fromJson(data);
     } on PluginApiException catch (error) {
-      debugPrint('[CommsActivities] start failed: $error');
+      AppLog.error(
+        LogEvents.commsJoin,
+        message: 'activity start failed',
+        data: <String, Object?>{'action': 'activity.start'},
+        err: error,
+      );
 
       rethrow;
     } on DioException catch (error) {

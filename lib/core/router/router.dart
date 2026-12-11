@@ -11,11 +11,13 @@ import '../../pages/onboarding/signup.dart';
 import '../../pages/onboarding/welcome.dart';
 import '../../pages/update_required.dart';
 import '../auth/onboarding_manager.dart';
+import '../logging/log_navigation.dart';
 import 'navigator_keys.dart';
 
 Page<void> _placeholderPage(GoRouterState state) {
   return NoTransitionPage<void>(
     key: state.pageKey,
+    name: state.uri.path,
     child: const EmptyDetailPane(),
   );
 }
@@ -57,6 +59,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/welcome',
+    observers: <NavigatorObserver>[LogNavigatorObserver()],
     redirect: (BuildContext context, GoRouterState state) {
       final location = state.uri.path;
       final isOnUpdateRequiredPage = state.matchedLocation == '/updateRequired';

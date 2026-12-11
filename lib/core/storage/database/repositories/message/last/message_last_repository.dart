@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_repository_context.dart';
 
 /// Repository for querying the most recent message(s) of a chat or thread.
@@ -27,7 +28,7 @@ class MessageLastRepository {
       }
       return result;
     } catch (e) {
-      debugPrint('Error getting last message for chat: $e');
+      AppLog.warn(LogEvents.dbError, message: 'last message read failed', data: <String, Object?>{'op': 'read', 'table': 'messages'}, err: e);
       return [];
     }
   }
@@ -57,7 +58,7 @@ class MessageLastRepository {
       }
       return result;
     } catch (e) {
-      debugPrint('Error getting last messages by sub for chat: $e');
+      AppLog.warn(LogEvents.dbError, message: 'last sub message read failed', data: <String, Object?>{'op': 'read', 'table': 'messages'}, err: e);
       return [];
     }
   }

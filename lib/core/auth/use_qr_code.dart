@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 import '../services/auth.dart';
 
@@ -173,7 +175,11 @@ class QrCodeController extends ChangeNotifier {
             unawaited(fetchQrToken());
           }
         } catch (e) {
-          debugPrint('QrCode polling failed: $e');
+          AppLog.warn(
+            LogEvents.authQrPoll,
+            message: 'qr poll failed',
+            err: e,
+          );
         }
       });
     }

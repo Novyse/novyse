@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 /// Status states for queue jobs.
 enum JobStatus {
@@ -142,7 +144,7 @@ class QueueJob {
       try {
         parsedPayload = jsonDecode(rawPayload) as Map<String, dynamic>;
       } catch (e) {
-        debugPrint('[QueueJob] Payload decode failed: $e');
+        AppLog.warn(LogEvents.chatError, message: 'queue payload decode failed', err: e);
       }
     } else if (rawPayload is Map) {
       parsedPayload = Map<String, dynamic>.from(rawPayload);

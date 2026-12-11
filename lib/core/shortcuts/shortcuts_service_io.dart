@@ -2,6 +2,8 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/shortcuts/shortcuts.dart';
 import 'package:novyse/core/utils/platform.dart';
 
@@ -21,7 +23,7 @@ abstract final class ShortcutsService {
     try {
       return ShortcutManager.instance.isSupported();
     } catch (e) {
-      debugPrint('[Shortcuts] isSupported failed: $e');
+      AppLog.warn(LogEvents.uiAction, message: 'shortcut support check failed', err: e);
       return false;
     }
   }
@@ -42,7 +44,7 @@ abstract final class ShortcutsService {
       }
       _started = true;
     } catch (e) {
-      debugPrint('[Shortcuts] start failed: $e');
+      AppLog.error(LogEvents.uiAction, message: 'shortcuts start failed', err: e);
       await stop();
     }
   }
@@ -55,7 +57,7 @@ abstract final class ShortcutsService {
           ShortcutManager.instance.unregisterWithId(handle.id);
           handle.dispose();
         } catch (e) {
-          debugPrint('[Shortcuts] unregister failed: $e');
+          AppLog.warn(LogEvents.uiAction, message: 'shortcut unregister failed', err: e);
         }
       }
     } finally {
@@ -80,14 +82,12 @@ abstract final class ShortcutsService {
       ),
     );
     if (handle == null) {
-      debugPrint(
-        '[Shortcuts] Failed to register ${definition.id} ($accelerator)',
-      );
+      AppLog.warn(LogEvents.uiAction, message: 'shortcut register failed', data: <String, Object?>{'action': definition.id});
       return;
     }
     _handles.add(handle);
     _byNativeId[handle.id] = definition;
-    debugPrint('[Shortcuts] Registered ${definition.id} → $accelerator');
+    AppLog.debug(LogEvents.uiAction, message: 'shortcut registered', data: <String, Object?>{'action': definition.id});
   }
 
   static void _removeListener() {
@@ -96,7 +96,7 @@ abstract final class ShortcutsService {
     try {
       ShortcutManager.instance.removeListener(id);
     } catch (e) {
-      debugPrint('[Shortcuts] removeListener failed: $e');
+      AppLog.warn(LogEvents.uiAction, message: 'shortcut listener remove failed', err: e);
     }
     _listenerId = null;
   }
@@ -107,13 +107,13 @@ abstract final class ShortcutsService {
     if (definition == null) return;
     final callback = _actions[definition.action];
     if (callback == null) {
-      debugPrint('[Shortcuts] No action handler for ${definition.action}');
+      AppLog.warn(LogEvents.uiAction, message: 'shortcut without handler', data: <String, Object?>{'action': definition.action});
       return;
     }
     try {
       callback();
     } catch (e) {
-      debugPrint('[Shortcuts] action ${definition.action} failed: $e');
+      AppLog.error(LogEvents.uiAction, message: 'shortcut action failed', data: <String, Object?>{'action': definition.action}, err: e);
     }
   }
 }

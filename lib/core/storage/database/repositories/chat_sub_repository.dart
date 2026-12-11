@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 import 'chat_repository.dart';
 
@@ -26,7 +28,7 @@ class ChatSubRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error adding sub: $e');
+      AppLog.warn(LogEvents.dbError, message: 'sub add failed', data: <String, Object?>{'op': 'add', 'table': 'chat_subs'}, err: e);
       return false;
     }
   }
@@ -43,7 +45,7 @@ class ChatSubRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error updating sub: $e');
+      AppLog.warn(LogEvents.dbError, message: 'sub update failed', data: <String, Object?>{'op': 'update', 'table': 'chat_subs'}, err: e);
       return false;
     }
   }
@@ -60,7 +62,7 @@ class ChatSubRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error removing sub: $e');
+      AppLog.warn(LogEvents.dbError, message: 'sub remove failed', data: <String, Object?>{'op': 'remove', 'table': 'chat_subs'}, err: e);
       return false;
     }
   }

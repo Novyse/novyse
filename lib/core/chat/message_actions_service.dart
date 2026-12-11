@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 
 class MessageActionsService {
@@ -18,7 +18,7 @@ class MessageActionsService {
     try {
       final res = await _gateway.message.delete(chatUUID, subID, messageID);
       if (!res.success) {
-        debugPrint('[MessageActions] Delete rejected for $messageID');
+        AppLog.warn(LogEvents.chatError, message: 'delete rejected', data: <String, Object?>{'messageID': messageID});
         return false;
       }
       await GlobalEventEmitter.instance.message.update(
@@ -31,7 +31,7 @@ class MessageActionsService {
       );
       return true;
     } catch (e) {
-      debugPrint('[MessageActions] Delete failed for $messageID: $e');
+      AppLog.error(LogEvents.chatError, message: 'delete failed', data: <String, Object?>{'messageID': messageID}, err: e);
       return false;
     }
   }

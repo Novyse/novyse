@@ -1,5 +1,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/services/auth.dart' as auth_service;
 import 'package:novyse/core/utils/platform.dart';
@@ -42,22 +44,38 @@ class FcmService {
       await FirebaseMessaging.instance.setAutoInitEnabled(true);
 
       FirebaseMessaging.onMessage.listen((message) {
-        debugPrint('[FcmService] Foreground FCM: ${message.messageId}');
+        AppLog.info(
+          LogEvents.notifReceive,
+          message: 'fcm foreground',
+          data: <String, Object?>{
+            'messageID': ?message.messageId,
+            'count': message.data.length,
+          },
+        );
         onForegroundMessage?.call(message);
       });
 
       FirebaseMessaging.onMessageOpenedApp.listen((message) {
-        debugPrint('[FcmService] Opened from FCM: ${message.messageId}');
+        AppLog.info(
+          LogEvents.notifOpen,
+          message: 'fcm opened',
+          data: <String, Object?>{'messageID': ?message.messageId},
+        );
       });
 
       FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-        debugPrint('[FcmService] Token refreshed');
+        AppLog.info(LogEvents.notifToken, message: 'push token refreshed');
         await saveToken(token);
       });
 
       await updateToken();
     } catch (e, st) {
-      debugPrint('[FcmService] init failed: $e\n$st');
+      AppLog.error(
+        LogEvents.notifError,
+        message: 'fcm init failed',
+        err: e,
+        stack: st,
+      );
     }
   }
 
@@ -72,9 +90,20 @@ class FcmService {
         sound: true,
         provisional: false,
       );
-      debugPrint('[FcmService] Permission: ${settings.authorizationStatus}');
+      AppLog.info(
+        LogEvents.notifPermission,
+        message: 'permission result',
+        data: <String, Object?>{
+          'state': settings.authorizationStatus.name,
+        },
+      );
     } catch (e, st) {
-      debugPrint('[FcmService] requestPermission failed: $e\n$st');
+      AppLog.warn(
+        LogEvents.notifError,
+        message: 'notification permission failed',
+        err: e,
+        stack: st,
+      );
     }
   }
 
@@ -86,7 +115,11 @@ class FcmService {
         await saveToken(token);
       }
     } catch (e) {
-      debugPrint('[FcmService] getToken failed: $e');
+      AppLog.warn(
+        LogEvents.notifToken,
+        message: 'get token failed',
+        err: e,
+      );
     }
   }
 
@@ -95,7 +128,10 @@ class FcmService {
     final readToken = debugTokenReader ?? auth_service.auth.token.get;
     final authToken = await readToken();
     if (authToken == null || authToken.isEmpty) {
-      debugPrint('[FcmService] Not logged in, skip token sync');
+      AppLog.debug(
+        LogEvents.notifToken,
+        message: 'token sync skipped: not logged in',
+      );
       return false;
     }
 
@@ -106,9 +142,12 @@ class FcmService {
     final ok = await apiGateway.notification.setFCMToken(token);
     if (ok) {
       await prefs.setString(_kFcmTokenKey, token);
-      debugPrint('[FcmService] Push token synced');
+      AppLog.info(LogEvents.notifToken, message: 'push token synced');
     } else {
-      debugPrint('[FcmService] Push token sync rejected by server');
+      AppLog.warn(
+        LogEvents.notifToken,
+        message: 'push token rejected by server',
+      );
     }
     return ok;
   }
@@ -121,7 +160,11 @@ class FcmService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_kFcmTokenKey);
     } catch (e) {
-      debugPrint('[FcmService] confirmed token clear failed: $e');
+      AppLog.warn(
+        LogEvents.notifToken,
+        message: 'confirmed token clear failed',
+        err: e,
+      );
     }
   }
 
@@ -131,12 +174,20 @@ class FcmService {
     try {
       await FirebaseMessaging.instance.deleteToken();
     } catch (e) {
-      debugPrint('[FcmService] deleteToken failed: $e');
+      AppLog.warn(
+        LogEvents.notifToken,
+        message: 'token delete failed',
+        err: e,
+      );
     }
     try {
       await apiGateway.notification.deleteFCMToken();
     } catch (e) {
-      debugPrint('[FcmService] server token delete failed: $e');
+      AppLog.warn(
+        LogEvents.notifToken,
+        message: 'server token delete failed',
+        err: e,
+      );
     }
   }
 }

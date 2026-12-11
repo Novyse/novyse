@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 import 'package:novyse/core/config/global.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/ui/components/window/desktop_window_controller.dart';
 import 'package:novyse/ui/components/window/window_style.dart';
 
@@ -79,7 +80,7 @@ abstract final class DesktopTrayController {
       _openItem = openItem;
       _quitItem = quitItem;
     } catch (e) {
-      debugPrint('[Tray] init failed: $e');
+      AppLog.error(LogEvents.desktop, message: 'tray init failed', err: e);
       await dispose();
     }
   }
@@ -107,7 +108,7 @@ abstract final class DesktopTrayController {
     try {
       fn();
     } catch (e) {
-      debugPrint('[Tray] $op failed: $e');
+      AppLog.warn(LogEvents.desktop, message: 'tray operation failed', data: <String, Object?>{'op': op}, err: e);
     }
   }
 

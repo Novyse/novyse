@@ -1,8 +1,9 @@
 import 'dart:async' show unawaited;
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 
 /// Handles receiving events from the realtime server and passing them
@@ -36,7 +37,10 @@ class EventReceiver {
   /// until called.
   void initialize(GlobalEventEmitter emitter) {
     if (identical(_emitter, emitter)) {
-      debugPrint('eventReceiver already initialized, skipping');
+      AppLog.debug(
+        LogEvents.realtimeInit,
+        message: 'receiver already initialized',
+      );
       return;
     }
     _emitter = emitter;
@@ -51,30 +55,64 @@ class EventReceiver {
   /// Handles one publication of any channel: unwraps the `{event, payload}`
   /// envelope of its [data] and dispatches.
   void handlePublication(String channel, List<int> data) {
+    final watch = Stopwatch()..start();
+
     Map<String, dynamic>? envelope;
     try {
       final decoded = data.isEmpty ? null : jsonDecode(utf8.decode(data));
       if (decoded is Map<String, dynamic>) envelope = decoded;
     } catch (error) {
-      debugPrint('Realtime publication decode error ($channel): $error');
+      AppLog.warn(
+        LogEvents.realtimeReceive,
+        message: 'publication decode failed',
+        data: <String, Object?>{'channel': channel, 'bytes': data.length},
+        err: error,
+      );
       return;
     }
     if (envelope == null) return;
 
     final event = envelope['event']?.toString();
     if (event == null || event.isEmpty) return;
+
     handleEvent(event, envelope['payload']);
+
+    // Presence and typing arrive for every chat and carry no diagnostic value.
+    if (_isHighFrequency(event)) return;
+
+    watch.stop();
+    AppLog.info(
+      LogEvents.realtimeReceive,
+      message: 'publication received',
+      data: <String, Object?>{
+        'channel': channel,
+        'event': event,
+        'bytes': data.length,
+        'durationMs': watch.elapsedMilliseconds,
+      },
+    );
   }
+
+  static bool _isHighFrequency(String event) =>
+      event.startsWith('user:presence:') || event == 'chat:member:activity';
 
   /// Handles one received [event] with its [payload].
   void handleEvent(String event, dynamic raw) {
     final emitter = _emitter;
     if (emitter == null) {
-      debugPrint('eventReceiver not initialized, dropping event $event');
+      AppLog.warn(
+        LogEvents.realtimeReceive,
+        message: 'event dropped: receiver not initialized',
+        data: <String, Object?>{'event': event},
+      );
       return;
     }
     if (raw is! Map) {
-      debugPrint('Dropping event $event with a non-map payload');
+      AppLog.warn(
+        LogEvents.realtimeReceive,
+        message: 'event dropped: non-map payload',
+        data: <String, Object?>{'event': event},
+      );
       return;
     }
     final payload = Map<String, dynamic>.from(raw);

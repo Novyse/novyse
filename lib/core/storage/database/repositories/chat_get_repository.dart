@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'chat_repository.dart';
@@ -106,7 +107,7 @@ class ChatGetRepository {
 
       return result;
     } catch (e) {
-      debugPrint('Error getting chats: $e');
+      AppLog.warn(LogEvents.dbError, message: 'chats read failed', data: <String, Object?>{'op': 'read', 'table': 'chats'}, err: e);
       return <Map<String, dynamic>>[];
     }
   }

@@ -1,8 +1,9 @@
-import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 
 /// Sends read receipts as watermarks: one API call per visible batch.
@@ -46,7 +47,7 @@ class MessageReadService {
       );
       return true;
     } catch (e) {
-      debugPrint('[MessageReadService] markUpTo failed: $e');
+      AppLog.warn(LogEvents.chatError, message: 'mark up to failed', err: e);
       return false;
     }
   }
@@ -79,7 +80,7 @@ class MessageReadService {
       );
       return true;
     } catch (e) {
-      debugPrint('[MessageReadService] notification read failed: $e');
+      AppLog.warn(LogEvents.chatError, message: 'notification read failed', err: e);
       return false;
     }
   }

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/chat/queue/chat_queue_processor.dart';
 import 'package:novyse/core/chat/queue/queue_job.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/network_store.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
@@ -61,7 +63,7 @@ class QueueManager {
               timeout: timeout,
             );
       } catch (e) {
-        debugPrint('[QueueManager] Could not show status error: $e');
+        AppLog.warn(LogEvents.chatQueue, message: 'status error display failed', err: e);
       }
     }
   }
@@ -78,9 +80,7 @@ class QueueManager {
     }
 
     _serverErrorCount++;
-    debugPrint(
-      '[QueueManager] Server error recorded ($statusCode). Count: $_serverErrorCount/$serverErrorThreshold',
-    );
+    AppLog.warn(LogEvents.chatQueue, message: 'server error recorded', data: <String, Object?>{'status': statusCode, 'count': _serverErrorCount});
 
     if (_serverErrorCount >= serverErrorThreshold && !_isGlobalPaused) {
       pauseAll();
@@ -97,9 +97,7 @@ class QueueManager {
   void pauseAll() {
     if (_isGlobalPaused) return;
     _isGlobalPaused = true;
-    debugPrint(
-      '[QueueManager] Critical server errors: halting all queues across the application.',
-    );
+    AppLog.error(LogEvents.chatQueue, message: 'queues halted: critical server errors');
 
     for (final processor in _processors.values) {
       processor.pauseProcessing();
@@ -123,16 +121,14 @@ class QueueManager {
           ),
         );
       } catch (e) {
-        debugPrint('[QueueManager] Could not show server error status: $e');
+        AppLog.warn(LogEvents.chatQueue, message: 'server error display failed', err: e);
       }
     }
 
     // Auto-resume after cooldown period
     _cooldownTimer?.cancel();
     _cooldownTimer = Timer(serverErrorCooldown, () {
-      debugPrint(
-        '[QueueManager] Cooldown timer elapsed, attempting auto-resume of queues.',
-      );
+      AppLog.info(LogEvents.chatQueue, message: 'cooldown elapsed, auto-resume');
       resumeAll();
     });
   }
@@ -151,7 +147,7 @@ class QueueManager {
       } catch (_) {}
     }
 
-    debugPrint('[QueueManager] Resuming all chat queues.');
+    AppLog.info(LogEvents.chatQueue, message: 'queues resumed');
     _triggerAllProcessors();
   }
 
@@ -159,7 +155,7 @@ class QueueManager {
   Future<void> initialize({Ref? ref, bool listenToConnectivity = true}) async {
     if (_initialized) return;
     if (!AppDatabase.instance.isOpen) {
-      debugPrint('[QueueManager] Cannot initialize: AppDatabase not open');
+      AppLog.warn(LogEvents.chatQueue, message: 'init skipped: database closed');
       return;
     }
     _initialized = true;
@@ -204,18 +200,14 @@ class QueueManager {
 
     // 5. Trigger all chat processors
     _triggerAllProcessors();
-    debugPrint(
-      '[QueueManager] Initialized with ${pendingJobRows.length} recovered jobs.',
-    );
+    AppLog.info(LogEvents.chatQueue, message: 'initialized', data: <String, Object?>{'count': pendingJobRows.length});
   }
 
   /// Sets connectivity state and notifies all per-chat processors.
   void setConnected(bool connected) {
     if (_isConnected != connected) {
       _isConnected = connected;
-      debugPrint(
-        '[QueueManager] Connection changed: ${_isConnected ? "ONLINE" : "OFFLINE"}',
-      );
+      AppLog.debug(LogEvents.chatQueue, message: 'connection changed', data: <String, Object?>{'state': _isConnected ? 'online' : 'offline'});
       for (final processor in _processors.values) {
         processor.isConnected = _isConnected;
         if (_isConnected) {
@@ -437,7 +429,7 @@ class QueueManager {
       final results = await Connectivity().checkConnectivity();
       _isConnected = results.any((r) => r != ConnectivityResult.none);
     } catch (e) {
-      debugPrint('[QueueManager] Connectivity check failed: $e');
+      AppLog.warn(LogEvents.chatQueue, message: 'connectivity check failed, assuming online', err: e);
       _isConnected = true;
     }
   }

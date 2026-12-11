@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show Color;
 import 'package:novyse/core/config/global.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/comms_notification_service.dart';
 import 'package:novyse/core/notifications/notification_actions.dart';
 import 'package:novyse/core/notifications/notification_paths_stub.dart'
@@ -141,7 +143,11 @@ class LocalNotificationService {
         );
       }
     } catch (e) {
-      debugPrint('[LocalNotificationService] init skipped: $e');
+      AppLog.warn(
+        LogEvents.notifInit,
+        message: 'init skipped',
+        err: e,
+      );
     }
 
     _initialized = true;
@@ -186,16 +192,20 @@ class LocalNotificationService {
       }
       return true;
     } catch (e) {
-      debugPrint('[LocalNotificationService] permissions skipped: $e');
+      AppLog.warn(
+        LogEvents.notifPermission,
+        message: 'permissions unavailable',
+        err: e,
+      );
       return false;
     }
   }
 
   Future<bool> _ensureWebPermission() async {
     if (!webNotificationsSupported) {
-      debugPrint(
-        '[LocalNotificationService] Web notifications unavailable: '
-        'Notification API not exposed',
+      AppLog.info(
+        LogEvents.notifPermission,
+        message: 'web notifications unavailable',
       );
       return false;
     }
@@ -216,7 +226,11 @@ class LocalNotificationService {
       }
       return await web.requestNotificationsPermission() ?? false;
     } catch (e) {
-      debugPrint('[LocalNotificationService] Web permission check failed: $e');
+      AppLog.warn(
+        LogEvents.notifPermission,
+        message: 'web permission check failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -299,7 +313,11 @@ class LocalNotificationService {
       }
       container.read(routerProvider).go('/chats/$chatUUID/$subID');
     } catch (e) {
-      debugPrint('[Notifications] navigate to chat failed: $e');
+      AppLog.warn(
+        LogEvents.notifOpen,
+        message: 'navigation failed',
+        err: e,
+      );
     }
   }
 
@@ -319,7 +337,11 @@ class LocalNotificationService {
     try {
       await _plugin.cancelAll();
     } catch (e) {
-      debugPrint('[Notifications] cancelAll failed: $e');
+      AppLog.warn(
+        LogEvents.notifError,
+        message: 'cancel all failed',
+        err: e,
+      );
     }
   }
 
@@ -371,9 +393,9 @@ class LocalNotificationService {
     if (kIsWeb) {
       final allowed = await _ensureWebPermission();
       if (!allowed) {
-        debugPrint(
-          '[LocalNotificationService] Skipping web notification '
-          '(permission not granted or notifications unsupported)',
+        AppLog.debug(
+          LogEvents.notifShow,
+          message: 'web notification skipped: no permission',
         );
         return;
       }
@@ -511,7 +533,12 @@ class LocalNotificationService {
         payload: payload,
       );
     } catch (e, st) {
-      debugPrint('[LocalNotificationService] show failed: $e\n$st');
+      AppLog.error(
+        LogEvents.notifShow,
+        message: 'show failed',
+        err: e,
+        stack: st,
+      );
     }
   }
 }

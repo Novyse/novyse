@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart' show Color;
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/local_notification_service.dart';
 import 'package:novyse/core/notifications/notification_actions.dart';
 import 'package:novyse/core/notifications/notification_bridge.dart';
@@ -289,7 +291,12 @@ class CommsNotificationService {
         payload: payload,
       );
     } catch (e, st) {
-      debugPrint('[CommsNotificationService] show failed: $e\n$st');
+      AppLog.error(
+        LogEvents.notifShow,
+        message: 'comms notification show failed',
+        err: e,
+        stack: st,
+      );
     }
   }
 
@@ -311,7 +318,11 @@ class CommsNotificationService {
     try {
       await _plugin.cancel(id: commsNotificationId);
     } catch (e) {
-      debugPrint('[CommsNotificationService] cancel failed: $e');
+      AppLog.warn(
+        LogEvents.notifShow,
+        message: 'comms notification cancel failed',
+        err: e,
+      );
     }
   }
 

@@ -1,7 +1,8 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,7 +37,7 @@ class GifRecentsStore extends Notifier<List<GifItem>> {
         ..sort((a, b) => _uses[b]!.compareTo(_uses[a]!));
       return [for (final id in ids.take(maxRecents)) _gifs[id]!];
     } catch (e) {
-      debugPrint('[GifRecents] Ignoring corrupt storage: $e');
+      AppLog.warn(LogEvents.localStore, message: 'gif recents corrupt, reset', err: e);
     }
     return const [];
   }
@@ -56,7 +57,7 @@ class GifRecentsStore extends Notifier<List<GifItem>> {
         }),
       );
     } catch (e) {
-      debugPrint('[GifRecents] Persist failed: $e');
+      AppLog.warn(LogEvents.localStore, message: 'gif recents persist failed', err: e);
     }
   }
 
@@ -67,7 +68,7 @@ class GifRecentsStore extends Notifier<List<GifItem>> {
     try {
       await _prefs.remove(storageKey);
     } catch (e) {
-      debugPrint('[GifRecents] Clear failed: $e');
+      AppLog.warn(LogEvents.localStore, message: 'gif recents clear failed', err: e);
     }
   }
 }

@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file_handler.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:novyse/ui/components/chat/paste/chat_paste_helper.dart';
@@ -19,7 +20,7 @@ class AttachMenuHandler {
         assets.map(_assetToDraftFile).toList(),
       );
     } catch (e) {
-      debugPrint('AttachMenuHandler pickMedia error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'attach media pick failed', data: <String, Object?>{'action': 'pickMedia'}, err: e);
     }
   }
 
@@ -34,7 +35,7 @@ class AttachMenuHandler {
         assets.map(_assetToDraftFile).toList(),
       );
     } catch (e) {
-      debugPrint('AttachMenuHandler pickFile error: $e');
+      AppLog.warn(LogEvents.filePick, message: 'attach file pick failed', data: <String, Object?>{'action': 'pickFile'}, err: e);
     }
   }
 

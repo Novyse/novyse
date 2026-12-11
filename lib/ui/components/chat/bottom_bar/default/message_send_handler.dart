@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/queue/queue_manager.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/draft_file_preview.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
@@ -101,7 +103,7 @@ class MessageSendHandler {
         files: filesPayload,
       );
     } catch (e) {
-      debugPrint('[MessageSendHandler] Error sending message via queue: $e');
+      AppLog.error(LogEvents.chatSend, message: 'send via queue failed', err: e);
     } finally {
       onSendingChanged?.call(false);
     }

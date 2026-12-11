@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/user_store.dart';
@@ -271,7 +273,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
 
       state = state.copyWith(chats: chats, loading: false);
     } catch (e) {
-      debugPrint('ChatListStore init error: $e');
+      AppLog.error(LogEvents.chatLoad, message: 'chat list init failed', err: e);
       state = state.copyWith(loading: false);
     }
   }
@@ -577,7 +579,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
           );
         }
       } catch (e) {
-        debugPrint('ChatListStore pin error: $e');
+        AppLog.warn(LogEvents.chatLoad, message: 'pin failed', err: e);
       }
 
       position++;
@@ -623,7 +625,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
         );
       }
     } catch (e) {
-      debugPrint('ChatListStore move pin error: $e');
+      AppLog.warn(LogEvents.chatLoad, message: 'pin move failed', err: e);
       _setPinOrder(previous);
       await emitter.user.setting.chat.update(chatUUID, 'pin_add', null, {
         'position': oldIndex,
@@ -652,7 +654,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
       try {
         await gateway.chat.pin.remove(chatUUID);
       } catch (e) {
-        debugPrint('ChatListStore unpin error: $e');
+        AppLog.warn(LogEvents.chatLoad, message: 'unpin failed', err: e);
       }
     }
   }
@@ -733,7 +735,7 @@ class ChatListNotifier extends Notifier<ChatListState> {
       final rows = await ref.read(databaseProvider).message.last.get(chatUUID);
       fallback = rows.isNotEmpty ? rows.first : null;
     } catch (e) {
-      debugPrint('ChatListStore delete preview error: $e');
+      AppLog.warn(LogEvents.chatLoad, message: 'delete preview failed', err: e);
       return;
     }
 

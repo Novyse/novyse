@@ -6,6 +6,8 @@ import 'package:novyse/core/auth/onboarding_manager.dart';
 import 'package:novyse/core/auth/session_cleanup.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/router/router.dart';
 import 'package:novyse/core/services/auth.dart';
 
@@ -46,27 +48,22 @@ class _GlobalEventReceiverState extends ConsumerState<GlobalEventReceiver> {
       bus.on<InvalidSessionEvent>().listen((event) async {
         final now = DateTime.now();
         if (_handlingInvalidSession) {
-          debugPrint(
-            '[auth] InvalidSession ignored: logout already in progress',
-          );
+          AppLog.debug(LogEvents.authSessionEnd, message: 'invalid session ignored: logout in progress');
           return;
         }
         if (_lastInvalidSessionAt != null &&
             now.difference(_lastInvalidSessionAt!) < _invalidSessionDebounce) {
-          debugPrint('[auth] InvalidSession ignored: debounced duplicate');
+          AppLog.debug(LogEvents.authSessionEnd, message: 'invalid session ignored: debounced duplicate');
           return;
         }
         // Already logged out
         if (!ref.read(authProvider)) {
-          debugPrint('[auth] InvalidSession ignored: already logged out');
+          AppLog.debug(LogEvents.authSessionEnd, message: 'invalid session ignored: already logged out');
           return;
         }
         _handlingInvalidSession = true;
         _lastInvalidSessionAt = now;
-        debugPrint(
-          'User session became invalid. Logging out and redirecting... 🍹'
-          '${event.reason != null ? ' (reason: ${event.reason})' : ''}',
-        );
+        AppLog.warn(LogEvents.authSessionEnd, message: 'session invalid, logging out', data: <String, Object?>{'msg': event.reason});
         try {
           await performLogout(ref);
         } catch (_) {}
@@ -80,9 +77,7 @@ class _GlobalEventReceiverState extends ConsumerState<GlobalEventReceiver> {
     // clientUpdateRequired event
     _subscriptions.add(
       bus.on<ClientUpdateRequiredEvent>().listen((event) {
-        debugPrint(
-          'Client update required. Redirecting... 🚀 ${event.minVersion}',
-        );
+        AppLog.info(LogEvents.updater, message: 'client update required', data: <String, Object?>{'status': 426, 'version': event.minVersion});
         final query = event.minVersion != null
             ? '?minVersion=${Uri.encodeComponent(event.minVersion!)}'
             : '';

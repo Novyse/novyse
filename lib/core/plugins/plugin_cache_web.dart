@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/models/frame_origins.dart';
 import 'package:novyse/core/plugins/models/plugin_entry.dart';
 import 'package:novyse/core/plugins/plugin_build.dart';
@@ -109,15 +111,15 @@ class PluginCache {
           ? FrameOrigins.fromManifest(manifest)
           : FrameOrigins.none;
     } on DioException catch (error) {
-      debugPrint('[PluginCache] manifest unavailable: ${error.message}');
+      AppLog.warn(LogEvents.pluginCache, message: 'manifest unavailable', err: error);
 
       return FrameOrigins.none;
     } on FormatException catch (error) {
-      debugPrint('[PluginCache] manifest unreadable: ${error.message}');
+      AppLog.warn(LogEvents.pluginCache, message: 'manifest unreadable', err: error);
 
       return FrameOrigins.none;
     } catch (error) {
-      debugPrint('[PluginCache] manifest failed: $error');
+      AppLog.warn(LogEvents.pluginCache, message: 'manifest failed', err: error);
 
       return FrameOrigins.none;
     }

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:novyse/core/appicon/app_icon_catalog.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 /// Local draft for the launcher icon editor
 /// (Customization > App Icon > launcher editor).
@@ -83,7 +85,7 @@ class AppIconDraftNotifier extends Notifier<AppIconDraftState> {
         return false;
       }
     } catch (e) {
-      debugPrint('[AppIconDraft] save failed: $e');
+      AppLog.warn(LogEvents.appIcon, message: 'draft save failed', err: e);
       if (!_disposed) state = state.copyWith(saving: false);
       return false;
     }

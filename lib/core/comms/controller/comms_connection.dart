@@ -92,7 +92,7 @@ mixin CommsConnectionMixin
       try {
         await newRoom.startAudio();
       } catch (e) {
-        debugPrint('[CommsController] Error starting audio: $e');
+        AppLog.error(LogEvents.mediaError, message: 'start audio failed', err: e);
       }
 
       await applyAudioFilterSetting();
@@ -121,7 +121,7 @@ mixin CommsConnectionMixin
       try {
         await SoundPlayer.instance.playSound('comms.join');
       } catch (e) {
-        debugPrint('[CommsController] Error playing join sound: $e');
+        AppLog.warn(LogEvents.mediaError, message: 'join sound failed', err: e);
       }
 
       // Enable microphone by default after short delay to let connection settle
@@ -146,11 +146,11 @@ mixin CommsConnectionMixin
             await _reconcileMicrophoneDevice();
           }
         } catch (e) {
-          debugPrint('[CommsController] Error enabling default microphone: $e');
+          AppLog.warn(LogEvents.mediaError, message: 'default microphone enable failed', err: e);
         }
       });
     } catch (e) {
-      debugPrint('[CommsController] Error joining vocal room: $e');
+      AppLog.error(LogEvents.commsJoin, message: 'join room failed', err: e);
       if (newRoom != null) {
         try {
           await _roomListener?.dispose();
@@ -172,17 +172,13 @@ mixin CommsConnectionMixin
   void _setupRoomListeners(EventsListener<RoomEvent> listener, Room room) {
     listener
       ..on<ParticipantConnectedEvent>((event) {
-        debugPrint(
-          '[CommsController] Participant joined: ${event.participant.identity}',
-        );
+        AppLog.info(LogEvents.commsJoin, message: 'participant joined');
         SoundPlayer.instance.playSound('comms.join');
         _notifyStateChange();
         (this as CommsNotifier).syncCommsNotification();
       })
       ..on<ParticipantDisconnectedEvent>((event) {
-        debugPrint(
-          '[CommsController] Participant left: ${event.participant.identity}',
-        );
+        AppLog.info(LogEvents.commsLeave, message: 'participant left');
         SoundPlayer.instance.playSound('comms.leave');
 
         // Clear pin/fullscreen if disconnected participant had it
@@ -302,7 +298,7 @@ mixin CommsConnectionMixin
         _notifyStateChange();
       })
       ..on<RoomDisconnectedEvent>((event) {
-        debugPrint('[CommsController] Room disconnected');
+        AppLog.warn(LogEvents.commsLeave, message: 'room disconnected');
         unawaited(leave());
       });
   }
@@ -329,7 +325,7 @@ mixin CommsConnectionMixin
       try {
         await listener.dispose();
       } catch (e) {
-        debugPrint('[CommsController] Error disposing room listener: $e');
+        AppLog.warn(LogEvents.commsLeave, message: 'room listener dispose failed', err: e);
       }
     }
 
@@ -356,18 +352,18 @@ mixin CommsConnectionMixin
       try {
         await room.disconnect();
       } catch (e) {
-        debugPrint('[CommsController] Error disconnecting room: $e');
+        AppLog.error(LogEvents.commsLeave, message: 'room disconnect failed', err: e);
       }
 
       try {
         await room.dispose();
       } catch (e) {
-        debugPrint('[CommsController] Error disposing room: $e');
+        AppLog.warn(LogEvents.commsLeave, message: 'room dispose failed', err: e);
       }
       try {
         await SoundPlayer.instance.playSound('comms.leave');
       } catch (e) {
-        debugPrint('[CommsController] Error playing leave sound: $e');
+        AppLog.warn(LogEvents.mediaError, message: 'leave sound failed', err: e);
       }
     }
 

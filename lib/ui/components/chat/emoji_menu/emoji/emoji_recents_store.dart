@@ -1,7 +1,8 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_recents_store.dart'
     show sharedPreferencesProvider;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,7 +39,7 @@ class EmojiRecentsStore extends Notifier<List<String>> {
         ..sort((a, b) => _uses[b]!.compareTo(_uses[a]!));
       return ordered.take(maxRecents).toList();
     } catch (e) {
-      debugPrint('[EmojiRecents] Ignoring corrupt storage: $e');
+      AppLog.warn(LogEvents.localStore, message: 'emoji recents corrupt, reset', err: e);
     }
     return const [];
   }
@@ -52,7 +53,7 @@ class EmojiRecentsStore extends Notifier<List<String>> {
     try {
       await _prefs?.setString(storageKey, jsonEncode(_uses));
     } catch (e) {
-      debugPrint('[EmojiRecents] Persist failed: $e');
+      AppLog.warn(LogEvents.localStore, message: 'emoji recents persist failed', err: e);
     }
   }
 
@@ -62,7 +63,7 @@ class EmojiRecentsStore extends Notifier<List<String>> {
     try {
       await _prefs?.remove(storageKey);
     } catch (e) {
-      debugPrint('[EmojiRecents] Clear failed: $e');
+      AppLog.warn(LogEvents.localStore, message: 'emoji recents clear failed', err: e);
     }
   }
 }

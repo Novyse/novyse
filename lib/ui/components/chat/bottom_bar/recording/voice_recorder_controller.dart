@@ -4,6 +4,8 @@ import 'dart:io' as io;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/chat/queue/queue_manager.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
@@ -91,7 +93,7 @@ class VoiceRecorderNotifier
     try {
       final hasPermission = await _recorder.hasPermission();
       if (!hasPermission) {
-        debugPrint('[VoiceRecorder] Microphone permission denied');
+        AppLog.warn(LogEvents.mediaError, message: 'microphone permission denied');
         return false;
       }
 
@@ -130,7 +132,7 @@ class VoiceRecorderNotifier
       _startTicker();
       return true;
     } catch (e) {
-      debugPrint('[VoiceRecorder] Error starting recording: $e');
+      AppLog.error(LogEvents.mediaError, message: 'recording start failed', err: e);
       _stopTicker();
       state = const VoiceRecorderState();
       return false;
@@ -148,7 +150,7 @@ class VoiceRecorderNotifier
       _stopTicker();
       state = state.copyWith(isPaused: true, amplitude: -60.0);
     } catch (e) {
-      debugPrint('[VoiceRecorder] Error pausing recording: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'recording pause failed', err: e);
     }
   }
 
@@ -160,7 +162,7 @@ class VoiceRecorderNotifier
       state = state.copyWith(isPaused: false);
       _startTicker();
     } catch (e) {
-      debugPrint('[VoiceRecorder] Error resuming recording: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'recording resume failed', err: e);
     }
   }
 
@@ -190,7 +192,7 @@ class VoiceRecorderNotifier
         }
       }
     } catch (e) {
-      debugPrint('[VoiceRecorder] Error cancelling recording: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'recording cancel failed', err: e);
     }
   }
 
@@ -252,7 +254,7 @@ class VoiceRecorderNotifier
         validation.invalidFilesData.map((d) => d.toMap()).toList(),
       );
     } catch (e) {
-      debugPrint('[VoiceRecorder] Error adding vocal to draft: $e');
+      AppLog.warn(LogEvents.mediaError, message: 'vocal draft add failed', err: e);
     }
   }
 
@@ -325,7 +327,7 @@ class VoiceRecorderNotifier
         files: [vocalFile],
       );
     } catch (e) {
-      debugPrint('[VoiceRecorder] Error sending vocal message: $e');
+      AppLog.error(LogEvents.chatSend, message: 'vocal send failed', err: e);
     }
   }
 

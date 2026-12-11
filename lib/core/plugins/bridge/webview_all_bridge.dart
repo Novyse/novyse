@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/bridge/bridge_protocol.dart';
 import 'package:novyse/core/plugins/bridge/plugin_bridge.dart';
 import 'package:novyse/core/plugins/bridge/plugin_document.dart';
@@ -73,7 +75,7 @@ class WebViewAllPluginBridge extends PluginBridge {
     PluginBuild build,
   ) async {
     try {
-      debugPrint('[PluginBridge] $instanceId: configuring the WebView');
+      AppLog.debug(LogEvents.pluginBridge, message: 'webview configuring', data: <String, Object?>{'pluginRef': instanceId});
 
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await controller.setBackgroundColor(const Color(0xFF000000));
@@ -82,7 +84,7 @@ class WebViewAllPluginBridge extends PluginBridge {
         NavigationDelegate(onNavigationRequest: _onNavigationRequest),
       );
 
-      debugPrint('[PluginBridge] $instanceId: WebView configured');
+      AppLog.debug(LogEvents.pluginBridge, message: 'webview configured', data: <String, Object?>{'pluginRef': instanceId});
 
       final url = await _document.open(build);
 
@@ -101,13 +103,13 @@ class WebViewAllPluginBridge extends PluginBridge {
         return;
       }
 
-      debugPrint('[PluginBridge] $instanceId: document loaded');
+      AppLog.debug(LogEvents.pluginBridge, message: 'document loaded', data: <String, Object?>{'pluginRef': instanceId});
 
       if (kDebugMode) unawaited(_probeDocument(controller));
 
       if (url != null) unawaited(_watchDocument(controller, url));
     } catch (error) {
-      debugPrint('[PluginBridge] $instanceId: configuration failed: $error');
+      AppLog.error(LogEvents.pluginBridge, message: 'webview configuration failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
     }
   }
 
@@ -177,30 +179,26 @@ class WebViewAllPluginBridge extends PluginBridge {
       // The document is up and painting: a reload would only flash it black.
       if (state == _DocumentState.arrived) return;
 
-      debugPrint(
-        '[PluginBridge] $instanceId: no document yet, loading again ($attempt)',
-      );
+      AppLog.debug(LogEvents.pluginBridge, message: 'document missing, retry', data: <String, Object?>{'pluginRef': instanceId, 'count': attempt});
 
       try {
         await controller.loadRequest(url);
       } catch (error) {
         if (!_disposed) {
-          debugPrint('[PluginBridge] $instanceId: reload failed: $error');
+          AppLog.warn(LogEvents.pluginBridge, message: 'reload failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
         }
       }
 
       if (attempt.isOdd) {
         try {
-          final current = await controller.currentUrl();
+          await controller.currentUrl();
 
           if (_disposed) return;
 
-          debugPrint('[PluginBridge] $instanceId: current url $current');
+          AppLog.debug(LogEvents.pluginBridge, message: 'current url read', data: <String, Object?>{'pluginRef': instanceId});
         } catch (error) {
           if (!_disposed) {
-            debugPrint(
-              '[PluginBridge] $instanceId: current url failed: $error',
-            );
+            AppLog.warn(LogEvents.pluginBridge, message: 'current url read failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
           }
         }
       }
@@ -226,7 +224,7 @@ class WebViewAllPluginBridge extends PluginBridge {
           : _DocumentState.arrived;
     } catch (error) {
       if (!_disposed) {
-        debugPrint('[PluginBridge] $instanceId: document state failed: $error');
+        AppLog.warn(LogEvents.pluginBridge, message: 'document state read failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
       }
       return _DocumentState.unknown;
     }
@@ -250,12 +248,12 @@ class WebViewAllPluginBridge extends PluginBridge {
 
         if (_disposed) return;
 
-        debugPrint('[PluginBridge] $instanceId: probe $result');
+        AppLog.debug(LogEvents.pluginBridge, message: 'document probe', data: <String, Object?>{'pluginRef': instanceId});
 
         if (result.toString().contains('"ready":"complete"')) return;
       } catch (error) {
         if (!_disposed) {
-          debugPrint('[PluginBridge] $instanceId: probe failed: $error');
+          AppLog.warn(LogEvents.pluginBridge, message: 'probe failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
         }
         return;
       }
@@ -293,7 +291,7 @@ class WebViewAllPluginBridge extends PluginBridge {
       return true;
     } catch (error) {
       if (!_disposed) {
-        debugPrint('[PluginBridge] $instanceId: delivery postponed: $error');
+        AppLog.debug(LogEvents.pluginBridge, message: 'delivery postponed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
       }
       return false;
     }
@@ -321,7 +319,7 @@ class WebViewAllPluginBridge extends PluginBridge {
     try {
       await controller?.dispose();
     } catch (error) {
-      debugPrint('[PluginBridge] $instanceId: dispose failed: $error');
+      AppLog.warn(LogEvents.pluginBridge, message: 'dispose failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
     }
 
     await _document.close();
@@ -330,7 +328,7 @@ class WebViewAllPluginBridge extends PluginBridge {
   void _onMessage(JavaScriptMessage message) {
     if (!_pageReady) {
       _pageReady = true;
-      debugPrint('[PluginBridge] $instanceId: plugin connected');
+      AppLog.info(LogEvents.pluginBridge, message: 'plugin connected', data: <String, Object?>{'pluginRef': instanceId});
       unawaited(_flushPendingEvents());
     }
 
@@ -348,9 +346,7 @@ class WebViewAllPluginBridge extends PluginBridge {
       try {
         reply = await onRequest(request);
       } catch (error) {
-        debugPrint(
-          '[PluginBridge] $instanceId: ${request.method} failed: $error',
-        );
+        AppLog.error(LogEvents.pluginBridge, message: 'request failed', data: <String, Object?>{'pluginRef': instanceId, 'action': request.method}, err: error);
         reply = BridgeReply.failure(request.id, 'E_INTERNAL', '$error');
       }
     }

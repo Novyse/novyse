@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:novyse/core/auth/onboarding_manager.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/notification_manager.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/services/realtime_service.dart';
@@ -89,7 +90,10 @@ class SyncService {
   /// Checks whether initialization is needed and runs either full init or delta sync.
   Future<bool> ensureInitialized() async {
     if (_isSyncing) {
-      debugPrint('[SyncService] Sync already in progress, skipping...');
+      AppLog.debug(
+        LogEvents.netSyncStart,
+        message: 'sync skipped: already in progress',
+      );
       return false;
     }
     // Never sync when logged out (e.g. after an InvalidSession logout
@@ -108,18 +112,18 @@ class SyncService {
 
       final initVal = await _storage.read(key: 'init_$_uuid');
       if (initVal == 'true') {
-        debugPrint(
-          '[SyncService] Already initialized. Performing delta sync...',
-        );
+        AppLog.debug(LogEvents.netSyncStart, message: 'sync mode: delta');
         return await updateDatabase();
       } else {
-        debugPrint(
-          '[SyncService] Init is false. Performing full initialization...',
-        );
+        AppLog.debug(LogEvents.netSyncStart, message: 'sync mode: full');
         return await initializeDatabase();
       }
     } catch (e) {
-      debugPrint('[SyncService] ensureInitialized error: $e');
+      AppLog.error(
+        LogEvents.netSyncError,
+        message: 'sync check failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -133,6 +137,8 @@ class SyncService {
     }
     _isSyncing = true;
     _cancelRetry();
+    final watch = Stopwatch()..start();
+    AppLog.info(LogEvents.netSyncStart, message: 'full sync start');
 
     try {
       _status.setSyncProgress(
@@ -245,13 +251,37 @@ class SyncService {
       try {
         await NotificationManager.instance.syncPushToken();
       } catch (e) {
-        debugPrint('[SyncService] Push token sync failed: $e');
+        AppLog.warn(
+          LogEvents.netSyncError,
+          message: 'push token sync failed',
+          data: <String, Object?>{'step': 'pushToken'},
+          err: e,
+        );
       }
+
+      AppLog.info(
+        LogEvents.netSyncEnd,
+        message: 'full sync end',
+        data: <String, Object?>{
+          'mode': 'full',
+          'count': users.length + chats.length + messages.length,
+          'state': 'ok',
+          'durationMs': watch.elapsedMilliseconds,
+        },
+      );
 
       _isSyncing = false;
       return true;
     } catch (e) {
-      debugPrint('[SyncService] Error during initializeDatabase: $e');
+      AppLog.error(
+        LogEvents.netSyncError,
+        message: 'full sync failed',
+        data: <String, Object?>{
+          'mode': 'full',
+          'durationMs': watch.elapsedMilliseconds,
+        },
+        err: e,
+      );
       _network.setSynced(false);
       _isSyncing = false;
       if (_isLoggedOut) {
@@ -276,6 +306,8 @@ class SyncService {
     }
     _isSyncing = true;
     _cancelRetry();
+    final watch = Stopwatch()..start();
+    AppLog.info(LogEvents.netSyncStart, message: 'delta sync start');
 
     try {
       // Paint the cached chat list from the previous run before waiting on the network
@@ -575,10 +607,29 @@ class SyncService {
       _status.dismissStatus('sync_status');
       unawaited(_socket.open());
 
+      AppLog.info(
+        LogEvents.netSyncEnd,
+        message: 'delta sync end',
+        data: <String, Object?>{
+          'mode': 'delta',
+          'count': messages.length + local.length,
+          'state': 'ok',
+          'durationMs': watch.elapsedMilliseconds,
+        },
+      );
+
       _isSyncing = false;
       return true;
     } catch (e) {
-      debugPrint('[SyncService] Delta sync failed: $e');
+      AppLog.error(
+        LogEvents.netSyncError,
+        message: 'delta sync failed',
+        data: <String, Object?>{
+          'mode': 'delta',
+          'durationMs': watch.elapsedMilliseconds,
+        },
+        err: e,
+      );
       _network.setSynced(false);
       _isSyncing = false;
       if (_isLoggedOut) {
@@ -620,10 +671,10 @@ class SyncService {
         );
       } else {
         _cancelRetry();
-        debugPrint('[SyncService] Retrying delta sync now...');
+        AppLog.debug(LogEvents.netSyncStart, message: 'delta retry');
         final success = await updateDatabase();
         if (success) {
-          debugPrint('[SyncService] Retry delta sync successful!');
+          AppLog.info(LogEvents.netSyncEnd, message: 'delta retry succeeded');
         }
       }
     });

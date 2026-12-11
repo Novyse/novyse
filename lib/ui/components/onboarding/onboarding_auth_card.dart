@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_service.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/stores/status_message_type.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/legal/legal_document_overlay.dart';
@@ -165,7 +167,7 @@ class _OnboardingAuthCardState extends ConsumerState<OnboardingAuthCard> {
           _handle.value = (false, false, null);
         }
       } catch (e) {
-        debugPrint('[Onboarding] Handle availability check failed: $e');
+        AppLog.warn(LogEvents.authSessionStart, message: 'handle availability check failed', err: e);
         if (!mounted) return;
         _handle.value = (
           false,

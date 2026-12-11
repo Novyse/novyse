@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Handles searching messages by text content with optional chatUUID and subID filters.
@@ -56,7 +57,7 @@ class MessageSearch {
 
       return rows.map((r) => Map<String, dynamic>.from(r)).toList();
     } catch (e) {
-      debugPrint('Error searching messages: $e');
+      AppLog.warn(LogEvents.dbError, message: 'message search failed', data: <String, Object?>{'op': 'search', 'table': 'messages'}, err: e);
       return [];
     }
   }

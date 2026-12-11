@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 class HandleRepository {
@@ -50,7 +51,7 @@ class HandleGetByRepository {
       }
       return null;
     } catch (e) {
-      debugPrint('Error fetching handle by ${type}UUID: $e');
+      AppLog.warn(LogEvents.dbError, message: 'handle read failed', data: <String, Object?>{'op': 'read', 'table': 'handles'}, err: e);
       return null;
     }
   }
@@ -72,7 +73,7 @@ class HandleUpdateRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error updating user handle: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user handle update failed', data: <String, Object?>{'op': 'update', 'table': 'handles'}, err: e);
       return false;
     }
   }
@@ -88,7 +89,7 @@ class HandleUpdateRepository {
       );
       return await user(userUUID, handle);
     } catch (e) {
-      debugPrint('Error replacing user handle: $e');
+      AppLog.warn(LogEvents.dbError, message: 'user handle replace failed', data: <String, Object?>{'op': 'replace', 'table': 'handles'}, err: e);
       return false;
     }
   }
@@ -105,7 +106,7 @@ class HandleUpdateRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error updating chat handle: $e');
+      AppLog.warn(LogEvents.dbError, message: 'chat handle update failed', data: <String, Object?>{'op': 'update', 'table': 'handles'}, err: e);
       return false;
     }
   }

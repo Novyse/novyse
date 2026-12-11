@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 /// The origins a plugin declared it loads into a frame.
 ///
@@ -62,7 +64,7 @@ class FrameOrigins {
     }
 
     if (rejected > 0) {
-      debugPrint('[PluginSandbox] $rejected frame origin(s) rejected');
+      AppLog.warn(LogEvents.pluginSandbox, message: 'frame origins rejected', data: <String, Object?>{'count': rejected});
     }
 
     return values.isEmpty ? none : FrameOrigins._(List.unmodifiable(values));

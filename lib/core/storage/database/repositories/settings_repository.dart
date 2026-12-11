@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 class SettingsLocalRepository {
@@ -35,7 +37,13 @@ class SettingsLocalRepository {
         'updated_at': DateTime.now().toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       return true;
-    } catch (_) {
+    } catch (error) {
+      AppLog.error(
+        LogEvents.dbError,
+        message: 'settings upsert failed',
+        data: <String, Object?>{'op': 'upsert', 'table': 'local_settings'},
+        err: error,
+      );
       return false;
     }
   }
@@ -57,7 +65,13 @@ class SettingsLocalRepository {
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       return true;
-    } catch (_) {
+    } catch (error) {
+      AppLog.error(
+        LogEvents.dbError,
+        message: 'settings batch upsert failed',
+        data: <String, Object?>{'op': 'upsertAll', 'table': 'local_settings'},
+        err: error,
+      );
       return false;
     }
   }
@@ -73,7 +87,13 @@ class SettingsLocalRepository {
         result[key] = _decodeValue(row['value_json'] as String?);
       }
       return result;
-    } catch (_) {
+    } catch (error) {
+      AppLog.error(
+        LogEvents.dbError,
+        message: 'settings read failed',
+        data: <String, Object?>{'op': 'read', 'table': 'local_settings'},
+        err: error,
+      );
       return {};
     }
   }
@@ -83,7 +103,13 @@ class SettingsLocalRepository {
     try {
       await db.delete('local_settings');
       return true;
-    } catch (_) {
+    } catch (error) {
+      AppLog.error(
+        LogEvents.dbError,
+        message: 'settings clear failed',
+        data: <String, Object?>{'op': 'clear', 'table': 'local_settings'},
+        err: error,
+      );
       return false;
     }
   }
@@ -93,6 +119,12 @@ class SettingsLocalRepository {
     try {
       return jsonDecode(raw);
     } catch (_) {
+      // The raw value is not logged: it is user data. Only the failure is.
+      AppLog.warn(
+        LogEvents.dbError,
+        message: 'settings value decode failed',
+        data: <String, Object?>{'op': 'decode', 'table': 'local_settings'},
+      );
       return raw;
     }
   }

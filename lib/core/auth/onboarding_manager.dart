@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:novyse_auth/novyse_auth.dart' show NovyseAuth;
 
 import '../chat/queue/queue_manager.dart';
+import '../logging/log.dart';
+import '../logging/log_events.dart';
 import '../notifications/fcm_service.dart';
 import '../services/api_gateway.dart';
 import '../services/auth.dart' as auth_service;
@@ -22,18 +23,34 @@ class OnboardingManager extends StateNotifier<bool> {
   /// Opens the per-user database/file storage so the cached account
   /// is available immediately.
   Future<bool> checkInitialSession() async {
+    final watch = Stopwatch()..start();
     final loggedIn = await isLoggedIn();
     state = loggedIn;
     if (loggedIn) {
       final userUUID = await getUserUUID();
       if (userUUID == null || userUUID.isEmpty) {
-        debugPrint('[Onboarding] Session present but userUUID missing');
+        AppLog.warn(
+          LogEvents.authSessionStart,
+          message: 'session without user',
+          data: <String, Object?>{
+            'state': 'incomplete',
+            'durationMs': watch.elapsedMilliseconds,
+          },
+        );
         state = false;
         return false;
       }
       FileStorage.instance.setCurrentUser(userUUID);
       await AppDatabase.instance.openForUser(userUUID);
     }
+    AppLog.info(
+      LogEvents.authSessionStart,
+      message: loggedIn ? 'session restored' : 'no session',
+      data: <String, Object?>{
+        'state': loggedIn ? 'authenticated' : 'anonymous',
+        'durationMs': watch.elapsedMilliseconds,
+      },
+    );
     return loggedIn;
   }
 
@@ -47,7 +64,11 @@ class OnboardingManager extends StateNotifier<bool> {
       final userUUID = await _storage.read(key: 'userUUID');
       return sessionId != null || userUUID != null;
     } catch (e) {
-      debugPrint('[Onboarding] isLoggedIn check failed: $e');
+      AppLog.warn(
+        LogEvents.authSessionStart,
+        message: 'isLoggedIn check failed',
+        err: e,
+      );
       return false;
     }
   }
@@ -57,7 +78,11 @@ class OnboardingManager extends StateNotifier<bool> {
     try {
       return await _storage.read(key: 'userUUID');
     } catch (e) {
-      debugPrint('[Onboarding] getUserUUID failed: $e');
+      AppLog.warn(
+        LogEvents.authSessionStart,
+        message: 'userUUID read failed',
+        err: e,
+      );
       return null;
     }
   }
@@ -120,7 +145,12 @@ class OnboardingManager extends StateNotifier<bool> {
     try {
       return await apiGateway.check.handle(handle);
     } catch (e) {
-      debugPrint('[Onboarding] handle check failed: $e');
+      AppLog.warn(
+        LogEvents.authSessionStart,
+        message: 'handle check failed',
+        data: <String, Object?>{'action': 'handle.check'},
+        err: e,
+      );
       return (success: false, available: null);
     }
   }

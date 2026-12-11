@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/comms/devices/screen_share_preset.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 export 'package:novyse/core/comms/devices/screen_share_preset.dart';
 
@@ -458,6 +459,6 @@ abstract final class CommsMediaConstraints {
 
   /// Debug log helper for media settings plumbing (kept for diagnostics).
   static void debugCommsMedia(String message) {
-    debugPrint('[CommsMedia] $message');
+    AppLog.warn(LogEvents.mediaError, message: message);
   }
 }

@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:path/path.dart' as p;
 
 /// Serves one installed build over loopback, so the sandbox document has a real
@@ -42,7 +43,7 @@ class PluginDocumentServer {
 
     final url = _url(server.port, entry.path);
 
-    debugPrint('[PluginBridge] $instanceId: serving ${root.path} at $url');
+    AppLog.debug(LogEvents.pluginBridge, message: 'document server started', data: <String, Object?>{'pluginRef': instanceId});
 
     return url;
   }
@@ -58,7 +59,7 @@ class PluginDocumentServer {
     try {
       await server.close(force: true);
     } catch (error) {
-      debugPrint('[PluginBridge] $instanceId: server close failed: $error');
+      AppLog.warn(LogEvents.pluginBridge, message: 'server close failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
     }
   }
 
@@ -83,9 +84,9 @@ class PluginDocumentServer {
       request.response.add(await file.readAsBytes());
       await request.response.close();
 
-      debugPrint('[PluginBridge] $instanceId: served /$relative');
+      AppLog.debug(LogEvents.pluginBridge, message: 'document served', data: <String, Object?>{'pluginRef': instanceId});
     } catch (error) {
-      debugPrint('[PluginBridge] $instanceId: serve failed: $error');
+      AppLog.warn(LogEvents.pluginBridge, message: 'serve failed', data: <String, Object?>{'pluginRef': instanceId}, err: error);
 
       try {
         request.response.statusCode = HttpStatus.internalServerError;

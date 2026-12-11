@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:sqflite/sqflite.dart';
 
 class MemberRepository {
@@ -31,9 +32,7 @@ class MemberRepository {
                 : null);
 
       if (chatUUID.isEmpty || userUUID == null || userUUID.isEmpty) {
-        debugPrint(
-          'Missing required fields to add member: chatUUID=$chatUUID, user=$user',
-        );
+        AppLog.warn(LogEvents.dbError, message: 'member insert skipped: missing fields', data: <String, Object?>{'op': 'add', 'table': 'members'});
         return false;
       }
 
@@ -53,7 +52,7 @@ class MemberRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error adding member to chat: $e');
+      AppLog.warn(LogEvents.dbError, message: 'member add failed', data: <String, Object?>{'op': 'add', 'table': 'members'}, err: e);
       return false;
     }
   }
@@ -90,7 +89,7 @@ class MemberRepository {
 
       return true;
     } catch (e) {
-      debugPrint('Error adding multiple members: $e');
+      AppLog.warn(LogEvents.dbError, message: 'member batch add failed', data: <String, Object?>{'op': 'addAll', 'table': 'members'}, err: e);
       return false;
     }
   }
@@ -104,9 +103,7 @@ class MemberRepository {
                 : null);
 
       if (chatUUID.isEmpty || userUUID == null || userUUID.isEmpty) {
-        debugPrint(
-          'Missing required fields to remove member: chatUUID=$chatUUID, user=$user',
-        );
+        AppLog.warn(LogEvents.dbError, message: 'member remove skipped: missing fields', data: <String, Object?>{'op': 'remove', 'table': 'members'});
         return false;
       }
 
@@ -116,7 +113,7 @@ class MemberRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error removing member from chat: $e');
+      AppLog.warn(LogEvents.dbError, message: 'member remove failed', data: <String, Object?>{'op': 'remove', 'table': 'members'}, err: e);
       return false;
     }
   }
@@ -165,7 +162,7 @@ class MemberGetByRepository {
         };
       }).toList();
     } catch (e) {
-      debugPrint('Error retrieving members by chat UUID: $e');
+      AppLog.warn(LogEvents.dbError, message: 'members read failed', data: <String, Object?>{'op': 'read', 'table': 'members'}, err: e);
       return [];
     }
   }

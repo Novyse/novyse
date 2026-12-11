@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api/modules/user_module.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/storage/database/database.dart';
@@ -319,7 +321,7 @@ class ProfileDraftNotifier extends Notifier<ProfileDraftState> {
             'cardColor': effectiveCardColor?.toJson(),
           });
     } catch (e) {
-      debugPrint('[ProfileDraft] save failed: $e');
+      AppLog.warn(LogEvents.profileDraft, message: 'draft save failed', err: e);
       if (!_disposed) state = state.copyWith(saving: false);
       return false;
     }

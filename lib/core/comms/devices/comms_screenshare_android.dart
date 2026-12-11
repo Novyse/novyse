@@ -1,10 +1,12 @@
 import 'dart:io' as io;
 
 import 'package:flutter/foundation.dart'
-    show debugPrint, kIsWeb, visibleForTesting;
+    show kIsWeb, visibleForTesting;
 import 'package:flutter_background/flutter_background.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 /// Android MediaProjection foreground-service setup for screen share.
 abstract final class CommsScreenshareAndroid {
@@ -32,12 +34,12 @@ abstract final class CommsScreenshareAndroid {
       // ignore: experimental_member_use
       final granted = await Hardware.instance.requestCapturePermission();
       if (!granted) {
-        debugPrint('[ScreenShare][Android] capture permission denied');
+        AppLog.warn(LogEvents.commsScreen, message: 'capture permission denied');
         return false;
       }
       return await _ensureBackgroundExecution(isRetry: isRetry);
     } catch (e) {
-      debugPrint('[ScreenShare][Android] permission/FGS setup failed: $e');
+      AppLog.error(LogEvents.commsScreen, message: 'permission or foreground service setup failed', err: e);
       if (!isRetry) {
         await Future<void>.delayed(const Duration(seconds: 1));
         return ensureProjectionReady(isRetry: true);
@@ -59,14 +61,10 @@ abstract final class CommsScreenshareAndroid {
       if (hasPermissions && !FlutterBackground.isBackgroundExecutionEnabled) {
         await FlutterBackground.enableBackgroundExecution();
       }
-      debugPrint(
-        '[ScreenShare][Android] FGS ready '
-        '(hasPermissions=$hasPermissions '
-        'enabled=${FlutterBackground.isBackgroundExecutionEnabled})',
-      );
+      AppLog.debug(LogEvents.commsScreen, message: 'foreground service ready');
       return hasPermissions;
     } catch (e) {
-      debugPrint('[ScreenShare][Android] FGS start failed: $e');
+      AppLog.error(LogEvents.commsScreen, message: 'foreground service start failed', err: e);
       if (!isRetry) {
         await Future<void>.delayed(const Duration(seconds: 1));
         return _ensureBackgroundExecution(isRetry: true);
@@ -87,10 +85,10 @@ abstract final class CommsScreenshareAndroid {
     try {
       if (FlutterBackground.isBackgroundExecutionEnabled) {
         await FlutterBackground.disableBackgroundExecution();
-        debugPrint('[ScreenShare][Android] FGS disabled');
+        AppLog.debug(LogEvents.commsScreen, message: 'foreground service disabled');
       }
     } catch (e) {
-      debugPrint('[ScreenShare][Android] FGS teardown failed: $e');
+      AppLog.warn(LogEvents.commsScreen, message: 'foreground service teardown failed', err: e);
     }
   }
 }

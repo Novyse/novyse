@@ -5,6 +5,8 @@ import 'package:novyse/core/chat/message_actions_service.dart';
 import 'package:novyse/core/chat/message_share_service.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
@@ -36,7 +38,7 @@ class MessageActionMethods {
   }
 
   void _failWith(StatusNotifier? status, String op, Object e) {
-    debugPrint('[MessageAction] $op failed: $e');
+    AppLog.warn(LogEvents.chatError, message: 'message action failed', data: <String, Object?>{'action': op}, err: e);
     if (status == null) return;
     try {
       status.showStatus(

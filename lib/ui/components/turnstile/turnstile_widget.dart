@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:webview_core/webview_all.dart';
 
 import '../../../core/utils/platform.dart';
@@ -122,7 +124,7 @@ class _TurnstileWidgetState extends State<TurnstileWidget> {
           Uri.parse('http://localhost:${server.port}'),
         );
       } catch (e) {
-        debugPrint('[Turnstile] Loopback server failed: $e');
+        AppLog.error(LogEvents.authTurnstile, message: 'loopback server failed', err: e);
         await controller.loadHtmlString(html, baseUrl: widget.baseUrl);
       }
     } else {

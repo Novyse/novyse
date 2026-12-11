@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/message_store.dart';
 
@@ -85,7 +86,7 @@ class FavoriteMessagesNotifier
       final models = raw.map(MessageModel.fromMap).toList();
       state = state.copyWith(favorites: models, loading: false);
     } catch (e) {
-      debugPrint('FavoriteMessages init error: $e');
+      AppLog.error(LogEvents.chatError, message: 'favorites init failed', err: e);
       state = state.copyWith(loading: false);
     }
   }
@@ -101,7 +102,7 @@ class FavoriteMessagesNotifier
       final raw = await db.message.favorite.list(chatUUID: arg);
       state = state.copyWith(favorites: raw.map(MessageModel.fromMap).toList());
     } catch (e) {
-      debugPrint('FavoriteMessages reload error: $e');
+      AppLog.warn(LogEvents.chatError, message: 'favorites reload failed', err: e);
     }
   }
 

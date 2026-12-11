@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_field_parser.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_repository_context.dart';
 
@@ -32,7 +33,7 @@ class MessagePinRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error pinning message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'message pin failed', data: <String, Object?>{'op': 'pin', 'table': 'messages'}, err: e);
       return false;
     }
   }
@@ -47,7 +48,7 @@ class MessagePinRepository {
       );
       return true;
     } catch (e) {
-      debugPrint('Error unpinning message: $e');
+      AppLog.warn(LogEvents.dbError, message: 'message unpin failed', data: <String, Object?>{'op': 'unpin', 'table': 'messages'}, err: e);
       return false;
     }
   }
@@ -61,7 +62,7 @@ class MessagePinRepository {
       );
       return rows.map((r) => Map<String, dynamic>.from(r)).toList();
     } catch (e) {
-      debugPrint('Error retrieving pinned messages: $e');
+      AppLog.warn(LogEvents.dbError, message: 'pinned messages read failed', data: <String, Object?>{'op': 'read', 'table': 'messages'}, err: e);
       return [];
     }
   }

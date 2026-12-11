@@ -7,6 +7,8 @@ import 'package:novyse/core/chat/queue/queue_job.dart';
 import 'package:novyse/core/chat/queue/queue_manager.dart';
 import 'package:novyse/core/chat/queue/queue_media.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/notification_bridge.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/services/media_metadata_service.dart';
@@ -197,9 +199,7 @@ class ChatQueueProcessor {
         _currentJob!.type == JobType.fileUpload &&
         newJob.priority > _currentJob!.priority &&
         newJob.status == JobStatus.pending) {
-      debugPrint(
-        '[ChatQueue] Preempting file upload ${_currentJob!.id} for high-priority job ${newJob.id}',
-      );
+      AppLog.info(LogEvents.chatQueue, message: 'job preempted', data: <String, Object?>{'action': 'preempt'});
       _currentJob?.cancelToken?.cancel('Preempted by higher priority job');
       _currentJob?.status = JobStatus.pending;
       _currentJob = null;
@@ -238,7 +238,7 @@ class ChatQueueProcessor {
       if (e is DioException && CancelToken.isCancel(e)) {
         return;
       }
-      debugPrint('[ChatQueue] Error processing job ${job.id}: $e\n$stack');
+      AppLog.error(LogEvents.chatQueue, message: 'job failed', err: e, stack: stack);
       job.attempts += 1;
       job.errorMessage = e.toString();
 
@@ -395,9 +395,7 @@ class ChatQueueProcessor {
     // === PHASE 2: NETWORK (Requires Internet) ===
     if (_disposed) return;
     if (!isConnected) {
-      debugPrint(
-        '[ChatQueue] Device offline. Job ${job.id} paused until network resumes.',
-      );
+      AppLog.debug(LogEvents.chatQueue, message: 'job paused: offline', data: <String, Object?>{'action': 'send'});
       job.status = JobStatus.pending;
       if (AppDatabase.instance.isOpen) {
         await AppDatabase.instance.job.updateStatus(
@@ -425,6 +423,17 @@ class ChatQueueProcessor {
       }
       return clean;
     }).toList();
+
+    AppLog.info(
+      LogEvents.uiAction,
+      message: 'chat.send.start',
+      data: <String, Object?>{
+        'action': 'chat.send',
+        'chatRef': chatUUID,
+        'subID': subID,
+        'count': files.length,
+      },
+    );
 
     try {
       final sendResult = await apiGateway.message.send(
@@ -579,6 +588,12 @@ class ChatQueueProcessor {
         NotificationBridge.forwardMessage(serverMessage);
       }
     } catch (e) {
+      AppLog.error(
+        LogEvents.chatError,
+        message: 'chat.send.failed',
+        data: <String, Object?>{'action': 'chat.send', 'chatRef': chatUUID},
+        err: e,
+      );
       rethrow;
     }
   }
@@ -595,9 +610,7 @@ class ChatQueueProcessor {
     // (Requires Internet)
     if (_disposed) return;
     if (!isConnected) {
-      debugPrint(
-        '[ChatQueue] Device offline. Edit Job ${job.id} paused until network resumes.',
-      );
+      AppLog.debug(LogEvents.chatQueue, message: 'job paused: offline', data: <String, Object?>{'action': 'edit'});
       job.status = JobStatus.pending;
       if (AppDatabase.instance.isOpen) {
         await AppDatabase.instance.job.updateStatus(

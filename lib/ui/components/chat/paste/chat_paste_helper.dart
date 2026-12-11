@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mime/mime.dart' show defaultMagicNumbersMaxLength;
 import 'package:novyse/core/chat/queue/queue_manager.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:novyse/core/storage/file/file_validators.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
@@ -60,7 +62,7 @@ class ChatPasteHelper {
               'path': null,
             });
           } catch (e) {
-            debugPrint('[ChatPasteHelper] Error reading clipboard image: $e');
+            AppLog.warn(LogEvents.filePick, message: 'clipboard image read failed', err: e);
             if (!completer.isCompleted) completer.complete(null);
           }
         },
@@ -92,7 +94,7 @@ class ChatPasteHelper {
         await raf.close();
       }
     } catch (e) {
-      debugPrint('[Paste] Magic-bytes sniff failed for $name: $e');
+      AppLog.debug(LogEvents.filePick, message: 'mime sniff failed', err: e);
     }
     return mimeType;
   }
@@ -128,7 +130,7 @@ class ChatPasteHelper {
             final f = io.File(path);
             if (await f.exists()) size = await f.length();
           } catch (e) {
-            debugPrint('[Paste] Size probe failed for $path: $e');
+            AppLog.warn(LogEvents.fileResolve, message: 'size probe failed', err: e);
           }
         }
         final name = path.split(RegExp(r'[\\/]')).last;
@@ -184,7 +186,7 @@ class ChatPasteHelper {
             'path': null,
           });
         } catch (e) {
-          debugPrint('[ChatPasteHelper] Error reading file: $e');
+          AppLog.warn(LogEvents.filePick, message: 'clipboard file read failed', err: e);
           if (!fileCompleter.isCompleted) fileCompleter.complete(null);
         }
       },
@@ -302,7 +304,7 @@ class ChatPasteHelper {
         }
       }
     } catch (e) {
-      debugPrint('[ChatPasteHelper] pasteTextIntoFocusedField error: $e');
+      AppLog.warn(LogEvents.uiAction, message: 'paste text failed', err: e);
     }
   }
 
@@ -319,7 +321,7 @@ class ChatPasteHelper {
         return true;
       }
     } catch (e) {
-      debugPrint('[ChatPasteHelper] pasteFromClipboard error: $e');
+      AppLog.warn(LogEvents.uiAction, message: 'paste from clipboard failed', err: e);
     }
 
     return false;
@@ -378,7 +380,7 @@ class ChatPasteHelper {
           }
         }
       } catch (e) {
-        debugPrint('[Paste] Skipping unreadable dropped line: $e');
+        AppLog.debug(LogEvents.fileResolve, message: 'dropped text line unreadable', err: e);
       }
     }
 
@@ -449,7 +451,7 @@ class ChatPasteHelper {
           'mimeType': mimeType,
         });
       } catch (e) {
-        debugPrint('[Paste] Skipping unreadable dropped file: $e');
+        AppLog.debug(LogEvents.fileResolve, message: 'dropped file unreadable', err: e);
       }
     }
 
@@ -532,7 +534,7 @@ class ChatPasteHelper {
         files: [filePayload],
       );
     } catch (e) {
-      debugPrint('[Paste] Keyboard-inserted content failed: $e');
+      AppLog.warn(LogEvents.uiAction, message: 'keyboard insert failed', err: e);
     }
   }
 

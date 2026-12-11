@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/file_download_service.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
@@ -129,7 +131,7 @@ class _MessageFileAttachmentState extends State<MessageFileAttachment> {
         }
       }
     } catch (e) {
-      debugPrint('[MessageFileAttachment] Open file error: $e');
+      AppLog.warn(LogEvents.fileResolve, message: 'open attachment failed', err: e);
     }
   }
 

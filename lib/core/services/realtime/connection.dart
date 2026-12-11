@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:centrifuge/centrifuge.dart' as centrifuge;
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:novyse/core/config/global.dart' as config;
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/auth.dart';
 
 /// Builds the realtime connection.
@@ -55,13 +56,16 @@ List<StreamSubscription<dynamic>> bindClientEvents(
       if (!isCurrent()) return;
       onError(event.error);
     }),
-    client.subscribed.listen((event) {
-      if (!isCurrent()) return;
-      debugPrint('Realtime subscribed: ${event.channel}');
-    }),
     client.unsubscribed.listen((event) {
       if (!isCurrent()) return;
-      debugPrint('Realtime unsubscribed: ${event.channel}');
+      AppLog.debug(
+        LogEvents.realtimeChannel,
+        message: 'channel unsubscribe',
+        data: <String, Object?>{
+          'action': 'unsubscribe',
+          'channelName': event.channel,
+        },
+      );
     }),
     client.publication.listen((event) {
       if (!isCurrent()) return;

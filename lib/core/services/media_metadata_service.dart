@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:novyse/core/events/global_event_emitter.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:novyse/core/storage/file/media_duration.dart';
@@ -39,7 +41,12 @@ Future<List<double>?> generateVoiceWaveform({
     }
     return waveform;
   } catch (e) {
-    debugPrint('[MediaMetadata] Waveform generation failed for $fileUUID: $e');
+    AppLog.warn(
+      LogEvents.mediaError,
+      message: 'waveform generation failed',
+      data: <String, Object?>{'fileRef': fileUUID},
+      err: e,
+    );
     return null;
   }
 }
@@ -81,6 +88,11 @@ Future<void> enrichDownloadedMedia({
       duration: duration,
     );
   } catch (e) {
-    debugPrint('[MediaMetadata] Enrichment failed for $fileUUID: $e');
+    AppLog.warn(
+      LogEvents.mediaError,
+      message: 'metadata enrichment failed',
+      data: <String, Object?>{'fileRef': fileUUID},
+      err: e,
+    );
   }
 }

@@ -1,8 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/storage/database/database.dart';
@@ -38,7 +38,7 @@ class SettingsController extends Notifier<Map<String, Object?>> {
       if (_disposed) return;
       state = {...SettingsCatalog.defaults, ...stored};
     } catch (e) {
-      debugPrint('[SettingsController] init failed: $e');
+      AppLog.error(LogEvents.settingsSync, message: 'settings init failed', err: e);
       if (_disposed) return;
       state = Map<String, Object?>.from(SettingsCatalog.defaults);
     }
@@ -67,7 +67,7 @@ class SettingsController extends Notifier<Map<String, Object?>> {
       try {
         await apiGateway.user.settings.updateSetting(settingKey, value);
       } catch (e) {
-        debugPrint('[SettingsController] push failed for $settingKey: $e');
+        AppLog.warn(LogEvents.settingsSync, message: 'setting push failed', data: <String, Object?>{'settingKey': settingKey}, err: e);
       }
     }
     return true;
