@@ -1,6 +1,7 @@
 import 'dart:io' as io;
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:package_info_plus/package_info_plus.dart';
 
 /// The operating system the app is running on.
 enum AppOS { android, ios, macos, linux, windows, fuchsia, web }
@@ -11,8 +12,14 @@ enum AppPlatform { mobile, desktop, web }
 /// Distribution source used to install the running app.
 enum AppInstallSource { direct, playStore, snapStore, flathub, systemPackage }
 
+final AppOS _detectedOS = _detectOS();
+
+/// Override OS for testing purposes.
+@visibleForTesting
+AppOS? debugOverrideOS;
+
 /// Detects the current [AppOS].
-final AppOS currentOS = _detectOS();
+AppOS get currentOS => debugOverrideOS ?? _detectedOS;
 
 /// Override platform for testing purposes.
 @visibleForTesting
@@ -33,6 +40,29 @@ bool get isWeb => currentPlatform == AppPlatform.web;
 /// Override install source for testing purposes.
 @visibleForTesting
 AppInstallSource? debugOverrideInstallSource;
+
+AppInstallSource? _androidInstallSource;
+
+/// Resolves the install source only when asked, then caches it.
+Future<AppInstallSource> resolveInstallSource() async {
+  final override = debugOverrideInstallSource;
+  if (override != null) return override;
+  if (currentOS != AppOS.android) return _detectInstallSource();
+
+  final cached = _androidInstallSource;
+  if (cached != null) return cached;
+
+  try {
+    final installer = (await PackageInfo.fromPlatform()).installerStore;
+    return _androidInstallSource =
+        installer == 'com.android.vending' ||
+            installer == 'com.google.android.finsky'
+        ? AppInstallSource.playStore
+        : AppInstallSource.direct;
+  } catch (_) {
+    return _androidInstallSource = AppInstallSource.direct;
+  }
+}
 
 /// Detects whether this installation is direct or managed by an app store.
 AppInstallSource get currentInstallSource =>
@@ -60,10 +90,7 @@ AppPlatform _detectPlatform() {
 
 AppInstallSource _detectInstallSource() {
   if (currentOS == AppOS.android) {
-    const source = String.fromEnvironment('NOVYSE_INSTALL_SOURCE');
-    return source == 'playStore'
-        ? AppInstallSource.playStore
-        : AppInstallSource.direct;
+    return _androidInstallSource ?? AppInstallSource.direct;
   }
   if (currentOS == AppOS.linux) {
     final environment = io.Platform.environment;

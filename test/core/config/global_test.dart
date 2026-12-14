@@ -18,10 +18,7 @@ void main() {
   test('describes the active deployment', () {
     expect(appName, isProd ? 'Novyse' : 'Novyse.dev');
     expect(appId, isProd ? 'com.novyse' : 'com.novyse.dev');
-    expect(
-      desktopId,
-      isProd ? 'com.novyse.novyse' : 'com.novyse.dev.novyse',
-    );
+    expect(desktopId, isProd ? 'com.novyse.novyse' : 'com.novyse.dev.novyse');
     expect(appScheme, isProd ? 'novyse' : 'novyse.dev');
     expect(installerName, isProd ? 'Novyse-Setup' : 'Novyse.dev-Setup');
     expect(packageName, isProd ? 'novyse' : 'novyse-dev');
@@ -56,14 +53,13 @@ void main() {
       realtimeBaseUrl,
       'wss://realtime$devSuffix.novyse.com/connection/websocket',
     );
-    expect(
-      appUrl,
-      isProd ? 'https://app.novyse.com' : 'http://localhost:8081',
-    );
+    expect(appUrl, isProd ? 'https://app.novyse.com' : 'http://localhost:8081');
   });
 
   test('builds the store and project URLs', () {
     expect(playStoreUrl, contains('id=$appId'));
+    expect(playStoreMarketUrl, 'market://details?id=$appId');
+    expect(latestReleaseUrl, '$releasesUrl/latest');
     expect(githubRepoUrl, 'https://github.com/Novyse/novyse');
     expect(issuesUrl, '$githubRepoUrl/issues');
     expect(releasesUrl, '$githubRepoUrl/releases');

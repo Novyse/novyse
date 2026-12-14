@@ -100,7 +100,7 @@
     }
   },
   "downloadLatestVersion": "Download Latest Version",
-  "openPlayStore": "Open Play Store",
+  "openPlayStore": "Open Google Play",
   "openAppStore": "Open App Store",
   "openMicrosoftStore": "Open Microsoft Store",
   "openGitHub": "Download from GitHub",
@@ -1455,6 +1455,7 @@
       }
     }
   },
+  "updaterOpenLinkFailed": "Could not open the link. Copy it and paste it into your browser.",
   "updaterSystemPackageManaged": "This install is managed by your system package manager (RPM, DEB, AppImage). Download the new package from the website and install it manually.",
   "updaterCheckFailed": "Update check failed. Please try again later.",
   "updaterCopyCommand": "Copy update command",

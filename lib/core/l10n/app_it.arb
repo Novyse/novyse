@@ -100,7 +100,7 @@
     }
   },
   "downloadLatestVersion": "Scarica l'ultima versione",
-  "openPlayStore": "Apri Play Store",
+  "openPlayStore": "Apri Google Play",
   "openAppStore": "Apri App Store",
   "openMicrosoftStore": "Apri Microsoft Store",
   "openGitHub": "Scarica da GitHub",
@@ -1440,6 +1440,7 @@
       }
     }
   },
+  "updaterOpenLinkFailed": "Impossibile aprire il link. Copialo e incollalo nel browser.",
   "updaterSystemPackageManaged": "Questa installazione è gestita dal package manager di sistema (RPM, DEB, AppImage). Scarica il nuovo pacchetto dal sito e installalo manualmente.",
   "updaterCheckFailed": "Controllo aggiornamenti fallito. Riprova più tardi.",
   "updaterCopyCommand": "Copia comando di aggiornamento",

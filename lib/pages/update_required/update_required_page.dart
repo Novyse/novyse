@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_events.dart';
@@ -15,9 +16,18 @@ import 'install_source_guidance.dart';
 
 /// Screen displayed when the client version is outdated and an update is required.
 class UpdateRequiredPage extends StatefulWidget {
-  const UpdateRequiredPage({super.key, this.minVersion});
+  const UpdateRequiredPage({
+    super.key,
+    this.minVersion,
+    this.launchExternalUrl,
+  });
 
   final String? minVersion;
+
+  /// Test seam for external link launches. When null the platform launcher is
+  /// used.
+  @visibleForTesting
+  final Future<bool> Function(Uri uri)? launchExternalUrl;
 
   @override
   State<UpdateRequiredPage> createState() => _UpdateRequiredPageState();
@@ -32,11 +42,28 @@ class _UpdateRequiredPageState extends State<UpdateRequiredPage> {
   double? _progress;
   String? _error;
   String? _errorDetails;
+  bool _openingUpdate = false;
+  AppInstallSource? _installSource;
 
   bool get _isDesktop => currentPlatform == AppPlatform.desktop;
-  String? get _managingStore => currentStoreName;
 
   bool get _canSelfUpdate => _isDesktop && canSelfUpdateInstallation();
+
+  @override
+  void initState() {
+    super.initState();
+    if (currentOS == AppOS.android) {
+      _resolveInstallSource();
+    } else {
+      _installSource = currentInstallSource;
+    }
+  }
+
+  Future<void> _resolveInstallSource() async {
+    final source = await resolveInstallSource();
+    if (!mounted) return;
+    setState(() => _installSource = source);
+  }
 
   @override
   void dispose() {
@@ -44,47 +71,91 @@ class _UpdateRequiredPageState extends State<UpdateRequiredPage> {
     super.dispose();
   }
 
-  String _getFallbackButtonLabel(AppLocalizations l10n) {
-    if (kIsWeb) return l10n.refreshPage;
-    if (_managingStore != null) return l10n.updaterOpenStore(_managingStore!);
-    return switch (currentOS) {
-      AppOS.web => l10n.refreshPage,
-      AppOS.android => l10n.openPlayStore,
-      AppOS.ios => l10n.openAppStore,
-      AppOS.windows ||
-      AppOS.linux ||
-      AppOS.macos ||
-      AppOS.fuchsia => l10n.updaterOpenWebsite,
-    };
+  String _updateButtonLabel(AppLocalizations l10n, AppInstallSource source) {
+    if (currentOS == AppOS.android) {
+      return source == AppInstallSource.playStore
+          ? l10n.openPlayStore
+          : l10n.openGitHub;
+    }
+    if (currentOS == AppOS.ios) return l10n.openAppStore;
+    if (currentOS == AppOS.web) return l10n.refreshPage;
+    final store = currentStoreName;
+    return store != null
+        ? l10n.updaterOpenStore(store)
+        : l10n.updaterOpenWebsite;
   }
 
-  Future<void> _handleFallbackAction() async {
-    if (kIsWeb) {
-      final uri = Uri.parse(config.appUrl);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, webOnlyWindowName: '_self');
-      }
-      return;
+  String _updateUrl(AppInstallSource source) {
+    if (currentOS == AppOS.android) {
+      return source == AppInstallSource.playStore
+          ? config.playStoreUrl
+          : config.latestReleaseUrl;
     }
-    final url = switch (currentOS) {
-      AppOS.android => config.playStoreUrl,
-      AppOS.ios => config.appStoreUrl,
-      AppOS.linux when currentInstallSource == AppInstallSource.snapStore =>
-        config.snapStoreUrl,
-      AppOS.linux when currentInstallSource == AppInstallSource.flathub =>
-        config.flathubUrl,
-      AppOS.windows ||
-      AppOS.linux ||
-      AppOS.macos ||
-      AppOS.fuchsia => config.downloadPageUrl,
-      AppOS.web => config.appUrl,
-    };
-    if (url.isNotEmpty) {
+    if (currentOS == AppOS.ios) return config.appStoreUrl;
+    if (currentOS == AppOS.web) return config.appUrl;
+    if (currentOS == AppOS.linux && source == AppInstallSource.snapStore) {
+      return config.snapStoreUrl;
+    }
+    if (currentOS == AppOS.linux && source == AppInstallSource.flathub) {
+      return config.flathubUrl;
+    }
+    return config.downloadPageUrl;
+  }
+
+  /// Opens the store listing or download page for the current installation.
+  Future<void> _openUpdate() async {
+    if (_openingUpdate) return;
+    _openingUpdate = true;
+    try {
+      final source = _installSource ?? currentInstallSource;
+
+      // Play Store installs try the market app first, then the web listing.
+      if (currentOS == AppOS.android && source == AppInstallSource.playStore) {
+        if (await _openUrl(config.playStoreMarketUrl)) return;
+        if (await _openUrl(config.playStoreUrl)) return;
+        _showOpenFailure(config.playStoreUrl);
+        return;
+      }
+
+      final url = _updateUrl(source);
+      final opened = await _openUrl(
+        url,
+        webOnlyWindowName: kIsWeb ? '_self' : null,
+      );
+      if (!opened) _showOpenFailure(url);
+    } finally {
+      _openingUpdate = false;
+    }
+  }
+
+  Future<bool> _openUrl(String url, {String? webOnlyWindowName}) async {
+    try {
       final uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
+      final launcher = widget.launchExternalUrl;
+      return launcher != null
+          ? await launcher(uri)
+          : await launchUrl(
+              uri,
+              mode: LaunchMode.externalApplication,
+              webOnlyWindowName: webOnlyWindowName,
+            );
+    } catch (_) {
+      return false;
     }
+  }
+
+  void _showOpenFailure(String url) {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n.updaterOpenLinkFailed),
+        action: SnackBarAction(
+          label: l10n.copy,
+          onPressed: () => Clipboard.setData(ClipboardData(text: url)),
+        ),
+      ),
+    );
   }
 
   void _bindController(DesktopUpdaterController controller) {
@@ -107,7 +178,7 @@ class _UpdateRequiredPageState extends State<UpdateRequiredPage> {
 
   Future<void> _handleDesktopUpdate(AppLocalizations l10n) async {
     if (!_canSelfUpdate) {
-      await _handleFallbackAction();
+      await _openUpdate();
       return;
     }
     if (_phase == _DesktopUpdatePhase.working) return;
@@ -135,7 +206,7 @@ class _UpdateRequiredPageState extends State<UpdateRequiredPage> {
       }
       if (result is ManualUpdateCheckFreshInstallRequired ||
           result is ManualUpdateCheckBlockedBySupportPolicy) {
-        await _handleFallbackAction();
+        await _openUpdate();
         setState(() => _phase = _DesktopUpdatePhase.idle);
         return;
       }
@@ -168,6 +239,12 @@ class _UpdateRequiredPageState extends State<UpdateRequiredPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final source = _installSource;
+    final updateButton = AppButton(
+      label: source == null ? '' : _updateButtonLabel(l10n, source),
+      onPressed: source == null ? null : _openUpdate,
+      isLoading: source == null,
+    );
 
     return Scaffold(
       body: DecoratedBox(
@@ -332,10 +409,7 @@ class _UpdateRequiredPageState extends State<UpdateRequiredPage> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        AppButton(
-                          label: _getFallbackButtonLabel(l10n),
-                          onPressed: () => _handleFallbackAction(),
-                        ),
+                        updateButton,
                         if (_phase == _DesktopUpdatePhase.error) ...[
                           const SizedBox(height: 12),
                           AppButton(
@@ -344,10 +418,7 @@ class _UpdateRequiredPageState extends State<UpdateRequiredPage> {
                           ),
                         ],
                       ] else ...[
-                        AppButton(
-                          label: _getFallbackButtonLabel(l10n),
-                          onPressed: () => _handleFallbackAction(),
-                        ),
+                        updateButton,
                       ],
                     ],
                   ),

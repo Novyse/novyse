@@ -57,17 +57,13 @@ const String packageName = branch == 'production' ? 'novyse' : 'novyse-dev';
 const String githubRepoUrl = 'https://github.com/Novyse/novyse';
 const String issuesUrl = 'https://github.com/Novyse/novyse/issues';
 const String releasesUrl = 'https://github.com/Novyse/novyse/releases';
-
-/// Store and distribution URLs.
-String get playStoreUrl =>
-    'https://play.google.com/store/apps/details?id=$appId';
+const String playStoreUrl = 'https://play.google.com/store/apps/details?id=$appId';
+const String playStoreMarketUrl = 'market://details?id=$appId';
+const String latestReleaseUrl = '$releasesUrl/latest';
 const String appStoreUrl = 'https://apps.apple.com/app/novyse';
 const String snapStoreUrl = 'https://snapcraft.io/novyse';
 const String flathubUrl = 'https://flathub.org/apps/com.novyse.novyse';
-
-/// Stable desktop update feed URL.
-String get desktopUpdaterArchiveUrl =>
-    '$releasesUrl/latest/download/app-archive.json';
+const String desktopUpdaterArchiveUrl = '$releasesUrl/latest/download/app-archive.json';
 
 // Domain helpers
 

@@ -3,6 +3,7 @@ import 'package:novyse/core/utils/platform.dart';
 
 void main() {
   tearDown(() {
+    debugOverrideOS = null;
     debugOverridePlatform = null;
     debugOverrideInstallSource = null;
   });
@@ -47,6 +48,15 @@ void main() {
       expect(currentStoreName, 'Snap Store');
       debugOverrideInstallSource = AppInstallSource.flathub;
       expect(currentStoreName, 'Flathub');
+    });
+
+    test('resolveInstallSource honors the test override', () async {
+      debugOverrideInstallSource = AppInstallSource.playStore;
+      expect(await resolveInstallSource(), AppInstallSource.playStore);
+    });
+
+    test('resolveInstallSource matches sync detection off Android', () async {
+      expect(await resolveInstallSource(), currentInstallSource);
     });
   });
 }
