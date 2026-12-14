@@ -14,7 +14,7 @@ const String appName = branch == 'production' ? 'Novyse' : 'Novyse.dev';
 const String appDescription =
     'Next-Gen Communications. Connect, collaborate, and communicate securely.';
 
-const String appVersion = '1.4.1-20261207.0';
+const String appVersion = '1.4.1-20261214.0';
 
 /// Human-readable update channel for the active deployment branch.
 const String updateChannel = branch == 'development' ? 'dev' : branch;
