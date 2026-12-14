@@ -191,7 +191,14 @@ void main() {
       generatedAt: generatedAt,
     ).build();
 
-    expect(bundle.fileName, 'novyse-logs-1.4.1-20261207.0-20261211-153012.zip');
+    // The version comes from `appVersion`, whose build stamp changes with each
+    // release, so only its shape is checked here.
+    expect(
+      bundle.fileName,
+      matches(
+        RegExp(r'^novyse-logs-\d+\.\d+\.\d+-\d{8}\.\d+-20261211-153012\.zip$'),
+      ),
+    );
     expect(bundle.fileName, isNot(contains('/')));
     expect(bundle.fileName, isNot(contains(' ')));
   });
