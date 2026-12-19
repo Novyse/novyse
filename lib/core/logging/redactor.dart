@@ -29,6 +29,7 @@ class Redactor {
     // request facts
     'method',
     'path',
+    'correlationId',
     'status',
     'attempt',
     'durationMs',

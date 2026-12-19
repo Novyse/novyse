@@ -1,6 +1,7 @@
 import 'package:novyse/core/config/global.dart' as config;
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/logging/correlation.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse_auth/novyse_auth.dart';
 
@@ -23,6 +24,7 @@ final auth = NovyseAuth(
     branch: _branch,
     platform: _platform,
     appVersion: config.appVersion,
+    correlationId: () => CorrelationId.current,
     onUpdateRequired: (minVersion) {
       eventBus.emit(ClientUpdateRequiredEvent(minVersion: minVersion));
     },

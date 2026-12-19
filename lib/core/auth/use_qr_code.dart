@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:novyse/core/logging/correlation.dart';
 import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_events.dart';
 
@@ -95,9 +96,12 @@ class QrCodeController extends ChangeNotifier {
     _countdownTimer = null;
   }
 
-  Future<void> fetchQrToken() async {
-    if (_isDisposed || _state.isLoading) return;
+  Future<void> fetchQrToken() {
+    if (_isDisposed || _state.isLoading) return Future<void>.value();
+    return CorrelationId.run(_fetchQrToken);
+  }
 
+  Future<void> _fetchQrToken() async {
     _state = _state.copyWith(isLoading: true, clearError: true);
     notifyListeners();
 
@@ -175,11 +179,7 @@ class QrCodeController extends ChangeNotifier {
             unawaited(fetchQrToken());
           }
         } catch (e) {
-          AppLog.warn(
-            LogEvents.authQrPoll,
-            message: 'qr poll failed',
-            err: e,
-          );
+          AppLog.warn(LogEvents.authQrPoll, message: 'qr poll failed', err: e);
         }
       });
     }

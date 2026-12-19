@@ -70,6 +70,18 @@ void main() {
     expect(adapter.lastRequest!.headers.containsKey('Authorization'), isFalse);
   });
 
+  test('sends a correlation identifier on every request', () async {
+    final dio = createDefaultDio();
+    final adapter = _FakeAdapter(200);
+    dio.httpClientAdapter = adapter;
+
+    await dio.get<void>('/ping', options: Options(extra: {'skipAuth': true}));
+
+    final id = adapter.lastRequest!.headers['X-Correlation-ID'];
+    expect(id, isA<String>());
+    expect((id! as String).isNotEmpty, isTrue);
+  });
+
   test('emits the update event on 426', () async {
     final dio = createDefaultDio();
     dio.httpClientAdapter = _FakeAdapter(

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'app_environment.dart';
 import 'app_session.dart';
+import 'correlation.dart';
 import 'log_level.dart';
 import 'log_record.dart';
 import 'log_sink.dart';
@@ -131,6 +132,12 @@ class AppLog {
     if (!minLevel.allows(level)) return;
     if (kReleaseMode && level == LogLevel.debug) return;
 
+    final redacted = Map<String, Object?>.of(Redactor.redact(data));
+    final correlationId = CorrelationId.current;
+    if (correlationId != null && !_hasCorrelation(redacted)) {
+      redacted['correlationId'] = correlationId;
+    }
+
     final record = LogRecord(
       seq: ++_seq,
       timestamp: DateTime.now(),
@@ -138,12 +145,18 @@ class AppLog {
       event: event,
       app: AppEnvironment.record,
       message: message == null ? '' : Redactor.scrubText(message),
-      data: Redactor.redact(data),
+      data: redacted,
       session: AppSession.instance.identity(),
       err: err == null ? null : _errorBlock(err, stack, fatal: fatal),
     );
 
     writer.add(record);
+  }
+
+  static bool _hasCorrelation(Map<String, Object?> data) {
+    if (data.containsKey('correlationId')) return true;
+    final http = data['http'];
+    return http is Map && http['correlationId'] != null;
   }
 
   static Map<String, Object?> _errorBlock(

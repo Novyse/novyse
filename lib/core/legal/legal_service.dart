@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:novyse/core/config/global.dart';
+import 'package:novyse/core/logging/http_logging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A legal document shown by the application.
@@ -37,9 +38,13 @@ enum LegalDocument {
 /// timeout or a missing network is silent: the user keeps reading the copy
 /// they already have.
 class LegalService {
-  LegalService({Dio? client}) : _client = client ?? Dio();
+  LegalService({Dio? client}) : _client = client ?? _defaultClient();
 
   static final LegalService instance = LegalService();
+
+  static Dio _defaultClient() {
+    return Dio()..interceptors.add(HttpLoggingInterceptor());
+  }
 
   final Dio _client;
 

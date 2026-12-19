@@ -131,6 +131,7 @@ void main() {
             'token': 'super-secret',
             'content': 'hello world',
             'email': 'person@example.com',
+            'correlationId': 'corr-1',
             'status': 200,
           },
           err: <String, Object?>{
@@ -150,6 +151,7 @@ void main() {
     expect(events, isNot(contains('abc.def')));
     expect(events, isNot(contains('abcdef123456')));
     expect(events, contains('"status":200'));
+    expect(events, contains('"correlationId":"corr-1"'));
 
     final record = jsonDecode(events.trim()) as Map<String, Object?>;
     expect(record['app'], isA<Map<String, Object?>>());

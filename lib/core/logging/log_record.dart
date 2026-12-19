@@ -36,8 +36,9 @@ class LogRecord {
   /// Already redacted by `Redactor`.
   final Map<String, Object?>? data;
 
-  /// Local identifiers: `appSessionId` and `userRef`. No server session and
-  /// no network correlation ID.
+  /// Local identifiers: `appSessionId` and `userRef`. No server session; the
+  /// correlation identifier lives in `data.correlationId`, or in the `http`
+  /// block for HTTP records.
   final Map<String, Object?>? session;
 
   /// Build that wrote the record.

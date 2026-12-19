@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import 'body_shape.dart';
+import 'correlation.dart';
 import 'log.dart';
 import 'log_events.dart';
 
 /// Logs Dio calls without ever serializing a body.
 class HttpLoggingInterceptor extends Interceptor {
   static const String _startedAt = 'novyse.log.startedAt';
+  static const String _correlationKey = 'novyse.log.correlationId';
+  static final String _correlationHeader = CorrelationId.header.toLowerCase();
 
   /// Bodies above this size get no byte count, to avoid a second encoding.
   static const int _maxBodyForBytes = 256 * 1024;
@@ -31,6 +34,7 @@ class HttpLoggingInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     options.extra[_startedAt] = Stopwatch()..start();
+    _ensureCorrelationId(options);
 
     final http = _httpBlock(options, status: null);
     final data = <String, Object?>{'http': http};
@@ -123,6 +127,11 @@ class HttpLoggingInterceptor extends Interceptor {
       'attempt': 1,
     };
 
+    final correlationId = options.extra[_correlationKey];
+    if (correlationId is String && correlationId.isNotEmpty) {
+      http['correlationId'] = correlationId;
+    }
+
     if (status != null) http['status'] = status;
 
     final watch = options.extra[_startedAt];
@@ -138,6 +147,27 @@ class HttpLoggingInterceptor extends Interceptor {
   }
 
   static String _method(RequestOptions options) => options.method.toUpperCase();
+
+  /// Sends the correlation identifier to the server and keeps it for the log.
+  static void _ensureCorrelationId(RequestOptions options) {
+    String? existing;
+
+    for (final entry in options.headers.entries) {
+      if (entry.key.toLowerCase() != _correlationHeader) continue;
+      final value = entry.value?.toString().trim();
+      if (value != null && value.isNotEmpty) {
+        existing = value;
+        break;
+      }
+    }
+
+    final id = existing ?? CorrelationId.current ?? CorrelationId.newId();
+    if (existing == null) {
+      options.headers[CorrelationId.header] = id;
+    }
+
+    options.extra[_correlationKey] = id;
+  }
 
   /// A 4xx or a cancel is not retryable; a timeout, a transport failure or a
   /// 5xx is.

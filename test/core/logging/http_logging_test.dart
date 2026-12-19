@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novyse/core/logging/correlation.dart';
 import 'package:novyse/core/logging/http_logging.dart';
 import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_sink_api.dart';
@@ -78,7 +79,8 @@ void main() {
   });
 
   test('a successful call logs request and response with timing', () async {
-    final dio = withAdapter(_FakeAdapter('{"ok":true,"items":[1,2]}'));
+    final adapter = _FakeAdapter('{"ok":true,"items":[1,2]}');
+    final dio = withAdapter(adapter);
 
     await dio.get<Object?>(
       '/chat/messages',
@@ -105,9 +107,18 @@ void main() {
     expect(http['durationMs'], isA<int>());
     expect(http['resBytes'], greaterThan(0));
 
+    final correlationId = http['correlationId'];
+    expect(correlationId, isA<String>());
+    expect((correlationId! as String).isNotEmpty, isTrue);
+    expect(adapter.requests.single.headers['X-Correlation-ID'], correlationId);
+
+    final requestData = request['data']! as Map<String, Object?>;
+    final requestHttp = requestData['http']! as Map<String, Object?>;
+    expect(requestHttp['correlationId'], correlationId);
+
     final session = response['session']! as Map<String, Object?>;
     expect(session['appSessionId'], isA<String>());
-    expect(response.containsKey('correlation'), isFalse);
+    expect(session.containsKey('correlationId'), isFalse);
 
     final responseShape = responseData['response']! as Map<String, Object?>;
     final responseFields = responseShape['fields']! as Map<String, Object?>;
@@ -224,6 +235,21 @@ void main() {
     expect(jsonEncode(await records()), isNot(contains('super-secret-token')));
   });
 
+  test('a correlation scope is reused for the request', () async {
+    final adapter = _FakeAdapter('{}');
+    final dio = withAdapter(adapter);
+
+    await CorrelationId.run(() => dio.get<Object?>('/me'), id: 'corr-flow-1');
+    await AppLog.flush();
+
+    final parsed = await records();
+    final data = parsed.first['data']! as Map<String, Object?>;
+    final http = data['http']! as Map<String, Object?>;
+    expect(http['correlationId'], 'corr-flow-1');
+    expect(adapter.requests.single.headers['X-Correlation-ID'], 'corr-flow-1');
+    expect(data.containsKey('correlationId'), isFalse);
+  });
+
   test('the authentication session header is never recorded', () async {
     final dio = withAdapter(
       _FakeAdapter(
@@ -240,6 +266,6 @@ void main() {
     final encoded = jsonEncode(await records());
     expect(encoded, isNot(contains('srv_7b21')));
     expect(encoded, isNot(contains('sessionId')));
-    expect(encoded, isNot(contains('correlation')));
+    expect(encoded, contains('correlationId'));
   });
 }

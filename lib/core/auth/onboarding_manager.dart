@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:novyse_auth/novyse_auth.dart' show NovyseAuth;
 
 import '../chat/queue/queue_manager.dart';
+import '../logging/correlation.dart';
 import '../logging/log.dart';
 import '../logging/log_events.dart';
 import '../notifications/fcm_service.dart';
@@ -119,23 +120,25 @@ class OnboardingManager extends StateNotifier<bool> {
   bool _isLoggingOut = false;
 
   /// Clear session markers and drop the open database handle.
-  Future<void> logout() async {
-    if (_isLoggingOut) return;
-    _isLoggingOut = true;
-    final userUUID = await getUserUUID();
-    await _auth.logout();
-    if (userUUID != null) {
-      await _storage.delete(key: 'init_$userUUID');
-      await _storage.delete(key: 'localUserEventID_$userUUID');
-    }
-    await _storage.delete(key: 'userUUID');
-    await _storage.delete(key: 'sessionID');
-    await _storage.delete(key: 'sessionId');
-    QueueManager.instance.dispose();
-    await AppDatabase.instance.close();
-    FileStorage.instance.setCurrentUser(null);
-    state = false;
-    _isLoggingOut = false;
+  Future<void> logout() {
+    if (_isLoggingOut) return Future<void>.value();
+    return CorrelationId.run(() async {
+      _isLoggingOut = true;
+      final userUUID = await getUserUUID();
+      await _auth.logout();
+      if (userUUID != null) {
+        await _storage.delete(key: 'init_$userUUID');
+        await _storage.delete(key: 'localUserEventID_$userUUID');
+      }
+      await _storage.delete(key: 'userUUID');
+      await _storage.delete(key: 'sessionID');
+      await _storage.delete(key: 'sessionId');
+      QueueManager.instance.dispose();
+      await AppDatabase.instance.close();
+      FileStorage.instance.setCurrentUser(null);
+      state = false;
+      _isLoggingOut = false;
+    });
   }
 
   /// Verify availability of a handle/username via API Gateway.
@@ -161,36 +164,54 @@ class OnboardingManager extends StateNotifier<bool> {
     required String username,
     required String password,
     required String captchaToken,
-  }) async {
-    try {
-      final res = await _auth.signin.signIn(
-        username.trim().toLowerCase(),
-        password,
-        captchaToken,
+  }) {
+    return CorrelationId.run(() async {
+      AppLog.info(
+        LogEvents.authSessionStart,
+        message: 'login started',
+        data: <String, Object?>{'action': 'login'},
       );
-
-      if (res.success) {
-        final data = res.data;
-        if (data != null) {
-          await setLogin(
-            userUUID: data['userUUID'] as String,
-            sessionID: data['sessionID']?.toString(),
-            sessionId: data['session_id']?.toString(),
-          );
-        } else {
-          state = true;
-        }
-        return (success: true, error: null, data: data);
-      } else {
-        return (
-          success: false,
-          error: res.error ?? 'Incorrect username or password',
-          data: null,
+      try {
+        final res = await _auth.signin.signIn(
+          username.trim().toLowerCase(),
+          password,
+          captchaToken,
         );
+
+        if (res.success) {
+          final data = res.data;
+          if (data != null) {
+            await setLogin(
+              userUUID: data['userUUID'] as String,
+              sessionID: data['sessionID']?.toString(),
+              sessionId: data['session_id']?.toString(),
+            );
+          } else {
+            state = true;
+          }
+          return (success: true, error: null, data: data);
+        } else {
+          AppLog.warn(
+            LogEvents.authSessionStart,
+            message: 'login failed',
+            data: <String, Object?>{'action': 'login', 'state': 'failed'},
+          );
+          return (
+            success: false,
+            error: res.error ?? 'Incorrect username or password',
+            data: null,
+          );
+        }
+      } catch (e) {
+        AppLog.warn(
+          LogEvents.authSessionStart,
+          message: 'login failed',
+          data: <String, Object?>{'action': 'login', 'state': 'failed'},
+          err: e,
+        );
+        return (success: false, error: e.toString(), data: null);
       }
-    } catch (e) {
-      return (success: false, error: e.toString(), data: null);
-    }
+    });
   }
 
   /// Register new user with required Cloudflare Turnstile token and legal consent.
@@ -201,32 +222,50 @@ class OnboardingManager extends StateNotifier<bool> {
     required String captchaToken,
     required bool acceptLegal,
     required bool isOver16,
-  }) async {
-    try {
-      final res = await _auth.signup.signUp(
-        username.trim().toLowerCase(),
-        password,
-        name.trim(),
-        <String, dynamic>{
-          'privacy': acceptLegal,
-          'tos': acceptLegal,
-          'isOver16': isOver16,
-        },
-        captchaToken,
+  }) {
+    return CorrelationId.run(() async {
+      AppLog.info(
+        LogEvents.authSessionStart,
+        message: 'signup started',
+        data: <String, Object?>{'action': 'signup'},
       );
-
-      if (res.success) {
-        return (success: true, error: null, data: res.data);
-      } else {
-        return (
-          success: false,
-          error: res.error ?? 'Signup failed. Please try again.',
-          data: null,
+      try {
+        final res = await _auth.signup.signUp(
+          username.trim().toLowerCase(),
+          password,
+          name.trim(),
+          <String, dynamic>{
+            'privacy': acceptLegal,
+            'tos': acceptLegal,
+            'isOver16': isOver16,
+          },
+          captchaToken,
         );
+
+        if (res.success) {
+          return (success: true, error: null, data: res.data);
+        } else {
+          AppLog.warn(
+            LogEvents.authSessionStart,
+            message: 'signup failed',
+            data: <String, Object?>{'action': 'signup', 'state': 'failed'},
+          );
+          return (
+            success: false,
+            error: res.error ?? 'Signup failed. Please try again.',
+            data: null,
+          );
+        }
+      } catch (e) {
+        AppLog.warn(
+          LogEvents.authSessionStart,
+          message: 'signup failed',
+          data: <String, Object?>{'action': 'signup', 'state': 'failed'},
+          err: e,
+        );
+        return (success: false, error: e.toString(), data: null);
       }
-    } catch (e) {
-      return (success: false, error: e.toString(), data: null);
-    }
+    });
   }
 }
 
