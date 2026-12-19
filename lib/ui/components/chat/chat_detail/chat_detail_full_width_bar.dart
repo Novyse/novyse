@@ -18,9 +18,8 @@ class ChatDetailFullWidthBar extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: scheme.surface.withValues(alpha: 0.6),
+            color: appGlassFill(scheme),
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: scheme.outline.withValues(alpha: 0.25)),
           ),
           child: Text(
             text,

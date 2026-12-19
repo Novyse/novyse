@@ -198,7 +198,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
         children: [
           HomeTabBarView(
             children: [
-              _handledTab(index: 0, navigatorKey: _chatTabNavKey, root: const ChatListPage()),
+              _handledTab(
+                index: 0,
+                navigatorKey: _chatTabNavKey,
+                root: const ChatListPage(),
+              ),
               _handledTab(
                 index: 1,
                 navigatorKey: _settingsTabNavKey,
@@ -285,9 +289,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       body = Row(
         children: [
           SizedBox(width: masterPaneWidth, child: master),
-          PaneResizer(
-            onDrag: (delta) => _resizeMasterPane(delta, screenWidth),
-          ),
+          PaneResizer(onDrag: (delta) => _resizeMasterPane(delta, screenWidth)),
           Expanded(child: detail),
         ],
       );
@@ -412,16 +414,11 @@ class _FloatingTabBar extends StatelessWidget {
             filterConfig: appBackdropBlur(),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: scheme.primary.withValues(
-                  alpha: FloatingConsts.tabBarSurfaceOpacity,
+                color: appGlassFill(
+                  scheme,
+                  FloatingConsts.tabBarSurfaceOpacity,
                 ),
                 borderRadius: barRadius,
-                // border: Border.all(
-                //   color: scheme.outline.withValues(
-                //     alpha: FloatingConsts.tabBarBorderOpacity,
-                //   ),
-                //   strokeAlign: BorderSide.strokeAlignInside,
-                // ),
               ),
               child: Padding(
                 padding: FloatingConsts.tabBarPadding,
@@ -440,16 +437,16 @@ class _FloatingTabBar extends StatelessWidget {
                               top: 0,
                               bottom: 0,
                               width: slotWidth,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: scheme.primary.withValues(
-                                  alpha: FloatingConsts.tabIndicatorOpacity,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  FloatingConsts.tabBarRadius,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: scheme.primary.withValues(
+                                    alpha: FloatingConsts.tabIndicatorOpacity,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    FloatingConsts.tabBarRadius,
+                                  ),
                                 ),
                               ),
-                            ),
                             ),
                             Row(
                               children: List.generate(_items.length, (index) {

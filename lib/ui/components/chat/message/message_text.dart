@@ -155,6 +155,7 @@ class MessageText extends StatelessWidget {
       bodyWidget = MarkdownBody(
         data: preprocessed,
         selectable: false,
+        softLineBreak: true,
         styleSheet: styleSheet,
         onTapLink: (text, href, title) async {
           if (href == null) return;

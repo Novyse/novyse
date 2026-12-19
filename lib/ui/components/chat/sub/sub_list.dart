@@ -121,11 +121,8 @@ class SubList extends ConsumerWidget {
           child: Container(
             width: width,
             decoration: BoxDecoration(
-              color: colorScheme.surface.withValues(alpha: 0.55),
+              color: appGlassFill(colorScheme),
               borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(
-                color: colorScheme.outline.withValues(alpha: 0.2),
-              ),
             ),
             child: Stack(
               children: [

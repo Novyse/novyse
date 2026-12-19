@@ -44,11 +44,8 @@ class SubHeaderAuxBars extends ConsumerWidget {
           child: Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: colorScheme.surface.withValues(alpha: 0.6),
+              color: appGlassFill(colorScheme),
               borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: colorScheme.outline.withValues(alpha: 0.25),
-              ),
             ),
             child: column,
           ),

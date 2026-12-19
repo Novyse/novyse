@@ -27,16 +27,8 @@ class AppMenuShell extends StatelessWidget {
         child: Container(
           width: width,
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(
-              alpha: AppMenuTokens.cardOpacity,
-            ),
+            color: appGlassFill(colorScheme, AppMenuTokens.cardOpacity),
             borderRadius: BorderRadius.circular(AppMenuTokens.borderRadius),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withValues(
-                alpha: AppMenuTokens.borderOpacity,
-              ),
-              width: 1,
-            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.2),
@@ -63,8 +55,7 @@ class AppMenuShell extends StatelessWidget {
 abstract final class AppMenuTokens {
   static const double borderRadius = AppRadius.bg;
   static const double padding = 8.0;
-  static const double cardOpacity = 0.88;
-  static const double borderOpacity = 0.35;
+  static const double cardOpacity = AppGlass.menuFillOpacity;
   static const double edgePadding = 10.0;
   static const double itemHeight = 36.0;
 }

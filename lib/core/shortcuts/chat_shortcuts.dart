@@ -8,6 +8,7 @@ import 'package:novyse/core/shortcuts/shortcuts.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/utils/platform.dart';
 
 /// Chat composer / chat-detail keyboard handling.
 ///
@@ -66,7 +67,9 @@ abstract final class ChatKeyboardHandler {
 
     if (ShortcutsCatalog.matches(event, ShortcutActionId.chatSend)) {
       final sendWithEnter =
-          ref.read(settingValueProvider('chat.sendWithEnter')) as bool? ?? true;
+          !isMobile &&
+          (ref.read(settingValueProvider('chat.sendWithEnter')) as bool? ??
+              true);
 
       if (sendWithEnter) {
         if (isKeyDown) {
@@ -96,8 +99,9 @@ abstract final class ChatKeyboardHandler {
       final messagesState = ref.read(
         chatMessagesProvider((chatUUID: chatUUID, subID: subID)),
       );
-      final lastMessage =
-          messagesState.messages.where((m) => !m.isSystem).firstOrNull;
+      final lastMessage = messagesState.messages
+          .where((m) => !m.isSystem)
+          .firstOrNull;
       if (lastMessage == null) {
         return KeyEventResult.ignored;
       }

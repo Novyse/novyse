@@ -148,9 +148,7 @@ class _FilesBarState extends ConsumerState<FilesBar> {
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: colorScheme.surface.withValues(
-                alpha: FloatingConsts.surfaceOpacity,
-              ),
+              color: appGlassFill(colorScheme, FloatingConsts.surfaceOpacity),
               borderRadius: BorderRadius.circular(FloatingConsts.centralRadius),
             ),
             child: Column(

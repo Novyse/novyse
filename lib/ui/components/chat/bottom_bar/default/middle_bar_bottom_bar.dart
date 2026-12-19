@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -159,6 +162,25 @@ class _MiddleBarBottomBarState extends ConsumerState<MiddleBarBottomBar> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final textStyle = TextStyle(
+      color: colorScheme.onSurface,
+      fontSize: 15,
+      height: 1.25,
+    );
+    final linePainter = TextPainter(
+      text: TextSpan(text: 'Ag', style: textStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final verticalPad = math.max(
+      0.0,
+      (FloatingConsts.barContentSize - linePainter.height) / 2,
+    );
+    linePainter.dispose();
+    final glyphNudge = defaultTargetPlatform == TargetPlatform.windows
+        ? MediaQuery.textScalerOf(context).scale(textStyle.fontSize ?? 15) *
+              (2.875 / 15)
+        : 0.0;
 
     if (!widget.isRecording) {
       return FloatingPill(
@@ -182,61 +204,78 @@ class _MiddleBarBottomBarState extends ConsumerState<MiddleBarBottomBar> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(left: 16),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: FloatingConsts.barContentSize,
-                      ),
-                      child: TextField(
-                        controller: widget.textController,
-                        focusNode: _effectiveFocusNode,
-                        textCapitalization: TextCapitalization.sentences,
-                        maxLines: 4,
-                        minLines: 1,
-                        textAlignVertical: TextAlignVertical.center,
-                        style: TextStyle(
-                          color: colorScheme.onSurface,
-                          fontSize: 15,
-                        ),
-                        contentInsertionConfiguration:
-                            ContentInsertionConfiguration(
-                              allowedMimeTypes: const <String>[
-                                'image/png',
-                                'image/jpeg',
-                                'image/gif',
-                                'image/webp',
-                                'image/heic',
-                                'image/svg+xml',
-                              ],
-                              onContentInserted: (KeyboardInsertedContent data) async {
-                                await ChatPasteHelper.handleKeyboardInserted(
-                                  ref,
-                                  widget.chatUUID,
-                                  data,
-                                  subID: widget.subID,
-                                );
-                              },
-                            ),
-                        contextMenuBuilder: (context, editableTextState) {
-                          return ChatContextMenu(
-                            editableTextState: editableTextState,
-                            controller: widget.textController,
-                            onPaste: () async {
-                              await _handlePaste();
-                            },
-                          );
-                        },
-                        decoration: InputDecoration.collapsed(
-                          hintText: l10n.typeMessageHint,
-                          hintStyle: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
+                    child: _MinHeightCenter(
+                      minHeight: FloatingConsts.barContentSize,
+                      onTap: _effectiveFocusNode.requestFocus,
+                      child: Transform.translate(
+                        offset: Offset(0, -glyphNudge),
+                        child: TextField(
+                          controller: widget.textController,
+                          focusNode: _effectiveFocusNode,
+                          textCapitalization: TextCapitalization.sentences,
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.newline,
+                          maxLines: 4,
+                          minLines: 1,
+                          textAlignVertical: TextAlignVertical.center,
+                          style: textStyle,
+                          strutStyle: StrutStyle.fromTextStyle(
+                            textStyle,
+                            forceStrutHeight: true,
                           ),
+                          contentInsertionConfiguration:
+                              ContentInsertionConfiguration(
+                                allowedMimeTypes: const <String>[
+                                  'image/png',
+                                  'image/jpeg',
+                                  'image/gif',
+                                  'image/webp',
+                                  'image/heic',
+                                  'image/svg+xml',
+                                ],
+                                onContentInserted: (KeyboardInsertedContent data) async {
+                                  await ChatPasteHelper.handleKeyboardInserted(
+                                    ref,
+                                    widget.chatUUID,
+                                    data,
+                                    subID: widget.subID,
+                                  );
+                                },
+                              ),
+                          contextMenuBuilder: (context, editableTextState) {
+                            return ChatContextMenu(
+                              editableTextState: editableTextState,
+                              controller: widget.textController,
+                              onPaste: () async {
+                                await _handlePaste();
+                              },
+                            );
+                          },
+                          decoration: InputDecoration(
+                            hintText: l10n.typeMessageHint,
+                            hintStyle: textStyle.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            focusedErrorBorder: InputBorder.none,
+                            isDense: true,
+                            filled: false,
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical: verticalPad,
+                            ),
+                          ),
+                          onChanged: (text) {
+                            ref
+                                .read(
+                                  chatDraftProvider(widget.chatUUID).notifier,
+                                )
+                                .setText(text);
+                          },
                         ),
-                        onChanged: (text) {
-                          ref
-                              .read(chatDraftProvider(widget.chatUUID).notifier)
-                              .setText(text);
-                        },
-                        onSubmitted: (_) => widget.onSendMessage(),
                       ),
                     ),
                   ),
@@ -361,6 +400,93 @@ class _MiddleBarBottomBarState extends ConsumerState<MiddleBarBottomBar> {
               : l10n.pauseTooltip,
         ),
       ],
+    );
+  }
+}
+
+class _MinHeightCenter extends StatelessWidget {
+  const _MinHeightCenter({
+    required this.minHeight,
+    required this.child,
+    this.onTap,
+  });
+
+  final double minHeight;
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: _MinHeightCenterBox(minHeight: minHeight, child: child),
+    );
+  }
+}
+
+class _MinHeightCenterBox extends SingleChildRenderObjectWidget {
+  const _MinHeightCenterBox({required this.minHeight, required super.child});
+
+  final double minHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderMinHeightCenter(minHeight: minHeight);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderMinHeightCenter renderObject,
+  ) {
+    renderObject.minHeight = minHeight;
+  }
+}
+
+class _RenderMinHeightCenter extends RenderShiftedBox {
+  _RenderMinHeightCenter({required this._minHeight}) : super(null);
+
+  double _minHeight;
+  set minHeight(double value) {
+    if (_minHeight == value) return;
+    _minHeight = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) {
+    return math.max(_minHeight, super.computeMinIntrinsicHeight(width));
+  }
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    return math.max(_minHeight, super.computeMaxIntrinsicHeight(width));
+  }
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) {
+    final Size childSize = child!.getDryLayout(constraints.loosen());
+    return constraints.constrain(
+      Size(
+        constraints.hasBoundedWidth ? constraints.maxWidth : childSize.width,
+        math.max(_minHeight, childSize.height),
+      ),
+    );
+  }
+
+  @override
+  void performLayout() {
+    child!.layout(constraints.loosen(), parentUsesSize: true);
+    size = constraints.constrain(
+      Size(
+        constraints.hasBoundedWidth ? constraints.maxWidth : child!.size.width,
+        math.max(_minHeight, child!.size.height),
+      ),
+    );
+    (child!.parentData! as BoxParentData).offset = Offset(
+      0,
+      (size.height - child!.size.height) / 2,
     );
   }
 }

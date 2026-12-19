@@ -57,16 +57,11 @@ class _ReactionMenuState extends ConsumerState<ReactionMenu> {
           width: widget.width,
           height: _isExpanded ? widget.expandedHeight : 44,
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(
-              alpha: _isExpanded ? 0.94 : AppMenuTokens.cardOpacity,
+            color: appGlassFill(
+              colorScheme,
+              _isExpanded ? 0.94 : AppMenuTokens.cardOpacity,
             ),
             borderRadius: BorderRadius.circular(AppMenuTokens.borderRadius),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withValues(
-                alpha: AppMenuTokens.borderOpacity,
-              ),
-              width: 1,
-            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.2),

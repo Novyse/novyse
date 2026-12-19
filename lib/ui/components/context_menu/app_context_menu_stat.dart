@@ -19,12 +19,8 @@ class AppMenuStat extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.88),
+            color: appGlassFill(colorScheme, AppGlass.menuFillOpacity),
             borderRadius: BorderRadius.circular(AppMenuTokens.borderRadius),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-              width: 1,
-            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.15),

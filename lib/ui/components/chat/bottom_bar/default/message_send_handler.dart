@@ -30,7 +30,7 @@ class MessageSendHandler {
   /// Sends a new message using the queue manager.
   Future<void> handleSendMessage() async {
     final controller = ref.read(chatTextControllerProvider(chatUUID));
-    final text = controller.text.trim();
+    final text = controller.sourceText.trim();
     final draftState = ref.read(chatDraftProvider(chatUUID));
     final files = List<dynamic>.from(draftState.files);
 
@@ -103,7 +103,11 @@ class MessageSendHandler {
         files: filesPayload,
       );
     } catch (e) {
-      AppLog.error(LogEvents.chatSend, message: 'send via queue failed', err: e);
+      AppLog.error(
+        LogEvents.chatSend,
+        message: 'send via queue failed',
+        err: e,
+      );
     } finally {
       onSendingChanged?.call(false);
     }
@@ -112,7 +116,7 @@ class MessageSendHandler {
   /// Submits an edited message as a persistent queue job.
   Future<void> handleEditMessage() async {
     final controller = ref.read(chatTextControllerProvider(chatUUID));
-    final newContent = controller.text.trim();
+    final newContent = controller.sourceText.trim();
     final draftState = ref.read(chatDraftProvider(chatUUID));
     final editingMessage = draftState.editingMessage;
     if (editingMessage == null) return;

@@ -200,12 +200,8 @@ class _SegmentedSwitchState<T> extends State<SegmentedSwitch<T>> {
                       widths.fold<double>(0, (a, b) => a + b) + insets,
                   padding: const EdgeInsets.all(_containerPadding),
                   decoration: BoxDecoration(
-                    color: scheme.surface.withValues(alpha: 0.6),
+                    color: appGlassFill(scheme),
                     borderRadius: BorderRadius.circular(_containerRadius),
-                    border: Border.all(
-                      color: scheme.outline.withValues(alpha: 0.25),
-                      width: _borderWidth,
-                    ),
                   ),
                   child: scroll,
                 ),
@@ -251,12 +247,8 @@ class _SegmentedSwitchState<T> extends State<SegmentedSwitch<T>> {
                 height: containerHeight,
                 padding: const EdgeInsets.all(_containerPadding),
                 decoration: BoxDecoration(
-                  color: scheme.surface.withValues(alpha: 0.6),
+                  color: appGlassFill(scheme),
                   borderRadius: BorderRadius.circular(_containerRadius),
-                  border: Border.all(
-                    color: scheme.outline.withValues(alpha: 0.25),
-                    width: _borderWidth,
-                  ),
                 ),
                 child: scroll,
               ),

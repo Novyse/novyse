@@ -9,6 +9,7 @@ import 'package:novyse/core/settings/settings_controller.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/middle_bar_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/recording/voice_recorder_controller.dart';
 
@@ -55,7 +56,9 @@ void main() {
   }
 
   group('Chat Shortcuts - Enter and Shift+Enter', () {
-    testWidgets('Enter sends message when chat.sendWithEnter is true', (tester) async {
+    testWidgets('Enter sends message when chat.sendWithEnter is true', (
+      tester,
+    ) async {
       final container = ProviderContainer(
         overrides: [
           settingValueProvider('chat.sendWithEnter').overrideWithValue(true),
@@ -64,7 +67,9 @@ void main() {
       addTearDown(container.dispose);
 
       var sendCalled = false;
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
+      final controller = container.read(
+        chatTextControllerProvider(testChatUUID),
+      );
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);
 
@@ -89,42 +94,47 @@ void main() {
       expect(sendCalled, isTrue);
     });
 
-    testWidgets('Shift + Enter inserts newline when chat.sendWithEnter is true', (tester) async {
-      final container = ProviderContainer(
-        overrides: [
-          settingValueProvider('chat.sendWithEnter').overrideWithValue(true),
-        ],
-      );
-      addTearDown(container.dispose);
+    testWidgets(
+      'Shift + Enter inserts newline when chat.sendWithEnter is true',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            settingValueProvider('chat.sendWithEnter').overrideWithValue(true),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      var sendCalled = false;
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
-      final focusNode = FocusNode();
-      addTearDown(focusNode.dispose);
+        var sendCalled = false;
+        final controller = container.read(
+          chatTextControllerProvider(testChatUUID),
+        );
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
 
-      await tester.pumpWidget(
-        buildTestApp(
-          container: container,
-          onSendMessage: () => sendCalled = true,
-          controller: controller,
-          focusNode: focusNode,
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          buildTestApp(
+            container: container,
+            onSendMessage: () => sendCalled = true,
+            controller: controller,
+            focusNode: focusNode,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), 'Line 1');
-      focusNode.requestFocus();
-      await tester.pump();
+        await tester.enterText(find.byType(TextField), 'Line 1');
+        focusNode.requestFocus();
+        await tester.pump();
 
-      // Press Shift + Enter
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.pump();
+        // Press Shift + Enter
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
 
-      expect(sendCalled, isFalse);
-      expect(controller.text, equals('Line 1\n'));
-    });
+        expect(sendCalled, isFalse);
+        expect(controller.text, equals('Line 1\n'));
+      },
+    );
 
     testWidgets('Ctrl + Enter is ignored by chat shortcuts', (tester) async {
       final container = ProviderContainer(
@@ -135,7 +145,9 @@ void main() {
       addTearDown(container.dispose);
 
       var sendCalled = false;
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
+      final controller = container.read(
+        chatTextControllerProvider(testChatUUID),
+      );
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);
 
@@ -162,7 +174,51 @@ void main() {
       expect(sendCalled, isFalse);
     });
 
-    testWidgets('Enter inserts newline when chat.sendWithEnter is false', (tester) async {
+    testWidgets(
+      'Enter inserts newline on mobile even if send-with-enter is on',
+      (tester) async {
+        debugOverridePlatform = AppPlatform.mobile;
+        addTearDown(() => debugOverridePlatform = null);
+
+        final container = ProviderContainer(
+          overrides: [
+            settingValueProvider('chat.sendWithEnter').overrideWithValue(true),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        var sendCalled = false;
+        final controller = container.read(
+          chatTextControllerProvider(testChatUUID),
+        );
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+
+        await tester.pumpWidget(
+          buildTestApp(
+            container: container,
+            onSendMessage: () => sendCalled = true,
+            controller: controller,
+            focusNode: focusNode,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'Line 1');
+        focusNode.requestFocus();
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+
+        expect(sendCalled, isFalse);
+        expect(controller.text, equals('Line 1\n'));
+      },
+    );
+
+    testWidgets('Enter inserts newline when chat.sendWithEnter is false', (
+      tester,
+    ) async {
       final container = ProviderContainer(
         overrides: [
           settingValueProvider('chat.sendWithEnter').overrideWithValue(false),
@@ -171,7 +227,9 @@ void main() {
       addTearDown(container.dispose);
 
       var sendCalled = false;
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
+      final controller = container.read(
+        chatTextControllerProvider(testChatUUID),
+      );
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);
 
@@ -197,144 +255,157 @@ void main() {
       expect(controller.text, equals('Line 1\n'));
     });
 
-    testWidgets('Shift + Enter inserts newline when chat.sendWithEnter is false', (tester) async {
-      final container = ProviderContainer(
-        overrides: [
-          settingValueProvider('chat.sendWithEnter').overrideWithValue(false),
-        ],
-      );
-      addTearDown(container.dispose);
+    testWidgets(
+      'Shift + Enter inserts newline when chat.sendWithEnter is false',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            settingValueProvider('chat.sendWithEnter').overrideWithValue(false),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      var sendCalled = false;
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
-      final focusNode = FocusNode();
-      addTearDown(focusNode.dispose);
+        var sendCalled = false;
+        final controller = container.read(
+          chatTextControllerProvider(testChatUUID),
+        );
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
 
-      await tester.pumpWidget(
-        buildTestApp(
-          container: container,
-          onSendMessage: () => sendCalled = true,
-          controller: controller,
-          focusNode: focusNode,
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          buildTestApp(
+            container: container,
+            onSendMessage: () => sendCalled = true,
+            controller: controller,
+            focusNode: focusNode,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), 'Line 1');
-      focusNode.requestFocus();
-      await tester.pump();
+        await tester.enterText(find.byType(TextField), 'Line 1');
+        focusNode.requestFocus();
+        await tester.pump();
 
-      // Press Shift + Enter
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.pump();
+        // Press Shift + Enter
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
 
-      expect(sendCalled, isFalse);
-      expect(controller.text, equals('Line 1\n'));
-    });
+        expect(sendCalled, isFalse);
+        expect(controller.text, equals('Line 1\n'));
+      },
+    );
   });
 
   group('Chat Shortcuts - Arrow UP (Edit vs Reply)', () {
-    testWidgets('Arrow UP with empty input initiates EDIT if last message was sent by local user', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          userStoreProvider.overrideWith(() => _FakeUserNotifier(localUUID)),
-        ],
-      );
-      addTearDown(container.dispose);
+    testWidgets(
+      'Arrow UP with empty input initiates EDIT if last message was sent by local user',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            userStoreProvider.overrideWith(() => _FakeUserNotifier(localUUID)),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      // Seed a message sent by local user
-      final msgNotifier = container.read(
-        chatMessagesProvider((chatUUID: testChatUUID, subID: testSubID)).notifier,
-      );
-      msgNotifier.onNewMessage({
-        'id': 101,
-        'chatUUID': testChatUUID,
-        'subID': testSubID,
-        'senderUUID': localUUID,
-        'content': 'My previous message',
-        'type': 'message',
-      });
+        // Seed a message sent by local user
+        final msgNotifier = container.read(
+          chatMessagesProvider((chatUUID: testChatUUID, subID: testSubID))
+              .notifier,
+        );
+        msgNotifier.onNewMessage({
+          'id': 101,
+          'chatUUID': testChatUUID,
+          'subID': testSubID,
+          'senderUUID': localUUID,
+          'content': 'My previous message',
+          'type': 'message',
+        });
 
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
-      final focusNode = FocusNode();
-      addTearDown(focusNode.dispose);
+        final controller = container.read(
+          chatTextControllerProvider(testChatUUID),
+        );
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
 
-      await tester.pumpWidget(
-        buildTestApp(
-          container: container,
-          onSendMessage: () {},
-          controller: controller,
-          focusNode: focusNode,
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          buildTestApp(
+            container: container,
+            onSendMessage: () {},
+            controller: controller,
+            focusNode: focusNode,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Focus empty input and press Arrow Up
-      focusNode.requestFocus();
-      await tester.pump();
+        // Focus empty input and press Arrow Up
+        focusNode.requestFocus();
+        await tester.pump();
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump();
 
-      final draftState = container.read(chatDraftProvider(testChatUUID));
-      expect(draftState.editingMessage, isNotNull);
-      expect(draftState.editingMessage!.id, equals(101));
-      expect(controller.text, equals('My previous message'));
-    });
+        final draftState = container.read(chatDraftProvider(testChatUUID));
+        expect(draftState.editingMessage, isNotNull);
+        expect(draftState.editingMessage!.id, equals(101));
+        expect(controller.text, equals('My previous message'));
+      },
+    );
 
-    testWidgets('Arrow UP with empty input initiates REPLY if last message was sent by other user', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          userStoreProvider.overrideWith(() => _FakeUserNotifier(localUUID)),
-        ],
-      );
-      addTearDown(container.dispose);
+    testWidgets(
+      'Arrow UP with empty input initiates REPLY if last message was sent by other user',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            userStoreProvider.overrideWith(() => _FakeUserNotifier(localUUID)),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      // Seed a message sent by remote user
-      final msgNotifier = container.read(
-        chatMessagesProvider((chatUUID: testChatUUID, subID: testSubID)).notifier,
-      );
-      msgNotifier.onNewMessage({
-        'id': 202,
-        'chatUUID': testChatUUID,
-        'subID': testSubID,
-        'senderUUID': remoteUUID,
-        'content': 'Remote friend message',
-        'type': 'message',
-      });
+        // Seed a message sent by remote user
+        final msgNotifier = container.read(
+          chatMessagesProvider((chatUUID: testChatUUID, subID: testSubID))
+              .notifier,
+        );
+        msgNotifier.onNewMessage({
+          'id': 202,
+          'chatUUID': testChatUUID,
+          'subID': testSubID,
+          'senderUUID': remoteUUID,
+          'content': 'Remote friend message',
+          'type': 'message',
+        });
 
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
-      final focusNode = FocusNode();
-      addTearDown(focusNode.dispose);
+        final controller = container.read(
+          chatTextControllerProvider(testChatUUID),
+        );
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
 
-      await tester.pumpWidget(
-        buildTestApp(
-          container: container,
-          onSendMessage: () {},
-          controller: controller,
-          focusNode: focusNode,
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          buildTestApp(
+            container: container,
+            onSendMessage: () {},
+            controller: controller,
+            focusNode: focusNode,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Focus empty input and press Arrow Up
-      focusNode.requestFocus();
-      await tester.pump();
+        // Focus empty input and press Arrow Up
+        focusNode.requestFocus();
+        await tester.pump();
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump();
 
-      final draftState = container.read(chatDraftProvider(testChatUUID));
-      expect(draftState.editingMessage, isNull);
-      expect(draftState.replyingTo, isNotEmpty);
-      expect(draftState.replyingTo.first.message.id, equals(202));
-    });
+        final draftState = container.read(chatDraftProvider(testChatUUID));
+        expect(draftState.editingMessage, isNull);
+        expect(draftState.replyingTo, isNotEmpty);
+        expect(draftState.replyingTo.first.message.id, equals(202));
+      },
+    );
 
     testWidgets('Arrow UP does nothing when text input is not empty', (
       tester,
@@ -347,7 +418,8 @@ void main() {
       addTearDown(container.dispose);
 
       final msgNotifier = container.read(
-        chatMessagesProvider((chatUUID: testChatUUID, subID: testSubID)).notifier,
+        chatMessagesProvider((chatUUID: testChatUUID, subID: testSubID))
+            .notifier,
       );
       msgNotifier.onNewMessage({
         'id': 101,
@@ -358,7 +430,9 @@ void main() {
         'type': 'message',
       });
 
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
+      final controller = container.read(
+        chatTextControllerProvider(testChatUUID),
+      );
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);
 
@@ -391,7 +465,9 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
+      final controller = container.read(
+        chatTextControllerProvider(testChatUUID),
+      );
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);
 
@@ -412,19 +488,27 @@ void main() {
         createdAt: DateTime.now(),
         content: 'Editing this',
       );
-      container.read(chatDraftProvider(testChatUUID).notifier).setEditingMessage(message);
+      container
+          .read(chatDraftProvider(testChatUUID).notifier)
+          .setEditingMessage(message);
       controller.text = 'Editing this';
 
       focusNode.requestFocus();
       await tester.pump();
 
-      expect(container.read(chatDraftProvider(testChatUUID)).editingMessage, isNotNull);
+      expect(
+        container.read(chatDraftProvider(testChatUUID)).editingMessage,
+        isNotNull,
+      );
 
       // Press Escape
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
 
-      expect(container.read(chatDraftProvider(testChatUUID)).editingMessage, isNull);
+      expect(
+        container.read(chatDraftProvider(testChatUUID)).editingMessage,
+        isNull,
+      );
       expect(controller.text, isEmpty);
     });
 
@@ -432,7 +516,9 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
+      final controller = container.read(
+        chatTextControllerProvider(testChatUUID),
+      );
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);
 
@@ -453,79 +539,92 @@ void main() {
         createdAt: DateTime.now(),
         content: 'Replying to this',
       );
-      container.read(chatDraftProvider(testChatUUID).notifier).addReply(message);
+      container
+          .read(chatDraftProvider(testChatUUID).notifier)
+          .addReply(message);
 
       focusNode.requestFocus();
       await tester.pump();
 
-      expect(container.read(chatDraftProvider(testChatUUID)).replyingTo, isNotEmpty);
+      expect(
+        container.read(chatDraftProvider(testChatUUID)).replyingTo,
+        isNotEmpty,
+      );
 
       // Press Escape
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
 
-      expect(container.read(chatDraftProvider(testChatUUID)).replyingTo, isEmpty);
+      expect(
+        container.read(chatDraftProvider(testChatUUID)).replyingTo,
+        isEmpty,
+      );
     });
 
-    testWidgets('Escape navigates away from chat route when not editing or replying', (tester) async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+    testWidgets(
+      'Escape navigates away from chat route when not editing or replying',
+      (tester) async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
 
-      final controller = container.read(chatTextControllerProvider(testChatUUID));
-      final focusNode = FocusNode();
-      addTearDown(focusNode.dispose);
+        final controller = container.read(
+          chatTextControllerProvider(testChatUUID),
+        );
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
 
-      var atChats = false;
-      final router = GoRouter(
-        initialLocation: '/chat',
-        routes: [
-          GoRoute(
-            path: '/chats',
-            builder: (context, state) {
-              atChats = true;
-              return const Scaffold(body: Text('Chats'));
-            },
-          ),
-          GoRoute(
-            path: '/chat',
-            builder: (context, state) => Scaffold(
-              body: MiddleBarBottomBar(
-                chatUUID: testChatUUID,
-                subID: testSubID,
-                textController: controller,
-                isRecording: false,
-                recorderState: const VoiceRecorderState(),
-                onSendMessage: () {},
-                onTogglePause: () {},
-                onStopAndDraft: () {},
-                focusNode: focusNode,
+        var atChats = false;
+        final router = GoRouter(
+          initialLocation: '/chat',
+          routes: [
+            GoRoute(
+              path: '/chats',
+              builder: (context, state) {
+                atChats = true;
+                return const Scaffold(body: Text('Chats'));
+              },
+            ),
+            GoRoute(
+              path: '/chat',
+              builder: (context, state) => Scaffold(
+                body: MiddleBarBottomBar(
+                  chatUUID: testChatUUID,
+                  subID: testSubID,
+                  textController: controller,
+                  isRecording: false,
+                  recorderState: const VoiceRecorderState(),
+                  onSendMessage: () {},
+                  onTogglePause: () {},
+                  onStopAndDraft: () {},
+                  focusNode: focusNode,
+                ),
               ),
             ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: localizationsDelegates,
+              supportedLocales: supportedLocales,
+              locale: const Locale('en'),
+            ),
           ),
-        ],
-      );
+        );
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp.router(
-            routerConfig: router,
-            localizationsDelegates: localizationsDelegates,
-            supportedLocales: supportedLocales,
-            locale: const Locale('en'),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        focusNode.requestFocus();
+        await tester.pump();
 
-      focusNode.requestFocus();
-      await tester.pump();
+        // Press Escape
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
 
-      // Press Escape
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-
-      expect(atChats, isTrue);
-    });
+        expect(atChats, isTrue);
+      },
+    );
   });
 }

@@ -10,10 +10,7 @@ abstract final class FloatingConsts {
   /// Horizontal gap between the floating pills in a bar row.
   static const double pillSpacing = 12.0;
 
-  /// Fill opacity for the glassy pill surface (pills are borderless;
-  /// [borderOpacity] is kept for a future restyle).
-  static const double surfaceOpacity = 0.05;
-  // static const double borderOpacity = 0.25;
+  static const double surfaceOpacity = AppGlass.fillOpacity;
 
   /// Fully-rounded icon / action pills vs. the larger central pill.
   static const double pillRadius = 50.0;
@@ -33,8 +30,7 @@ abstract final class FloatingConsts {
   ///   i.e. the Material 48px touch target.
   static const double barContentSize = 44.0;
 
-  /// Total outer pill height/width (44 content + 4 glass = 48 —
-  /// pills are borderless).
+  /// Total outer pill height/width (44 content + 4 glass = 48).
   static const double barOuterSize = 48.0;
 
   /// Icon glyph drawn inside the 44 box (same as the Material default).
@@ -168,9 +164,7 @@ abstract final class FloatingConsts {
     vertical: 8,
   );
 
-  /// Fill / border opacities of the bar glass.
-  static const double tabBarSurfaceOpacity = 0.05;
-  static const double tabBarBorderOpacity = 0.25;
+  static const double tabBarSurfaceOpacity = AppGlass.fillOpacity;
 
   /// Drop shadow under the bar.
   static const double tabBarShadowOpacity = 0.08;
@@ -270,9 +264,7 @@ class FloatingPill extends StatelessWidget {
                 )
               : null,
           decoration: BoxDecoration(
-            color: scheme.primary.withValues(
-              alpha: FloatingConsts.surfaceOpacity,
-            ),
+            color: appGlassFill(scheme, FloatingConsts.surfaceOpacity),
             borderRadius: BorderRadius.circular(radius),
           ),
           child: child,

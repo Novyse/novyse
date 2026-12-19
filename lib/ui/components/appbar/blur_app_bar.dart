@@ -49,9 +49,7 @@ class BlurAppBar extends StatelessWidget implements PreferredSizeWidget {
           return ClipRect(
             child: BackdropFilter(
               filterConfig: appBackdropBlur(),
-              child: Container(
-                color: colorScheme.surface.withValues(alpha: 0.6),
-              ),
+              child: Container(color: appGlassFill(colorScheme)),
             ),
           );
         },
