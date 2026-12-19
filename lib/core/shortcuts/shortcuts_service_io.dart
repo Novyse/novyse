@@ -37,10 +37,11 @@ abstract final class ShortcutsService {
 
     try {
       const manager = ShortcutManager.instance;
-      _listenerId = manager.addListener(_onShortcutEvent);
-
       for (final definition in ShortcutsCatalog.byKind(ShortcutKind.system)) {
         _register(definition);
+      }
+      if (_handles.isNotEmpty) {
+        _listenerId = manager.addListener(_onShortcutEvent);
       }
       _started = true;
     } catch (e) {
