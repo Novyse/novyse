@@ -19,7 +19,14 @@ final Platform _platform = switch (currentPlatform) {
 
 /// Global [NovyseAuth] singleton.
 final auth = NovyseAuth(
-  NovyseAuthOptions(branch: _branch, platform: _platform),
+  NovyseAuthOptions(
+    branch: _branch,
+    platform: _platform,
+    appVersion: config.appVersion,
+    onUpdateRequired: (minVersion) {
+      eventBus.emit(ClientUpdateRequiredEvent(minVersion: minVersion));
+    },
+  ),
 );
 
 /// Bootstrap hook — call once at app startup with the [EventBus].
