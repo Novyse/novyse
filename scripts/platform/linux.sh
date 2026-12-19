@@ -126,6 +126,8 @@ apps:
       - audio-playback
       - audio-record
       - camera
+      - pipewire
+      - password-manager-service
       - home
       - desktop
       - desktop-legacy
@@ -133,6 +135,14 @@ apps:
       - wayland
       - x11
       - opengl
+      - dot-config-autostart
+
+plugs:
+  # Host autostart entry: the app writes SNAP_REAL_HOME/.config/autostart.
+  dot-config-autostart:
+    interface: personal-files
+    write:
+      - \$HOME/.config/autostart
 
 parts:
   novyse:
@@ -140,6 +150,10 @@ parts:
     source: ${source_path}
     stage-packages:
       - libmpv2
+      - gstreamer1.0-libav
+      - gstreamer1.0-plugins-bad
+      - pulseaudio-utils
+      - ffmpeg
 EOF
 }
 
