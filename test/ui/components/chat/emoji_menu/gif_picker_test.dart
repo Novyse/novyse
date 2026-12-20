@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_grid.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_models.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_picker.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_provider.dart';
@@ -12,13 +13,13 @@ final l10n = lookupAppL10n(const Locale('en'));
 
 class _FakeGif implements GifProvider {
   _FakeGif({
+    this.items = const [],
     this.providers = const [],
     this.error = false,
     this.delay = Duration.zero,
   });
 
-  final List<GifItem> items = const [];
-  // ignore: unused_field
+  final List<GifItem> items;
   final List<String> providers;
   final bool error;
   final Duration delay;
@@ -45,10 +46,21 @@ class _FakeGif implements GifProvider {
   }
 }
 
+List<GifItem> _gifItems(int count) => [
+  for (var i = 0; i < count; i++)
+    GifItem(
+      id: 'g$i',
+      provider: 'klipy',
+      url: 'https://cdn.test/$i.gif',
+      previewUrl: 'https://cdn.test/p$i.gif',
+    ),
+];
+
 Future<({ProviderContainer container, _FakeGif gif})> _pump(
   WidgetTester tester,
   _FakeGif gif, {
   SharedPreferences? prefs,
+  void Function(GifItem)? onSelect,
 }) async {
   final resolvedPrefs = prefs ?? await _prefs();
   final container = ProviderContainer(
@@ -69,7 +81,7 @@ Future<({ProviderContainer container, _FakeGif gif})> _pump(
         home: Scaffold(
           body: SizedBox(
             height: 400,
-            child: GifPicker(onSelectGif: (_) {}),
+            child: GifPicker(onSelectGif: onSelect ?? (_) {}),
           ),
         ),
       ),
@@ -233,5 +245,72 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(gif.calls, 3);
+  });
+
+  testWidgets('renders popular gifs and reports the selection', (tester) async {
+    final picks = <GifItem>[];
+    await _pump(
+      tester,
+      _FakeGif(items: _gifItems(2)),
+      onSelect: picks.add,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text(l10n.gifPopular), findsOneWidget);
+    expect(find.byType(GifCard), findsNWidgets(2));
+
+    await tester.tap(find.byType(GifCard).first);
+    await tester.pump();
+
+    expect(picks.single.id, 'g0');
+  });
+
+  testWidgets('search results render in their own section', (tester) async {
+    await _pump(
+      tester,
+      _FakeGif(items: _gifItems(2), providers: const ['klipy']),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.enterText(find.byType(TextField), 'cats');
+    await tester.pump(GifPicker.searchDebounce);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text(l10n.gifSearchResults), findsOneWidget);
+    expect(find.byType(GifCard), findsNWidgets(2));
+    expect(find.text(l10n.gifPopular), findsNothing);
+  });
+
+  testWidgets('the all-provider chip resets the filter', (tester) async {
+    await _pump(
+      tester,
+      _FakeGif(items: _gifItems(2), providers: const ['klipy']),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.text('Klipy'));
+    await tester.pump();
+    await tester.tap(find.text(l10n.gifProviderAll));
+    await tester.pump();
+
+    expect(find.byType(GifCard), findsNWidgets(2));
+  });
+
+  testWidgets('scrolling near the bottom loads the next page', (tester) async {
+    final gif = _FakeGif(items: _gifItems(30));
+    await _pump(tester, gif);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(gif.calls, 1);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(gif.calls, greaterThanOrEqualTo(2));
   });
 }

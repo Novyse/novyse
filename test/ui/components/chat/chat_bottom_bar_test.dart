@@ -13,6 +13,7 @@ import 'package:novyse/ui/components/chat/bottom_bar/chat_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/left_button_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/middle_bar_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/right_button_bottom_bar.dart';
+import 'package:novyse/ui/components/chat/bottom_bar/no_write_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/recording/speech_indicator.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/recording/voice_recorder_controller.dart';
 import 'package:novyse/ui/components/chat/chat_drop_zone.dart';
@@ -685,6 +686,71 @@ void main() {
             .widget;
         expect(pillHeight(sidePill), moreOrLessEquals(48.0, epsilon: 0.5));
       }
+    });
+  });
+
+  group('ChatBottomBar desktop state', () {
+    Future<ChatBottomBarState> pumpBar(
+      WidgetTester tester, {
+      bool readOnly = false,
+      List<bool>? events,
+    }) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: localizationsDelegates,
+            supportedLocales: supportedLocales,
+            locale: const Locale('en'),
+            builder: (context, child) => Material(child: child!),
+            home: Scaffold(
+              body: Column(
+                children: [
+                  const Spacer(),
+                  ChatBottomBar(
+                    chatUUID: 'chat-test-1',
+                    readOnly: readOnly,
+                    onEmojiOpenChanged: events?.add,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.state<ChatBottomBarState>(find.byType(ChatBottomBar));
+    }
+
+    testWidgets('the emoji button toggles the desktop panel', (tester) async {
+      final events = <bool>[];
+      final state = await pumpBar(tester, events: events);
+      expect(state.isEmojiOpen, isFalse);
+
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is AppHugeIcon && w.icon == HugeIcons.strokeRoundedSmile,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(state.isEmojiOpen, isTrue);
+      expect(events, [true]);
+
+      await state.hideAccessoryPanel(animated: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(state.isEmojiOpen, isFalse);
+      expect(events, [true, false]);
+    });
+
+    testWidgets('read only shows the no-write bar', (tester) async {
+      await pumpBar(tester, readOnly: true);
+
+      expect(find.byType(NoWriteBottomBar), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
     });
   });
 }

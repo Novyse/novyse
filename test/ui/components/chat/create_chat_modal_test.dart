@@ -128,6 +128,27 @@ void main() {
   });
 
   group('chat type selection', () {
+    testWidgets('channel and forum map to their API values', (tester) async {
+      final l10n = await pump(tester);
+      await type(tester, l10n.createChatName, 'News');
+
+      await tester.tap(find.text(l10n.createChatChannel));
+      await tester.pump();
+      await tapCreate(tester);
+      expect(
+        gateway.http.requests.lastWhere((r) => r.path == '/chat/create').json['type'],
+        'CHANNEL',
+      );
+
+      await tester.tap(find.text(l10n.createChatForum));
+      await tester.pump();
+      await tapCreate(tester);
+      expect(
+        gateway.http.requests.lastWhere((r) => r.path == '/chat/create').json['type'],
+        'FORUM',
+      );
+    });
+
     testWidgets('selecting a type keeps the card tappable', (tester) async {
       final l10n = await pump(tester);
 

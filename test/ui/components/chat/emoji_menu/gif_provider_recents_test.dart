@@ -5,6 +5,8 @@ import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_provider.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_recents_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../helpers/fake_gateway.dart';
+
 class FakeGifProvider implements GifProvider {
   FakeGifProvider({this.items = const [], this.providers = const []});
 
@@ -78,6 +80,75 @@ void main() {
       final res = await provider.search('');
       expect(res.items, [_g1]);
       expect(res.providers, ['klipy']);
+    });
+  });
+
+  group('BackendGifProvider', () {
+    test('search parses items and providers and sends query params', () async {
+      final gateway = FakeGateway.always({
+        'items': [
+          {
+            'id': 'g1',
+            'provider': 'klipy',
+            'url': 'https://cdn.example/g1.gif',
+            'preview_url': 'https://cdn.example/p1.gif',
+            'width': '320',
+            'height': 240,
+          },
+          {'id': 'empty', 'url': ''},
+          'not-a-map',
+        ],
+        'providers': ['klipy', '', null, 'klipy', 'giphy'],
+      });
+      final provider = BackendGifProvider(gateway);
+
+      final res = await provider.search(
+        'cat',
+        limit: 12,
+        page: 2,
+        providerId: 'giphy',
+      );
+
+      expect(provider.id, 'backend');
+      expect(res.items.single.id, 'g1');
+      expect(res.items.single.previewUrl, 'https://cdn.example/p1.gif');
+      expect(res.items.single.width, 320);
+      expect(res.providers, ['klipy', 'giphy']);
+      final request = gateway.requests.single;
+      expect(request.method, 'GET');
+      expect(request.path, '/search/gif');
+      expect(request.query, {
+        'query': 'cat',
+        'limit': '12',
+        'page': '2',
+        'provider': 'giphy',
+      });
+    });
+
+    test('trending sends an empty query with default provider', () async {
+      final gateway = FakeGateway.always({
+        'items': [],
+        'providers': [],
+      });
+
+      final res = await BackendGifProvider(
+        gateway,
+      ).trending(limit: 5, page: 3);
+
+      expect(res.items, isEmpty);
+      expect(res.providers, isEmpty);
+      expect(gateway.requests.single.query, {
+        'query': '',
+        'limit': '5',
+        'page': '3',
+        'provider': 'all',
+      });
+    });
+
+    test('a failed response throws StateError', () async {
+      final provider = BackendGifProvider(FakeGateway.failure());
+
+      await expectLater(provider.search('cat'), throwsA(isA<StateError>()));
     });
   });
 
