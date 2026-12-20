@@ -424,6 +424,170 @@ void main() {
     expect(find.text('Change avatar'), findsOneWidget);
     expect(find.textContaining('Maximum allowed'), findsOneWidget);
   });
+
+  testWidgets('a failed avatar upload shows the upload error', (tester) async {
+    final l10n = lookupAppL10n(const Locale('en'));
+    final png = await _widePng(tester);
+    final image = PickedFileAsset(
+      name: 'face.png',
+      size: png.length,
+      bytes: png,
+      extension: 'png',
+    );
+
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showAvatarUploadSheet(
+                context,
+                pickImage: () async => image,
+                uploadImage: (_) async => false,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose image'));
+    await tester.pump();
+    await tester.runAsync(_flushImages);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Upload'));
+    await tester.tap(find.text('Upload'));
+    await tester.pump();
+    await tester.runAsync(_flushImages);
+    await tester.pump();
+    await tester.runAsync(_flushImages);
+    await tester.pump();
+
+    expect(find.text(l10n.settingsAvatarUploadError), findsOneWidget);
+    expect(find.text('Change avatar'), findsOneWidget);
+  });
+
+  testWidgets('invalid avatar bytes show the crop error', (tester) async {
+    final l10n = lookupAppL10n(const Locale('en'));
+    final broken = PickedFileAsset(
+      name: 'broken.png',
+      size: 5,
+      bytes: Uint8List.fromList([1, 2, 3, 4, 5]),
+      extension: 'png',
+    );
+
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showAvatarUploadSheet(
+                context,
+                pickImage: () async => broken,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose image'));
+    await tester.pump();
+    await tester.runAsync(_flushImages);
+    await tester.pump();
+
+    expect(find.text(l10n.settingsAvatarCropError), findsOneWidget);
+  });
+
+  testWidgets('a failed avatar removal shows the remove error', (tester) async {
+    final l10n = lookupAppL10n(const Locale('en'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localUserProvider.overrideWithValue(
+            const UserModel(
+              uuid: 'u1',
+              name: 'Ada',
+              profilePictureUUID: 'pic-1',
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: localizationsDelegates,
+          supportedLocales: supportedLocales,
+          locale: const Locale('en'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showAvatarUploadSheet(
+                  context,
+                  removeImage: () async => false,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove avatar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.settingsAvatarRemoveError), findsOneWidget);
+    expect(find.text('Change avatar'), findsOneWidget);
+  });
+
+  testWidgets('a failed banner removal shows the remove error', (tester) async {
+    final l10n = lookupAppL10n(const Locale('en'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localUserProvider.overrideWithValue(
+            const UserModel(
+              uuid: 'u1',
+              name: 'Ada',
+              bannerPictureUUID: 'banner-1',
+            ),
+          ),
+          profilePictureUriProvider('banner-1')
+              .overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: localizationsDelegates,
+          supportedLocales: supportedLocales,
+          locale: const Locale('en'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showBannerUploadSheet(
+                  context,
+                  removeImage: () async => false,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove banner'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.settingsBannerRemoveError), findsOneWidget);
+    expect(find.text('Change banner'), findsOneWidget);
+  });
 }
 
 /// A 4×2 animated GIF: two frames with different colors and durations.

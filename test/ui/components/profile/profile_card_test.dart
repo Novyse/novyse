@@ -194,6 +194,110 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a local banner URI is loaded as a file image', (tester) async {
+    await _pump(
+      tester,
+      const ProfileCard(),
+      localUser: _user(bannerPictureUUID: 'banner-file'),
+      overrides: [
+        profilePictureUriProvider('banner-file').overrideWith(
+          (ref) async => 'file:///tmp/novyse-missing-banner.png',
+        ),
+      ],
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is FileImage,
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a network card picture renders a network image', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const ProfileCard(),
+      localUser: _user(cardPictureUUID: 'gif-net'),
+      overrides: [
+        profilePictureUriProvider('gif-net').overrideWith(
+          (ref) async => 'https://cdn.test/card.png',
+        ),
+      ],
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is NetworkImage,
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a local card picture renders a file image', (tester) async {
+    await _pump(
+      tester,
+      const ProfileCard(),
+      localUser: _user(cardPictureUUID: 'gif-file'),
+      overrides: [
+        profilePictureUriProvider('gif-file').overrideWith(
+          (ref) async => 'file:///tmp/novyse-missing-card.png',
+        ),
+      ],
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is FileImage,
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a card picture with no URI renders nothing', (tester) async {
+    await _pump(
+      tester,
+      const ProfileCard(),
+      localUser: _user(cardPictureUUID: 'gif-none'),
+      overrides: [
+        profilePictureUriProvider('gif-none').overrideWith((ref) async => null),
+      ],
+    );
+
+    expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('a mouse click does not toggle the gif dim', (tester) async {
+    await _pump(
+      tester,
+      const ProfileCard(),
+      localUser: _user(cardPictureUUID: 'gif-1'),
+    );
+
+    final card = find.byType(ProfileCard);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    await mouse.moveTo(tester.getCenter(card));
+    await tester.pump();
+    await mouse.down(tester.getCenter(card));
+    await mouse.up();
+    await tester.pump();
+    await mouse.moveTo(const Offset(1, 1));
+    await tester.pumpAndSettle();
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+
+    final opacities = tester
+        .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+        .map((w) => w.opacity);
+    expect(opacities, isNot(contains(0.3)));
+  });
+
   testWidgets('empty gradients fall back to the surface colour', (
     tester,
   ) async {

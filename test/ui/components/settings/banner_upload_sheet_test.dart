@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/services/api/modules/user_module.dart';
+import 'package:novyse/core/services/profile_picture_service.dart';
 import 'package:novyse/core/storage/file/file.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
@@ -207,5 +209,69 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BannerUploadSheet), findsNothing);
+  });
+
+  testWidgets('a current banner renders its network image and gradient', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localUserProvider.overrideWithValue(
+            const UserModel(
+              uuid: 'u1',
+              name: 'Ada',
+              bannerPictureUUID: 'banner-1',
+              bannerColor: ProfileGradient(
+                angle: 45,
+                stops: [
+                  ProfileGradientStop(color: '#FF0000', position: 0),
+                  ProfileGradientStop(color: '#0000FF', position: 100),
+                ],
+              ),
+            ),
+          ),
+          profilePictureUriProvider('banner-1').overrideWith(
+            (ref) async => 'https://cdn.test/banner.png',
+          ),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: Locale('en'),
+          home: Scaffold(
+            body: SingleChildScrollView(child: BannerUploadSheet()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text(l10n.settingsBannerRemoveAction), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed upload error can be dismissed', (tester) async {
+    await _pump(
+      tester,
+      BannerUploadSheet(
+        pickImage: () async => _asset('banner.png', _png),
+        uploadImage: (_) async => false,
+      ),
+    );
+
+    await tester.tap(_button(l10n.settingsBannerChooseImage));
+    await _decode(tester);
+    await _selectCrop(tester);
+    await _tapUpload(tester);
+    expect(find.text(l10n.settingsBannerUploadError), findsOneWidget);
+
+    final status = tester.widget<StatusMessage>(find.byType(StatusMessage));
+    status.onClose!.call();
+    await tester.pump();
+
+    expect(find.text(l10n.settingsBannerUploadError), findsNothing);
   });
 }
