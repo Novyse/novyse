@@ -412,4 +412,81 @@ void main() {
       expect(rect.height, greaterThanOrEqualTo(1));
     });
   });
+
+  group('crop drags on the other corners', () {
+    const bounds = Size(100, 100);
+
+    test('north east and south west resize from their corners', () {
+      final ne = applyCropDrag(
+        crop: const Rect.fromLTWH(50, 40, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.northEast,
+        delta: const Offset(10, -10),
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(ne, const Rect.fromLTWH(50, 30, 50, 40));
+
+      final sw = applyCropDrag(
+        crop: const Rect.fromLTWH(50, 40, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.southWest,
+        delta: const Offset(-10, 10),
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(sw, const Rect.fromLTWH(40, 40, 50, 40));
+    });
+
+    test('move shifts the crop inside the bounds', () {
+      final moved = applyCropDrag(
+        crop: const Rect.fromLTWH(60, 70, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.move,
+        delta: const Offset(100, 100),
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(moved, const Rect.fromLTWH(60, 70, 40, 30));
+
+      final free = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.move,
+        delta: const Offset(10, 10),
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(free, const Rect.fromLTWH(20, 20, 40, 30));
+    });
+
+    test('locked ratios clamp to max width and max height', () {
+      final wide = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.southEast,
+        delta: const Offset(0, 40),
+        aspectRatio: 2,
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(wide.width, closeTo(wide.height * 2, 0.001));
+      expect(wide.right, lessThanOrEqualTo(100));
+      expect(wide.bottom, lessThanOrEqualTo(100));
+
+      final tall = applyCropDrag(
+        crop: const Rect.fromLTWH(10, 10, 40, 30),
+        bounds: bounds,
+        handle: ImageCropHandle.southEast,
+        delta: const Offset(0, 100),
+        aspectRatio: 0.2,
+        minWidth: 5,
+        minHeight: 5,
+      );
+      expect(tall.width / tall.height, closeTo(0.2, 0.001));
+      expect(tall.top, greaterThanOrEqualTo(0));
+      expect(tall.bottom, lessThanOrEqualTo(100));
+      expect(tall.right, lessThanOrEqualTo(100));
+    });
+  });
 }
