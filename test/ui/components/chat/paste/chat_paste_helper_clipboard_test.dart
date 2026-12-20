@@ -62,6 +62,7 @@ class _FakeItem extends ClipboardDataReader {
     this.fileName,
     this.throwOnRead = false,
     this.fileError,
+    this.errorFormats = const {},
   }) : files = files ?? const {};
 
   final Map<FileFormat, Uint8List> files;
@@ -71,6 +72,7 @@ class _FakeItem extends ClipboardDataReader {
   final String? fileName;
   final bool throwOnRead;
   final Object? fileError;
+  final Set<DataFormat> errorFormats;
 
   @override
   List<DataFormat> getFormats(List<DataFormat> allFormats) => [
@@ -88,6 +90,12 @@ class _FakeItem extends ClipboardDataReader {
     AsyncValueChanged<T?> onValue, {
     ValueChanged<Object>? onError,
   }) {
+    if (errorFormats.contains(format)) {
+      Future<void>.microtask(() async {
+        onError?.call('read failed');
+      });
+      return _FakeProgress();
+    }
     final value = values[format];
     if (value == null) return null;
     Future<void>.microtask(() async {
@@ -260,6 +268,27 @@ void main() {
       );
 
       expect(media!['mimeType'], 'image/webp');
+    });
+
+    test('a failing file uri read is ignored', () async {
+      final media = await ChatPasteHelper.extractMediaFromDataReader(
+        _FakeItem(
+          values: {Formats.fileUri: Uri.file('/tmp/unused')},
+          errorFormats: {Formats.fileUri},
+        ),
+      );
+
+      expect(media, isNull);
+    });
+
+    test('a generic file without a suggested name gets a timestamped one', () async {
+      final media = await ChatPasteHelper.extractMediaFromDataReader(
+        _FakeItem(genericBytes: Uint8List.fromList([1, 2, 3])),
+      );
+
+      expect(media, isNotNull);
+      expect(media!['name'], startsWith('file_'));
+      expect(media['type'], 'FILE');
     });
 
     test('an empty image falls through to the other formats', () async {
@@ -458,6 +487,32 @@ void main() {
     test('returns null when the clipboard holds no text', () async {
       final text = await ChatPasteHelper.extractTextFromReader(
         ClipboardReader([_FakeItem()]),
+      );
+
+      expect(text, isNull);
+    });
+
+    test('a failing plain text read is ignored', () async {
+      final text = await ChatPasteHelper.extractTextFromReader(
+        ClipboardReader([
+          _FakeItem(
+            values: {Formats.plainText: 'ignored'},
+            errorFormats: {Formats.plainText},
+          ),
+        ]),
+      );
+
+      expect(text, isNull);
+    });
+
+    test('a failing html text read is ignored', () async {
+      final text = await ChatPasteHelper.extractTextFromReader(
+        ClipboardReader([
+          _FakeItem(
+            values: {Formats.htmlText: '<b>ignored</b>'},
+            errorFormats: {Formats.htmlText},
+          ),
+        ]),
       );
 
       expect(text, isNull);

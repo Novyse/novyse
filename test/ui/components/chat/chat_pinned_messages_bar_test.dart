@@ -34,6 +34,243 @@ void main() {
   group('ChatPinnedMessagesBar Widget Tests', () {
     const chatUUID = 'chat-test-123';
 
+    testWidgets('next cycles pins, growth and shrink update the index', (
+      tester,
+    ) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(chatListProvider.notifier);
+      notifier.state = const ChatListState(
+        chats: [
+          ChatModel(
+            uuid: chatUUID,
+            name: 'Test Chat',
+            pinnedMessages: [
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 101},
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 102},
+            ],
+          ),
+        ],
+      );
+      container
+          .read(chatMessagesProvider((chatUUID: chatUUID, subID: 0)).notifier)
+          .state = MessageListState(
+        messages: [
+          for (final id in [101, 102])
+            MessageModel(
+              id: id,
+              chatUUID: chatUUID,
+              subID: 0,
+              userUUID: 'user-1',
+              content: 'Pin $id',
+              createdAt: DateTime(2026, 1, 1),
+              pinned: true,
+            ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        buildTestWidget(chatUUID: chatUUID, container: container),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2 / 2'), findsOneWidget);
+
+      final nextButton = find.byWidgetPredicate(
+        (w) =>
+            w is IconButton &&
+            w.icon is AppHugeIcon &&
+            (w.icon as AppHugeIcon).icon ==
+                HugeIcons.strokeRoundedArrowRight02,
+      );
+      await tester.tap(nextButton);
+      await tester.pump();
+      expect(find.text('1 / 2'), findsOneWidget);
+
+      // Growing the list jumps to the newest pin.
+      notifier.state = const ChatListState(
+        chats: [
+          ChatModel(
+            uuid: chatUUID,
+            name: 'Test Chat',
+            pinnedMessages: [
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 101},
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 102},
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 103},
+            ],
+          ),
+        ],
+      );
+      await tester.pump();
+      expect(find.text('3 / 3'), findsOneWidget);
+
+      // Shrinking clamps the current index.
+      notifier.state = const ChatListState(
+        chats: [
+          ChatModel(
+            uuid: chatUUID,
+            name: 'Test Chat',
+            pinnedMessages: [
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 101},
+            ],
+          ),
+        ],
+      );
+      await tester.pump();
+      expect(find.text('Pinned message'), findsOneWidget);
+      expect(find.text('1 / 1'), findsNothing);
+    });
+
+    testWidgets('a forum filters pins by the selected sub', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(chatListProvider.notifier).state = const ChatListState(
+        chats: [
+          ChatModel(
+            uuid: chatUUID,
+            name: 'Forum',
+            type: 'FORUM',
+            pinnedMessages: [
+              {'chatUUID': chatUUID, 'subID': 1, 'messageID': 101},
+              {'chatUUID': chatUUID, 'subID': 2, 'messageID': 102},
+            ],
+          ),
+        ],
+      );
+      container
+          .read(chatMessagesProvider((chatUUID: chatUUID, subID: 1)).notifier)
+          .state = MessageListState(
+        messages: [
+          MessageModel(
+            id: 101,
+            chatUUID: chatUUID,
+            subID: 1,
+            userUUID: 'user-1',
+            content: 'Sub one pin',
+            createdAt: DateTime(2026, 1, 1),
+            pinned: true,
+          ),
+        ],
+      );
+      container
+          .read(activeChatProvider.notifier)
+          .setSelectedSub(1);
+
+      await tester.pumpWidget(
+        buildTestWidget(chatUUID: chatUUID, container: container),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sub one pin'), findsOneWidget);
+    });
+
+    testWidgets('a pin outside memory shows the placeholder and is fetched', (
+      tester,
+    ) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(chatListProvider.notifier).state = const ChatListState(
+        chats: [
+          ChatModel(
+            uuid: chatUUID,
+            name: 'Test Chat',
+            pinnedMessages: [
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 999},
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        buildTestWidget(chatUUID: chatUUID, container: container),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('...'), findsOneWidget);
+    });
+
+    testWidgets('an empty pinned message uses the fallback label', (
+      tester,
+    ) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(chatListProvider.notifier).state = const ChatListState(
+        chats: [
+          ChatModel(
+            uuid: chatUUID,
+            name: 'Test Chat',
+            pinnedMessages: [
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 101},
+            ],
+          ),
+        ],
+      );
+      container
+          .read(chatMessagesProvider((chatUUID: chatUUID, subID: 0)).notifier)
+          .state = MessageListState(
+        messages: [
+          MessageModel(
+            id: 101,
+            chatUUID: chatUUID,
+            subID: 0,
+            userUUID: 'user-1',
+            content: '',
+            createdAt: DateTime(2026, 1, 1),
+            pinned: true,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        buildTestWidget(chatUUID: chatUUID, container: container),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pinned message'), findsNWidgets(2));
+    });
+
+    testWidgets('changing the chat resets the bar state', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(chatListProvider.notifier).state = const ChatListState(
+        chats: [
+          ChatModel(
+            uuid: chatUUID,
+            name: 'Test Chat',
+            pinnedMessages: [
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 101},
+            ],
+          ),
+        ],
+      );
+      container
+          .read(chatMessagesProvider((chatUUID: chatUUID, subID: 0)).notifier)
+          .state = MessageListState(
+        messages: [
+          MessageModel(
+            id: 101,
+            chatUUID: chatUUID,
+            subID: 0,
+            userUUID: 'user-1',
+            content: 'First chat pin',
+            createdAt: DateTime(2026, 1, 1),
+            pinned: true,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        buildTestWidget(chatUUID: chatUUID, container: container),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('First chat pin'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildTestWidget(chatUUID: 'another-chat', container: container),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('First chat pin'), findsNothing);
+    });
+
     testWidgets('renders SizedBox.shrink when no pinned messages exist', (
       tester,
     ) async {

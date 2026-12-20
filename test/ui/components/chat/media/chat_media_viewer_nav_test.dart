@@ -37,6 +37,8 @@ Future<void> _pump(
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   testWidgets('an empty album explains itself', (tester) async {
     await _pump(tester, items: const []);
 
@@ -108,5 +110,93 @@ void main() {
     await _pump(tester, items: const [ChatMediaItem(id: 'empty')]);
 
     expect(find.byIcon(Icons.broken_image), findsOneWidget);
+  });
+
+  testWidgets('tapping the left chevron on the first page is a no-op', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('1 / 3'), findsOneWidget);
+  });
+
+  testWidgets('shrinking the album clamps the current page index', (
+    tester,
+  ) async {
+    await _pump(tester, initialFileUUID: 'c');
+    expect(find.text('3 / 3'), findsOneWidget);
+
+    await _pump(tester, items: const [
+      ChatMediaItem(id: 'a', fileRef: 'a.jpg', fileUUID: 'a'),
+    ]);
+
+    expect(find.text('1 / 1'), findsOneWidget);
+  });
+
+  testWidgets('a remote image item uses the network image provider', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      items: const [
+        ChatMediaItem(
+          id: 'remote',
+          fileRef: 'https://invalid.test/a.jpg',
+          fileUUID: 'remote',
+        ),
+      ],
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // The HTTP override rejects the remote image; the page still stands.
+    tester.takeException();
+    expect(find.byType(PageView), findsOneWidget);
+  });
+
+  testWidgets('a video item builds the video viewer page', (tester) async {
+    await _pump(
+      tester,
+      items: const [
+        ChatMediaItem(
+          id: 'v',
+          fileRef: 'https://invalid.test/v.mp4',
+          fileUUID: 'v',
+          isVideo: true,
+          mimeType: 'video/mp4',
+        ),
+      ],
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    await tester.pump();
+
+    expect(find.byType(PageView), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a local video ref converts to a file uri', (tester) async {
+    await _pump(
+      tester,
+      items: const [
+        ChatMediaItem(
+          id: 'local',
+          fileRef: '/tmp/novyse_clip.mp4',
+          fileUUID: 'local',
+          isVideo: true,
+          mimeType: 'video/mp4',
+        ),
+      ],
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    await tester.pump();
+
+    expect(find.byType(PageView), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

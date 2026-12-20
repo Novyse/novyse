@@ -15,6 +15,9 @@ class _FakeRecordPlatform extends RecordPlatform {
   bool permission = true;
   bool throwOnPermission = false;
   bool throwOnStart = false;
+  bool throwOnPause = false;
+  bool throwOnResume = false;
+  bool throwOnStop = false;
   String? stoppedPath;
   double currentDb = -10;
   int amplitudeReads = 0;
@@ -41,13 +44,21 @@ class _FakeRecordPlatform extends RecordPlatform {
   ) async => const Stream<Uint8List>.empty();
 
   @override
-  Future<String?> stop(String recorderId) async => stoppedPath;
+  Future<String?> stop(String recorderId) async {
+    if (throwOnStop) throw StateError('stop failed');
+    return stoppedPath;
+  }
 
   @override
-  Future<void> pause(String recorderId) async => paused.add(recorderId);
+  Future<void> pause(String recorderId) async {
+    if (throwOnPause) throw StateError('pause failed');
+    paused.add(recorderId);
+  }
 
   @override
-  Future<void> resume(String recorderId) async {}
+  Future<void> resume(String recorderId) async {
+    if (throwOnResume) throw StateError('resume failed');
+  }
 
   @override
   Future<bool> isRecording(String recorderId) async => false;
@@ -303,6 +314,54 @@ void main() {
       expect(await notifier.startRecording(), isFalse);
       expect(
         container.read(voiceRecorderProvider('chat-broken')).isRecording,
+        isFalse,
+      );
+    });
+
+    test('a failing pause is swallowed and keeps recording', () async {
+      final container = watch('chat-pause-error');
+      final notifier = container.read(
+        voiceRecorderProvider('chat-pause-error').notifier,
+      );
+
+      await notifier.startRecording();
+      platform.throwOnPause = true;
+      await notifier.pauseRecording();
+
+      final state = container.read(voiceRecorderProvider('chat-pause-error'));
+      expect(state.isRecording, isTrue);
+      expect(state.isPaused, isFalse);
+      await notifier.cancelRecording();
+    });
+
+    test('a failing resume is swallowed and keeps the pause', () async {
+      final container = watch('chat-resume-error');
+      final notifier = container.read(
+        voiceRecorderProvider('chat-resume-error').notifier,
+      );
+
+      await notifier.startRecording();
+      await notifier.pauseRecording();
+      platform.throwOnResume = true;
+      await notifier.resumeRecording();
+
+      final state = container.read(voiceRecorderProvider('chat-resume-error'));
+      expect(state.isPaused, isTrue);
+      await notifier.cancelRecording();
+    });
+
+    test('a failing stop during cancel is swallowed', () async {
+      final container = watch('chat-cancel-error');
+      final notifier = container.read(
+        voiceRecorderProvider('chat-cancel-error').notifier,
+      );
+
+      await notifier.startRecording();
+      platform.throwOnStop = true;
+      await notifier.cancelRecording();
+
+      expect(
+        container.read(voiceRecorderProvider('chat-cancel-error')).isRecording,
         isFalse,
       );
     });

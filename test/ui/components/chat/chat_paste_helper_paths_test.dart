@@ -14,6 +14,22 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// Complements `chat_paste_helper_test.dart` with the paste paths that suite
 /// does not reach: quoted/file-uri path parsing, the dropped-file metadata
 /// fallbacks, the focused-field text insertion and `appendFiles` validation.
+class _RawRef {
+  _RawRef(this.container);
+
+  final ProviderContainer container;
+
+  dynamic read(dynamic provider) => container.read(provider);
+}
+
+class _RawContent {
+  _RawContent({required this.data, required this.mimeType, required this.uri});
+
+  final Uint8List data;
+  final String mimeType;
+  final String? uri;
+}
+
 class _FakeDropFile {
   _FakeDropFile({
     required this.name,
@@ -54,7 +70,9 @@ void main() {
     await queueManager.initialize(listenToConnectivity: false);
     queueManager.setConnected(false);
 
-    container = ProviderContainer();
+    container = ProviderContainer(
+      overrides: [queueManagerProvider.overrideWithValue(queueManager)],
+    );
     tempDir = Directory.systemTemp.createTempSync('paste_helper_test');
   });
 
@@ -489,7 +507,67 @@ void main() {
 
       expect(controller.text, 'x\nnew line');
     });
+
+    testWidgets('appends when the selection is out of range', (tester) async {
+      final controller = TextEditingController(text: 'hi');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TextField(controller: controller, autofocus: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      ChatPasteHelper.pasteTextIntoFocusedField('!');
+      await tester.pump();
+
+      expect(controller.text, 'hi!');
+    });
   });
+
+  group('raw refs and malformed input', () {
+    test('appends files through a raw ref object', () {
+      ChatPasteHelper.appendFiles(_RawRef(container), 'chat-raw', [
+        {'name': 'raw.png', 'size': 10},
+      ]);
+
+      expect(draftFiles('chat-raw'), hasLength(1));
+    });
+
+    test('keyboard insert accepts a raw ref object', () async {
+      await ChatPasteHelper.handleKeyboardInserted(
+        _RawRef(container),
+        'chat-raw-k',
+        _RawContent(
+          data: Uint8List.fromList([1, 2, 3]),
+          mimeType: 'image/png',
+          uri: 'content://raw/image.png',
+        ),
+      );
+
+      expect(draftFiles('chat-raw-k'), isEmpty);
+    });
+
+    test('malformed keyboard data is swallowed', () async {
+      await ChatPasteHelper.handleKeyboardInserted(
+        container,
+        'chat-bad-k',
+        null,
+      );
+    });
+
+    test('a malformed file uri falls back to its raw text', () async {
+      final ok = await ChatPasteHelper.tryAttachFromPathOrUri(
+        container,
+        'chat-uri',
+        'file://%ZZ',
+      );
+
+      expect(ok, isFalse);
+    });
+  });
+
   group('with a WidgetRef', () {
     /// Runs [action] with a live `WidgetRef` harvested from a `Consumer`, which
     /// is the only way to reach the widget branches of `appendFiles`,

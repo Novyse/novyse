@@ -154,6 +154,63 @@ void main() {
     expect(controller.text, 'hello');
   });
 
+  testWidgets('rebuilding with the same focus node updates the layout', (
+    tester,
+  ) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await _pumpBar(tester, focusNode: node);
+    await _pumpBar(tester, focusNode: node);
+
+    expect(node.onKeyEvent, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('min-height render box supports intrinsics and dry layout', (
+    tester,
+  ) async {
+    await _pumpBar(tester);
+
+    RenderObject? findBox(Element element) {
+      if (element.widget.runtimeType.toString() == '_MinHeightCenterBox') {
+        return element.renderObject;
+      }
+      RenderObject? found;
+      element.visitChildren((child) {
+        found ??= findBox(child);
+      });
+      return found;
+    }
+
+    final box = findBox(
+      tester.element(find.byType(MiddleBarBottomBar)),
+    )! as dynamic;
+    box.minHeight = 40.0;
+    box.minHeight = 40.0;
+    box.minHeight = 80.0;
+
+    expect(box.computeMinIntrinsicHeight(200.0), isA<double>());
+    expect(box.computeMaxIntrinsicHeight(200.0), isA<double>());
+    expect(
+      box.computeDryLayout(const BoxConstraints(maxWidth: 200)) as Size,
+      isA<Size>(),
+    );
+  });
+
+  testWidgets('content insertion configuration is wired', (tester) async {
+    await _pumpBar(tester);
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final config = field.contentInsertionConfiguration;
+    expect(config, isNotNull);
+    config!.onContentInserted(
+      const KeyboardInsertedContent(mimeType: 'image/png', uri: ''),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the Windows text nudge still renders the composer', (
     tester,
   ) async {

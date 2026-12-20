@@ -3,13 +3,16 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:keyboard_controller/keyboard_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/queue/queue_manager.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
+import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/files_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/chat_bottom_bar.dart';
+import 'package:novyse/ui/components/chat/bottom_bar/chat_ime_panel.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/left_button_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/middle_bar_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/right_button_bottom_bar.dart';
@@ -17,9 +20,11 @@ import 'package:novyse/ui/components/chat/bottom_bar/no_write_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/recording/speech_indicator.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/recording/voice_recorder_controller.dart';
 import 'package:novyse/ui/components/chat/chat_drop_zone.dart';
+import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_recents_store.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:novyse/ui/components/waveform/waveform_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
@@ -751,6 +756,99 @@ void main() {
 
       expect(find.byType(NoWriteBottomBar), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('tapping the overlay scrim closes the desktop panel', (
+      tester,
+    ) async {
+      final events = <bool>[];
+      final state = await pumpBar(tester, events: events);
+
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is AppHugeIcon && w.icon == HugeIcons.strokeRoundedSmile,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(state.isEmojiOpen, isTrue);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(state.isEmojiOpen, isFalse);
+      expect(events, [true, false]);
+    });
+
+    testWidgets('pressing the keyboard icon closes the panel and refocuses', (
+      tester,
+    ) async {
+      final events = <bool>[];
+      final state = await pumpBar(tester, events: events);
+
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is AppHugeIcon && w.icon == HugeIcons.strokeRoundedSmile,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is AppHugeIcon && w.icon == HugeIcons.strokeRoundedKeyboard,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(state.isEmojiOpen, isFalse);
+      expect(events, [true, false]);
+    });
+
+    testWidgets('mobile hosts the IME panel and hides its accessory panel', (
+      tester,
+    ) async {
+      debugOverridePlatform = AppPlatform.mobile;
+      addTearDown(() => debugOverridePlatform = null);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(container.dispose);
+      final events = <bool>[];
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: localizationsDelegates,
+            supportedLocales: supportedLocales,
+            locale: const Locale('en'),
+            builder: (context, child) => KeyboardScope(
+              child: Material(child: child!),
+            ),
+            home: Scaffold(
+              body: ChatBottomBar(
+                chatUUID: 'chat-test-1',
+                onEmojiOpenChanged: events.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final state = tester.state<ChatBottomBarState>(
+        find.byType(ChatBottomBar),
+      );
+
+      expect(find.byType(ChatImePanel), findsOneWidget);
+
+      await state.hideAccessoryPanel(animated: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(state.isEmojiOpen, isFalse);
     });
   });
 }

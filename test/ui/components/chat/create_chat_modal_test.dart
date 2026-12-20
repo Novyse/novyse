@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/auth/validator.dart';
 import 'package:novyse/core/chat/chat_service.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/chat/create_chat_modal.dart';
 import 'package:novyse/ui/components/onboarding/onboarding_text_field.dart';
@@ -380,4 +382,176 @@ void main() {
       expect(find.byType(AppButton), findsOneWidget);
     });
   });
+
+  group('creation flow', () {
+    testWidgets('a public chat with a free handle is sent', (tester) async {
+      final l10n = await pump(tester, checkData: {'available': true});
+      await type(tester, l10n.createChatName, 'Public Squad');
+      await setPrivacy(tester, CreateChatPrivacy.public);
+      await type(tester, l10n.createChatHandle, 'freesquad');
+
+      await tapCreate(tester);
+
+      final create = gateway.http.requests.where(
+        (r) => r.path == '/chat/create',
+      );
+      expect(create, hasLength(1));
+      expect(create.single.json['handle'], 'freesquad');
+      expect(find.text(l10n.createChatError), findsOneWidget);
+    });
+
+    testWidgets('switching back to group selects the group card', (
+      tester,
+    ) async {
+      final l10n = await pump(tester);
+      await tester.tap(find.text(l10n.createChatChannel));
+      await tester.pump();
+      await tester.tap(find.text(l10n.createChatGroup));
+      await tester.pump();
+
+      expect(find.text(l10n.createChatGroup), findsOneWidget);
+    });
+
+    testWidgets('closing the error message clears both fields', (
+      tester,
+    ) async {
+      final l10n = await pump(tester);
+      await tapCreate(tester);
+      expect(find.text(l10n.requiredField), findsOneWidget);
+
+      final status = tester.widget<StatusMessage>(
+        find.byType(StatusMessage),
+      );
+      status.onClose!.call();
+      await tester.pump();
+
+      expect(find.text(l10n.requiredField), findsNothing);
+      expect(find.byType(StatusMessage), findsNothing);
+    });
+
+    testWidgets('a transport failure while creating reports the error', (
+      tester,
+    ) async {
+      final l10n = await pump(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            chatServiceProvider.overrideWithValue(
+              ChatService(FakeGateway.offline()),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SingleChildScrollView(child: CreateChatModal()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await type(tester, l10n.createChatName, 'Offline Squad');
+      await tapCreate(tester);
+
+      expect(find.text(l10n.createChatError), findsOneWidget);
+    });
+
+    testWidgets('a successful create closes the sheet and opens the chat', (
+      tester,
+    ) async {
+      final gateway = FakeGateway(
+        FakeHttp.replying((options) {
+          if (options.path == '/check/handle') {
+            return envelope(success: true, data: true);
+          }
+          return envelope(
+            data: {
+              'success': true,
+              'chat': {
+                'uuid': 'new-1',
+                'name': 'Created Squad',
+                'type': 'GROUP',
+                'members': [],
+              },
+              'users': [],
+            },
+          );
+        }),
+      );
+      final active = _RecordingActiveChat();
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Scaffold(
+              body: Builder(
+                builder: (ctx) => TextButton(
+                  onPressed: () => showCreateChatModal<void>(ctx),
+                  child: const Text('open-create'),
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/chats/:chatUUID/:subID',
+            builder: (context, state) => Scaffold(
+              body: Text(
+                'chat ${state.pathParameters['chatUUID']} '
+                '${state.pathParameters['subID']}',
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            chatServiceProvider.overrideWithValue(ChatService(gateway)),
+            activeChatProvider.overrideWith(() => active),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = lookupAppL10n(const Locale('en'));
+
+      await tester.tap(find.text('open-create'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CreateChatModal), findsOneWidget);
+
+      await tester.enterText(
+        find.ancestor(
+          of: find.text(l10n.createChatName),
+          matching: find.byType(OnboardingTextField),
+        ),
+        'Created Squad',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.text(l10n.createChatAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.createChatAction));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(active.calls, contains('new-1/0'));
+      expect(find.text('chat new-1 0'), findsOneWidget);
+    });
+  });
+}
+
+class _RecordingActiveChat extends ActiveChatNotifier {
+  final List<String> calls = [];
+
+  @override
+  void setSelectedChatUUID(String? uuid, {int? subOverride}) {
+    calls.add('$uuid/$subOverride');
+  }
 }

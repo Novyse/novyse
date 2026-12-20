@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,5 +86,83 @@ void main() {
     expect(remaining, hasLength(1));
     expect((remaining.single as Map)['name'], 'b.txt');
     expect(find.byType(DraftFileChip), findsOneWidget);
+  });
+
+  testWidgets('wheel scrolling moves the horizontal file list', (tester) async {
+    tester.view.physicalSize = const Size(500, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await _pump(
+      tester,
+      files: List.generate(10, (i) => _file('doc_$i.txt')),
+    );
+
+    final listener = find
+        .descendant(
+          of: find.byType(FilesBar),
+          matching: find.byWidgetPredicate(
+            (w) => w is Listener && w.onPointerSignal != null,
+          ),
+        )
+        .first;
+    final center = tester.getCenter(listener);
+
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: center, scrollDelta: Offset.zero),
+    );
+    await tester.pump();
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: center, scrollDelta: const Offset(0, 120)),
+    );
+    await tester.pump();
+
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(FilesBar),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(scrollable.position.pixels, greaterThan(0));
+  });
+
+  testWidgets('wheel scrolling is a no-op when files fit', (tester) async {
+    await _pump(tester, files: [_file('only.txt')]);
+
+    final listener = find
+        .descendant(
+          of: find.byType(FilesBar),
+          matching: find.byWidgetPredicate(
+            (w) => w is Listener && w.onPointerSignal != null,
+          ),
+        )
+        .first;
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(listener),
+        scrollDelta: const Offset(0, 120),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('marks invalid draft files from the draft state', (tester) async {
+    final container = await _pump(
+      tester,
+      files: [_file('bad.txt')],
+    );
+    container
+        .read(chatDraftProvider('chat-1').notifier)
+        .setInvalidFiles([
+          {'index': 0, 'error': 'tooLarge'},
+        ]);
+    await tester.pump();
+
+    final chips = tester.widgetList<DraftFileChip>(
+      find.byType(DraftFileChip),
+    );
+    expect(chips.single.isInvalid, isTrue);
   });
 }

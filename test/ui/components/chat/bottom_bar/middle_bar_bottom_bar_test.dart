@@ -12,6 +12,7 @@ import 'package:novyse/core/l10n/app_localizations_en.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/ui/components/chat/bottom_bar/context_menu.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/default/middle_bar_bottom_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/recording/voice_recorder_controller.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
@@ -134,6 +135,46 @@ Future<void> _loadSegoeUi() async {
 }
 
 void main() {
+  testWidgets('pasting text uses the clipboard through the context menu', (
+    tester,
+  ) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.getData') {
+          return {'text': 'pasted'};
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    final harness = await pumpBar(tester);
+    await tester.enterText(find.byType(TextField), 'hello');
+    final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
+    expect(clipboard?.text, 'pasted');
+    await tester.longPress(find.byType(TextField));
+    await tester.pumpAndSettle();
+
+    harness.controller.selection = const TextSelection(
+      baseOffset: -1,
+      extentOffset: -1,
+    );
+    final menu = tester.widget<ChatContextMenu>(find.byType(ChatContextMenu));
+    await tester.runAsync(() async {
+      menu.onPaste!();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+
+    expect(harness.controller.text, 'hellopasted');
+  });
+
   testWidgets('renders the composer with its hint and emoji button', (
     tester,
   ) async {

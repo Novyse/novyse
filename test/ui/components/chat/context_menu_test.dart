@@ -215,6 +215,39 @@ void main() {
     expect(find.text('${l10n.formatting} ▸'), findsNothing);
   });
 
+  testWidgets('submitting the link dialog wraps the selection', (
+    tester,
+  ) async {
+    final controller = _controller('hello');
+    await _openMenu(tester, controller);
+    await _select(tester, controller, 0, 5);
+
+    await tester.tap(find.text(l10n.formatLink));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, ' https://a.b ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(controller.text, '[hello](https://a.b)');
+  });
+
+  testWidgets('the paste button invokes the onPaste callback', (tester) async {
+    var pasted = 0;
+    final controller = _controller('hello');
+    await _openMenu(tester, controller, onPaste: () => pasted++);
+    await _select(tester, controller, 0, 5);
+
+    final pasteLabel = MaterialLocalizations.of(
+      tester.element(find.byType(TextField)),
+    ).pasteButtonLabel;
+    final paste = find.text(pasteLabel);
+    expect(paste, findsWidgets);
+    await tester.tap(paste.first);
+    await tester.pumpAndSettle();
+
+    expect(pasted, 1);
+  });
+
   testWidgets('copies through the default toolbar actions', (tester) async {
     final calls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
