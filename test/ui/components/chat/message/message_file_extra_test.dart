@@ -80,4 +80,18 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('tapping a remote attachment swallows launch failures', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(fileRef: 'https://invalid.test/report.pdf'),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byType(MessageFileAttachment));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
 }

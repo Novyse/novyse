@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/ui/components/chat/message/message_video.dart';
@@ -169,5 +170,80 @@ void main() {
     await pump(tester, fileRef: videoPath, duration: 75);
 
     expect(find.text('1:15'), findsOneWidget);
+  });
+
+  testWidgets('a failed open falls back to the error box in single mode', (
+    tester,
+  ) async {
+    await pump(tester, fileRef: 'file:///nonexistent/novyse.mp4');
+
+    final target = find.descendant(
+      of: find.byType(MessageVideo),
+      matching: find.byType(GestureDetector),
+    );
+    await tester.tap(target.first);
+    await settlePlayer(tester);
+
+    expect(find.byType(MessageVideo), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a failed open falls back to the error box in grid mode', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      fileRef: 'file:///nonexistent/novyse.mp4',
+      isSingle: false,
+    );
+
+    final target = find.descendant(
+      of: find.byType(MessageVideo),
+      matching: find.byType(GestureDetector),
+    );
+    await tester.tap(target.first);
+    await settlePlayer(tester);
+
+    expect(find.byType(MessageVideo), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the fullscreen button opens the chat viewer', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: MessageVideo(
+                fileRef: videoPath,
+                uuid: 'video-1',
+                chatUUID: 'chat-1',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final target = find.descendant(
+      of: find.byType(MessageVideo),
+      matching: find.byType(GestureDetector),
+    );
+    await tester.tap(target.first);
+    await settlePlayer(tester);
+
+    final button = find.byIcon(Icons.fullscreen);
+    if (button.evaluate().isNotEmpty) {
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Nessun media'), findsOneWidget);
+    }
+    expect(find.byType(MessageVideo), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

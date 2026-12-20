@@ -8,6 +8,7 @@ import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/ui/components/chat/message/message_audio.dart';
 import 'package:novyse/ui/components/chat/message/message_base.dart';
 import 'package:novyse/ui/components/chat/message/message_file.dart';
+import 'package:novyse/ui/components/chat/message/message_gif.dart';
 import 'package:novyse/ui/components/chat/message/message_image.dart';
 import 'package:novyse/ui/components/chat/message/message_reply.dart';
 import 'package:novyse/ui/components/chat/message/message_timestamp.dart';
@@ -322,6 +323,116 @@ void main() {
       await _pump(tester, MessageBase(message: _message(content: 'hi')));
 
       expect(find.byType(ReactionPill), findsNothing);
+    });
+
+    testWidgets('tapping a reaction pill toggles it without throwing', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        MessageBase(
+          message: _message(
+            content: 'hi',
+            reactions: [
+              {'emoji': '👍', 'userUUIDs': ['me']},
+            ],
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(ReactionPill));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('MessageBase content paths', () {
+    testWidgets('renders GIF urls as gif attachments', (tester) async {
+      await _pump(
+        tester,
+        MessageBase(
+          message: _message(
+            content: 'look https://media.giphy.com/media/abc/giphy.gif',
+          ),
+        ),
+      );
+
+      expect(find.byType(MessageGif), findsOneWidget);
+    });
+
+    testWidgets('resolves a joined user name for system messages', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        MessageBase(
+          message: MessageModel(
+            id: 9,
+            chatUUID: 'chat-1',
+            userUUID: 'u',
+            createdAt: DateTime(2024),
+            type: 'system',
+            systemAction: 'USER_JOINED',
+            content: 'u2',
+          ),
+          getUser: (uuid) => UserModel(uuid: uuid, name: 'Ada'),
+        ),
+      );
+
+      expect(find.textContaining('Ada'), findsOneWidget);
+      expect(find.textContaining('joined'), findsOneWidget);
+    });
+
+    testWidgets('wires taps, long presses and the context menu', (
+      tester,
+    ) async {
+      var tapped = 0;
+      var longPressed = 0;
+      Offset? menuPosition;
+
+      await _pump(
+        tester,
+        MessageBase(
+          message: _message(content: 'tap me'),
+          onTap: () => tapped++,
+          onLongPress: () => longPressed++,
+          onOpenContextMenu: (position, selectedText) {
+            menuPosition = position;
+          },
+        ),
+      );
+
+      final ink = tester.widget<InkWell>(
+        find
+            .descendant(
+              of: find.byType(MessageBase),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
+
+      ink.onTapDown!(
+        TapDownDetails(globalPosition: const Offset(10, 12)),
+      );
+      ink.onTap!();
+      await tester.pump();
+      expect(tapped, 1);
+
+      ink.onTapDown!(
+        TapDownDetails(globalPosition: const Offset(14, 18)),
+      );
+      ink.onLongPress!();
+      await tester.pump();
+      expect(longPressed, 1);
+
+      ink.onSecondaryTapDown!(
+        TapDownDetails(globalPosition: const Offset(21, 22)),
+      );
+      ink.onSecondaryTap!();
+      await tester.pump();
+      expect(menuPosition, const Offset(21, 22));
     });
   });
 

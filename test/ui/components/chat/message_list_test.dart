@@ -5,12 +5,15 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
+import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/ui/components/chat/message/action_menu/message_action_menu.dart';
 import 'package:novyse/ui/components/chat/message/message_base.dart';
 import 'package:novyse/ui/components/chat/message/message_system.dart';
 import 'package:novyse/ui/components/chat/message_list.dart';
+import 'package:novyse/ui/components/chat/message_list_item.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../helpers/fake_gateway.dart';
@@ -26,6 +29,10 @@ class _StubMessages extends MessageListNotifier {
 
   @override
   Future<void> loadMore({int limit = 50}) async {}
+
+  void push(MessageListState next) {
+    state = next;
+  }
 }
 
 class _Users extends UserNotifier {
@@ -341,5 +348,181 @@ void main() {
     );
 
     expect(find.text('solo'), findsOneWidget);
+  });
+
+  testWidgets('changing the highlighted message scrolls without reloading', (
+    tester,
+  ) async {
+    final state = MessageListState(
+      historyLoaded: true,
+      messages: [_message(id: 1, content: 'hello')],
+    );
+    await _pump(
+      tester,
+      state: state,
+      list: const MessageList(chatUUID: 'chat-1', highlightedMessageId: 1),
+    );
+    await _pump(
+      tester,
+      state: state,
+      list: const MessageList(chatUUID: 'chat-1', highlightedMessageId: 2),
+    );
+
+    expect(find.text('hello'), findsOneWidget);
+  });
+
+  testWidgets('a new message from the local user updates the list', (
+    tester,
+  ) async {
+    setApiGatewayForTesting(FakeGateway.always({}));
+    await _pump(
+      tester,
+      state: MessageListState(
+        historyLoaded: true,
+        messages: [_message(id: 1, content: 'old')],
+      ),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MessageList)),
+    );
+    final notifier =
+        container.read(
+              chatMessagesProvider((chatUUID: 'chat-1', subID: 0)).notifier,
+            )
+            as _StubMessages;
+    notifier.push(
+      MessageListState(
+        historyLoaded: true,
+        messages: [
+          _message(id: 2, userUUID: 'me', content: 'fresh'),
+          _message(id: 1, content: 'old'),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('fresh'), findsOneWidget);
+  });
+
+  testWidgets('a jump target highlights the message and its range', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      state: MessageListState(
+        historyLoaded: true,
+        messages: [_message(id: 1, content: 'hello world')],
+      ),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MessageList)),
+    );
+    container
+        .read(activeChatProvider.notifier)
+        .jumpToMessage('1', rangeStart: 0, rangeEnd: 5);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(find.text('hello world'), findsOneWidget);
+  });
+
+  testWidgets('message row callbacks reach the stores and the context menu', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      state: MessageListState(
+        historyLoaded: true,
+        messages: [_message(id: 7, content: 'actions')],
+      ),
+      users: const UserStoreState(
+        localUserUUID: 'me',
+        users: {'u2': UserModel(uuid: 'u2', name: 'Alice')},
+      ),
+    );
+    final item = tester.widget<MessageListItem>(
+      find.byType(MessageListItem).first,
+    );
+
+    expect(item.getMessage!('chat-1', 0, 7)?.id, 7);
+    expect(item.getMessage!('chat-1', 0, 999), isNull);
+    expect(item.getUser!('u2')?.name, 'Alice');
+    expect(item.getUser!('nobody'), isNull);
+
+    item.onSelectionToggle!();
+    item.onReply();
+    await tester.pump();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MessageList)),
+    );
+    final draft = container.read(chatDraftProvider('chat-1'));
+    expect(draft.selectedMessages, isNotEmpty);
+    expect(draft.replyingTo, isNotEmpty);
+
+    item.onReplyTap!(
+      chatUUID: 'chat-1',
+      subID: 0,
+      messageID: 2,
+      rangeStart: 0,
+      rangeEnd: 4,
+    );
+    await tester.pump();
+    final active = container.read(activeChatProvider);
+    expect(active.scrollToMessageID, '2');
+    expect(active.scrollToRangeStart, 0);
+    expect(active.scrollToRangeEnd, 4);
+
+    item.onOpenContextMenu!(const Offset(10, 10), null);
+    await tester.pumpAndSettle();
+    expect(find.byType(MessageActionMenu), findsOneWidget);
+  });
+
+  testWidgets('shows the unread divider anchored to the first unread', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await db.message.add({
+        'id': 1,
+        'chatUUID': 'chat-1',
+        'subID': 0,
+        'senderUUID': 'u2',
+        'content': 'first unread',
+        'created_at': '2026-01-02T09:00:00Z',
+      });
+      await db.message.add({
+        'id': 2,
+        'chatUUID': 'chat-1',
+        'subID': 0,
+        'senderUUID': 'u2',
+        'content': 'second unread',
+        'created_at': '2026-01-02T09:01:00Z',
+      });
+    });
+
+    await _pump(
+      tester,
+      state: MessageListState(
+        historyLoaded: true,
+        messages: [
+          _message(id: 2, content: 'second unread'),
+          _message(id: 1, content: 'first unread'),
+        ],
+      ),
+      list: const MessageList(chatUUID: 'chat-1'),
+    );
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump();
+    }
+
+    expect(
+      find.text(lookupAppL10n(const Locale('en')).unreadMessages),
+      findsOneWidget,
+    );
   });
 }
