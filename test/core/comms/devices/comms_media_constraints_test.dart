@@ -118,5 +118,55 @@ void main() {
       );
       expect(sp.encoding!.maxBitrate, 3000 * 1000);
     });
+
+    test('4k bitrate and tight resolution clamps cover the upper branches', () {
+      expect(
+        CommsMediaConstraints.bitrateFor(CommsMediaConstraints.video4k, 30),
+        16000 * 1000,
+      );
+      expect(
+        CommsMediaConstraints.clampQualityToResolution(
+          CommsMediaConstraints.video2k,
+          1280,
+          720,
+        ),
+        CommsMediaConstraints.video720p,
+      );
+      expect(
+        CommsMediaConstraints.clampQualityToResolution(
+          CommsMediaConstraints.video4k,
+          1920,
+          1080,
+        ),
+        CommsMediaConstraints.video1080p,
+      );
+    });
+
+    test('camera and share publish options cover simulcast and custom rows', () {
+      final top = CommsMediaConstraints.resolveVideoParams(
+        CommsMediaConstraints.video1080p,
+        CommsMediaConstraints.fps60,
+      );
+      final encodings = CommsMediaConstraints.cameraSimulcastEncodingsFor(
+        top.encoding!,
+        qualityId: CommsMediaConstraints.video1080p,
+      );
+      expect(encodings, hasLength(3));
+      expect(encodings.last, same(top.encoding));
+
+      final camera = CommsMediaConstraints.cameraPublishFrom(const {
+        CommsMediaConstraints.videoQualityKey: '720p',
+        CommsMediaConstraints.videoFramerateKey: '30',
+      });
+      expect(camera.simulcast, isTrue);
+      expect(camera.videoSimulcastLayers, hasLength(2));
+
+      final share = CommsMediaConstraints.sharePublishFrom(const {
+        CommsMediaConstraints.shareModeKey: 'smooth',
+      });
+      expect(share.simulcast, isFalse);
+      expect(share.videoCodec, 'h264');
+      expect(share.screenShareEncoding, isNotNull);
+    });
   });
 }
