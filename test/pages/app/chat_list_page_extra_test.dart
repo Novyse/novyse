@@ -4,15 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/chat/chat_search_service.dart';
+import 'package:novyse/core/chat/chat_service.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/pages/app/chat_list_page.dart';
 import 'package:novyse/ui/components/chat/chat_list/chat_list_view.dart';
 import 'package:novyse/ui/components/chat/chat_list/chat_search_results.dart';
+import 'package:novyse/ui/components/chat/create_chat_modal.dart';
 import 'package:novyse/ui/components/chat/join_or_create_chat_modal.dart';
 import 'package:novyse/ui/components/floating/floating_style.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../helpers/fake_gateway.dart';
+import '../../helpers/fake_http.dart';
 
 class _Chats extends ChatListNotifier {
   static ChatListState seed = const ChatListState();
@@ -52,6 +60,16 @@ class _Users extends UserNotifier {
   UserStoreState build() => state0;
 }
 
+class _SearchService extends ChatSearchService {
+  _SearchService(this.result) : super(FakeGateway.always(null));
+
+  final Future<List<ChatModel>> Function() result;
+
+  @override
+  Future<List<ChatModel>> searchAll(String query, AppLocalizations l10n) =>
+      result();
+}
+
 ChatModel _chat(
   String uuid,
   String name, {
@@ -71,6 +89,7 @@ ChatModel _chat(
 Future<(ProviderContainer, GoRouter)> _pump(
   WidgetTester tester, {
   required ChatListState state,
+  List<Override> overrides = const [],
 }) async {
   _Chats.seed = state;
   _Chats.calls.clear();
@@ -81,6 +100,7 @@ Future<(ProviderContainer, GoRouter)> _pump(
       userStoreProvider.overrideWith(
         () => _Users(const UserStoreState(localUserUUID: 'me')),
       ),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
@@ -280,6 +300,192 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(ChatListPage), findsOneWidget);
+  });
+
+  testWidgets('joining a remote chat refreshes the search and opens it', (
+    tester,
+  ) async {
+    final gateway = FakeGateway(
+      FakeHttp.replying(
+        (options) => envelope(
+          success: true,
+          data: {
+            'chat': {
+              'uuid': 'remote-1',
+              'name': 'Remote',
+              'type': 'GROUP',
+              'handle': 'remote',
+            },
+            'users': <dynamic>[],
+          },
+        ),
+      ),
+    );
+    await _pump(
+      tester,
+      state: ChatListState(chats: [_chat('c1', 'Alpha team')]),
+      overrides: [chatServiceProvider.overrideWithValue(ChatService(gateway))],
+    );
+
+    await _openSearch(tester);
+    await tester.enterText(find.byType(TextField), 'alpha');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+
+    final results = tester.widget<ChatSearchResults>(
+      find.byType(ChatSearchResults),
+    );
+    results.onOpenChat(
+      const ChatModel(
+        uuid: 'remote-1',
+        name: 'Remote',
+        type: 'GROUP',
+        handle: 'remote',
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final l10n = lookupAppL10n(const Locale('en'));
+    final action = find.text(l10n.joinCreateJoinGroup).last;
+    await tester.ensureVisible(action);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(action);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('chat remote-1'), findsOneWidget);
+    expect(gateway.http.requests.single.path, '/chat/join');
+  });
+
+  testWidgets('a narrow layout pushes the chat route', (tester) async {
+    tester.view.physicalSize = const Size(500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(tester, state: ChatListState(chats: [_chat('c1', 'Alpha')]));
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('chat c1'), findsOneWidget);
+  });
+
+  testWidgets('opening the active chat reuses its selected sub', (tester) async {
+    final (container, _) = await _pump(
+      tester,
+      state: ChatListState(chats: [_chat('c1', 'Alpha')]),
+    );
+    container
+        .read(activeChatProvider.notifier)
+        .setSelectedChatUUID('c1', subOverride: 0);
+    await tester.pump();
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('chat c1'), findsOneWidget);
+  });
+
+  testWidgets('a local search result opens the local chat', (tester) async {
+    await _pump(
+      tester,
+      state: ChatListState(chats: [_chat('c1', 'Alpha team')]),
+    );
+
+    await _openSearch(tester);
+    await tester.enterText(find.byType(TextField), 'alpha');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.tap(find.text('Alpha team').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('chat c1'), findsOneWidget);
+  });
+
+  testWidgets('the new chat menu entry opens the create modal', (tester) async {
+    await _pump(tester, state: ChatListState(chats: [_chat('c1', 'Alpha')]));
+    final l10n = lookupAppL10n(const Locale('en'));
+
+    await tester.tap(find.byTooltip(l10n.more));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.newChat));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(CreateChatModal), findsOneWidget);
+  });
+
+  testWidgets('remote search results are shown after the query settles', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      await AppDatabase.instance.initialize(inMemory: true);
+      await AppDatabase.instance.message.add({
+        'id': 1,
+        'chatUUID': 'c1',
+        'subID': 0,
+        'senderUUID': 'u2',
+        'content': 'alpha message',
+        'created_at': '2026-01-02T09:00:00Z',
+      });
+    });
+    addTearDown(() async {
+      if (AppDatabase.instance.isOpen) await AppDatabase.instance.close();
+    });
+
+    await _pump(
+      tester,
+      state: ChatListState(chats: [_chat('c1', 'Alpha team')]),
+      overrides: [
+        chatSearchServiceProvider.overrideWithValue(
+          _SearchService(
+            () async => const [
+              ChatModel(uuid: 'r1', name: 'Remote team', type: 'GROUP'),
+            ],
+          ),
+        ),
+      ],
+    );
+    await _openSearch(tester);
+    await tester.enterText(find.byType(TextField), 'alpha');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 80)),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Remote team'), findsOneWidget);
+  });
+
+  testWidgets('a failing remote search keeps the local results', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      state: ChatListState(chats: [_chat('c1', 'Alpha team')]),
+      overrides: [
+        chatSearchServiceProvider.overrideWithValue(
+          _SearchService(() async => throw Exception('offline')),
+        ),
+      ],
+    );
+    await _openSearch(tester);
+    await tester.enterText(find.byType(TextField), 'alpha');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+
+    expect(find.byType(ChatSearchResults), findsOneWidget);
+    expect(find.text('Alpha team'), findsWidgets);
   });
 
   testWidgets('a remote chat asks to join or create', (tester) async {

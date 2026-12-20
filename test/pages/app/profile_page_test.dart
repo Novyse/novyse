@@ -3,12 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
+import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/pages/app/profile_page.dart';
+import 'package:novyse/pages/app/settings/settings_catalog_page.dart';
 import 'package:novyse/ui/components/avatar/avatar.dart';
 import 'package:novyse/ui/components/badge/badges.dart';
 import 'package:novyse/ui/components/badge/user_badge.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
+
+import '../../helpers/fake_gateway.dart';
+import '../../helpers/fake_http.dart';
 
 void main() {
   testWidgets('ProfilePage renders user details and opens QR modal', (
@@ -98,5 +103,69 @@ void main() {
       lessThan(tester.getTopLeft(find.text('01/01/2000')).dy),
     );
     expect(tester.widget<Avatar>(find.byType(Avatar)).seedKey, 'user-123');
+  });
+
+  testWidgets('tapping edit profile opens the profile settings group', (
+    tester,
+  ) async {
+    const mockUser = UserModel(uuid: 'user-123', name: 'Mario');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [localUserProvider.overrideWithValue(mockUser)],
+        child: const MaterialApp(
+          localizationsDelegates: localizationsDelegates,
+          supportedLocales: [Locale('en')],
+          home: ProfilePage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsGroupPage), findsOneWidget);
+  });
+
+  testWidgets('reloads the local profile from the API by handle', (
+    tester,
+  ) async {
+    final gateway = FakeGateway(
+      FakeHttp.replying(
+        (options) => envelope(
+          success: true,
+          data: {'name': 'Fresh', 'surname': 'Profile'},
+        ),
+      ),
+    );
+    setApiGatewayForTesting(gateway);
+    addTearDown(() => setApiGatewayForTesting(null));
+
+    const mockUser = UserModel(
+      uuid: 'user-123',
+      name: 'Mario',
+      handle: 'mariorossi',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [localUserProvider.overrideWithValue(mockUser)],
+        child: const MaterialApp(
+          localizationsDelegates: localizationsDelegates,
+          supportedLocales: [Locale('en')],
+          home: ProfilePage(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      gateway.http.requests.any((r) => r.path.contains('/user/profile/handle')),
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

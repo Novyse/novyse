@@ -87,4 +87,32 @@ void main() {
     expect(find.text(en.settingsPasswordRequired), findsNothing);
     expect(find.text(en.settingsPasswordsDoNotMatch), findsOneWidget);
   });
+
+  testWidgets('revealing the confirmation field toggles its eye button', (
+    tester,
+  ) async {
+    await pumpPassword(tester);
+
+    await tester.tap(find.byTooltip(en.showPassword).last);
+    await tester.pump();
+
+    final second = tester.widgetList<TextField>(find.byType(TextField)).last;
+    expect(second.obscureText, isFalse);
+    expect(find.byTooltip(en.hidePassword), findsOneWidget);
+  });
+
+  testWidgets('a matching confirmation submits and reports failure', (
+    tester,
+  ) async {
+    await pumpPassword(tester);
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'correct horse');
+    await tester.enterText(fields.at(1), 'correct horse');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.takeException(), isNull);
+  });
 }

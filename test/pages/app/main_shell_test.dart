@@ -164,4 +164,40 @@ void main() {
 
     expect(tester.getSize(find.byType(HomeTabBarView)).width, closeTo(400, 1));
   });
+
+  testWidgets('HomeShell.isWide follows the master-detail breakpoint', (
+    tester,
+  ) async {
+    await _pumpApp(tester, size: const Size(1400, 900));
+    final context = tester.element(find.byType(HomeShell));
+    expect(HomeShell.isWide(context), isTrue);
+
+    await _pumpApp(tester, size: const Size(420, 900));
+    final narrow = tester.element(find.byType(HomeShell));
+    expect(HomeShell.isWide(narrow), isFalse);
+  });
+
+  testWidgets('swiping to the next tab syncs the route', (tester) async {
+    final router = await _pumpApp(tester);
+
+    await tester.drag(find.byType(HomeTabBarView), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+
+    expect(_path(router), '/settings');
+  });
+
+  testWidgets('a deep link to settings selects the settings tab', (
+    tester,
+  ) async {
+    final router = await _pumpApp(tester);
+
+    router.go('/settings');
+    await tester.pumpAndSettle();
+
+    final controller = HomeTabControllerScope.maybeOf(
+      tester.element(find.byType(HomeTabBarView)),
+    );
+    expect(controller?.index, 1);
+    expect(_path(router), '/settings');
+  });
 }

@@ -294,6 +294,22 @@ void main() {
     expect(_Chats.calls, contains('pin:c1,c2'));
   });
 
+  testWidgets('tapping a selected chat removes it from the selection', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      state: ChatListState(chats: [_chat('c1', 'Alpha')]),
+    );
+
+    await tester.longPress(find.text('Alpha'));
+    await tester.pump();
+    await tester.tap(find.text('Alpha'));
+    await tester.pump();
+
+    expect(find.byTooltip('Pin'), findsNothing);
+  });
+
   testWidgets('a second long press adds another chat to the selection', (
     tester,
   ) async {

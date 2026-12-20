@@ -87,4 +87,15 @@ void main() {
 
     expect(find.text('welcome'), findsOneWidget);
   });
+
+  testWidgets('the mode toggle navigates to the signup page', (tester) async {
+    await pumpLogin(tester);
+
+    final toggle = find.text(en.noAccountRegister);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(find.text('signup'), findsOneWidget);
+  });
 }
