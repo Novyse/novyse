@@ -259,8 +259,9 @@ class _MessageBaseState extends ConsumerState<MessageBase> {
       }
     }
 
-    // Render standalone videos (when not part of multi-media grid)
-    if (videos.isNotEmpty && (images.isEmpty || (images.length > 1))) {
+    // Render standalone videos only when there are no images to group them
+    // with; with images, videos are already part of the media grid.
+    if (videos.isNotEmpty && images.isEmpty) {
       for (final video in videos) {
         widgets.add(
           Padding(
@@ -279,24 +280,6 @@ class _MessageBaseState extends ConsumerState<MessageBase> {
           ),
         );
       }
-    } else if (videos.length == 1 && images.isEmpty) {
-      final video = videos.first;
-      widgets.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: MessageVideo(
-            fileRef: video.playableUri ?? video.ref,
-            uuid: video.uuid,
-            size: video.size,
-            width: video.width,
-            height: video.height,
-            duration: video.duration,
-            isSingle: true,
-            isPending: message.isPending,
-            chatUUID: message.chatUUID,
-          ),
-        ),
-      );
     }
 
     // Render audio files (no extra padding - audio component handles its own)
@@ -363,42 +346,10 @@ class _MessageBaseState extends ConsumerState<MessageBase> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // First row: up to 2 items
-        Row(
-          children: allMedia.take(2).map((media) {
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(1),
-                child: media.isImage
-                    ? MessageImage(
-                        fileRef: media.playableUri ?? media.ref,
-                        uuid: media.uuid,
-                        size: media.size,
-                        width: media.width,
-                        height: media.height,
-                        isSingle: false,
-                        isPending: message.isPending,
-                        chatUUID: message.chatUUID,
-                      )
-                    : MessageVideo(
-                        fileRef: media.playableUri ?? media.ref,
-                        uuid: media.uuid,
-                        size: media.size,
-                        width: media.width,
-                        height: media.height,
-                        duration: media.duration,
-                        isSingle: false,
-                        isPending: message.isPending,
-                        chatUUID: message.chatUUID,
-                      ),
-              ),
-            );
-          }).toList(),
-        ),
-        // Second row: remaining items (up to 2 more)
-        if (allMedia.length > 2)
+        // One row every two items, so every media file stays visible.
+        for (var start = 0; start < allMedia.length; start += 2)
           Row(
-            children: allMedia.skip(2).take(2).map((media) {
+            children: allMedia.skip(start).take(2).map((media) {
               return Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(1),
