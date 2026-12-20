@@ -6,6 +6,7 @@ import 'package:novyse/ui/components/chat/message/message_gif.dart';
 import 'package:novyse/ui/components/chat/message/message_reply.dart';
 import 'package:novyse/ui/components/chat/message/message_system.dart';
 import 'package:novyse/ui/components/chat/message/message_timestamp.dart';
+import 'package:photo_view/photo_view.dart';
 
 final l10n = lookupAppL10n(const Locale('en'));
 
@@ -236,6 +237,21 @@ void main() {
 
       expect(find.byType(ClipRRect), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('tapping a gif opens the zoom viewer', (tester) async {
+      await tester.pumpWidget(
+        _app(const MessageGif(url: 'https://invalid.test/x.gif')),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byType(ClipRRect));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(PhotoView), findsOneWidget);
+      expect(find.byType(AppBar), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
     });
   });

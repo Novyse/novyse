@@ -208,6 +208,79 @@ void main() {
 
       expect(formatted['content'], '');
     });
+
+    test('formats single and multiple files for every category', () {
+      final cases = <(String, String, String, String, String)>[
+        (
+          'video/mp4',
+          'clip.mp4',
+          '📹',
+          l10n.msgFormatVideoSingular,
+          l10n.msgFormatVideoPlural,
+        ),
+        (
+          'audio/aac',
+          'novyse_vocal_1.m4a',
+          '🎤',
+          l10n.msgFormatVoiceSingular,
+          l10n.msgFormatVoicePlural,
+        ),
+        (
+          'application/pdf',
+          'doc.pdf',
+          '📄',
+          l10n.msgFormatDocumentSingular,
+          l10n.msgFormatDocumentPlural,
+        ),
+        (
+          'application/json',
+          'data.json',
+          '💻',
+          l10n.msgFormatCodeSingular,
+          l10n.msgFormatCodePlural,
+        ),
+        (
+          'application/zip',
+          'bundle.zip',
+          '🗄️',
+          l10n.msgFormatArchiveSingular,
+          l10n.msgFormatArchivePlural,
+        ),
+        (
+          'application/octet-stream',
+          'blob.bin',
+          '📎',
+          l10n.msgFormatFileSingular,
+          l10n.msgFormatFilePlural,
+        ),
+      ];
+
+      for (final (mime, name, emoji, singular, plural) in cases) {
+        final file = {'mimeType': mime, 'name': name};
+        expect(
+          formatMessage(
+            {
+              'type': 'message',
+              'content': '',
+              'files': [file],
+            },
+            l10n: l10n,
+          )['content'],
+          '$emoji $singular',
+        );
+        expect(
+          formatMessage(
+            {
+              'type': 'message',
+              'content': '',
+              'files': [file, file],
+            },
+            l10n: l10n,
+          )['content'],
+          '2 $emoji $plural',
+        );
+      }
+    });
   });
 
   group('formatActivity', () {
@@ -291,6 +364,49 @@ void main() {
         l10n.msgFormatTypingOne(l10n.user),
       );
     });
+
+    test('formats two and many participants for every action', () {
+      final users = ['Alice', 'Bob', 'Cara'];
+      Map<String, dynamic>? getUser(String uuid) => {'name': uuid};
+      String format(String action, int count) => formatActivity(
+        [
+          for (var i = 0; i < count; i++)
+            {'userUUID': users[i], 'action': action},
+        ],
+        l10n: l10n,
+        getUser: getUser,
+      );
+
+      expect(
+        format('RECORDING_VOICE', 2),
+        l10n.msgFormatRecordingVoiceTwo('Alice', 'Bob'),
+      );
+      expect(
+        format('RECORDING_VOICE', 3),
+        l10n.msgFormatRecordingVoiceOther('Alice', 'Bob', 1),
+      );
+      expect(
+        format('RECORDING_VIDEO', 2),
+        l10n.msgFormatRecordingVideoTwo('Alice', 'Bob'),
+      );
+      expect(
+        format('RECORDING_VIDEO', 3),
+        l10n.msgFormatRecordingVideoOther('Alice', 'Bob', 1),
+      );
+      expect(
+        format('UPLOADING_FILE', 2),
+        l10n.msgFormatUploadingFileTwo('Alice', 'Bob'),
+      );
+      expect(
+        format('UPLOADING_FILE', 3),
+        l10n.msgFormatUploadingFileOther('Alice', 'Bob', 1),
+      );
+      expect(format('OTHER', 2), l10n.msgFormatActiveTwo('Alice', 'Bob'));
+      expect(
+        format('OTHER', 3),
+        l10n.msgFormatActiveOther('Alice', 'Bob', 1),
+      );
+    });
   });
 
   group('dates', () {
@@ -344,6 +460,12 @@ void main() {
       );
       expect(older, contains(','));
       expect(older, contains(':'));
+
+      final weekday = formatMessageDateTime(
+        now.subtract(const Duration(days: 3)),
+        l10n: l10n,
+      );
+      expect(weekday, matches(RegExp(r'^[A-Za-z]+ \d\d:\d\d$')));
     });
 
     test('parses ISO strings and epoch millis', () {
