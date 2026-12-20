@@ -1,12 +1,25 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/app_localizations_en.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/storage/file/draft_file_preview.dart';
+import 'package:novyse/core/storage/file/file_storage.dart';
+import 'package:novyse/ui/components/chat/media/chat_media_viewer.dart';
 
 final en = AppLocalizationsEn();
+
+Future<void> _settleIo(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+  });
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 250));
+}
 
 void main() {
   group('draftFileId', () {
@@ -278,6 +291,152 @@ void main() {
       await tester.pump();
 
       expect(find.text(en.previewFileUnavailable), findsOneWidget);
+    });
+  });
+
+  group('openDraftFileWithSystem failures', () {
+    testWidgets('warns when opening a local file fails', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => openDraftFileWithSystem(
+                  context,
+                  file: {
+                    'name': 'doc.pdf',
+                    'size': 10,
+                    'uri': 'file:///tmp/novyse_doc.pdf',
+                  },
+                  chatUUID: 'chat-1',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await _settleIo(tester);
+
+      expect(find.text(en.previewFileUnavailable), findsOneWidget);
+    });
+
+    testWidgets('warns when opening a remote file fails', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => openDraftFileWithSystem(
+                  context,
+                  file: {
+                    'name': 'doc.pdf',
+                    'size': 10,
+                    'uri': 'https://example.com/doc.pdf',
+                  },
+                  chatUUID: 'chat-1',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await _settleIo(tester);
+
+      expect(find.text(en.previewFileUnavailable), findsOneWidget);
+    });
+  });
+
+  group('resolveDraftFileUri storage', () {
+    test('reads a stored file and falls back to the raw ref', () async {
+      final dir = await Directory.systemTemp.createTemp('novyse_draft');
+      addTearDown(() async {
+        FileStorage.instance.setCustomStoragePath(null);
+        await dir.delete(recursive: true);
+      });
+      FileStorage.instance.setCustomStoragePath(dir.path);
+      final stored = File('${dir.path}/doc.pdf');
+      await stored.writeAsBytes(const [1, 2, 3]);
+
+      final resolved = await resolveDraftFileUri(
+        {'name': 'doc.pdf', 'mimeType': 'application/pdf', 'uri': 'doc.pdf'},
+        chatUUID: 'chat-1',
+      );
+      expect(resolved, stored.uri.toString());
+
+      final fallback = await resolveDraftFileUri(
+        {'name': 'x.bin', 'mimeType': 'application/octet-stream', 'uri': 'x.bin'},
+        chatUUID: 'chat-1',
+      );
+      expect(fallback, 'x.bin');
+    });
+  });
+
+  group('openDraftMediaGallery media list', () {
+    testWidgets('opens the viewer and falls back to the first media id', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('novyse_gallery');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final image = File('${dir.path}/pic.png');
+      image.writeAsBytesSync(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => openDraftMediaGallery(
+                    context,
+                    chatUUID: 'chat-g',
+                    files: [
+                      {
+                        'name': 'doc.pdf',
+                        'size': 10,
+                        'mimeType': 'application/pdf',
+                      },
+                      {
+                        'name': 'pic.png',
+                        'size': 10,
+                        'mimeType': 'image/png',
+                        'uri': image.uri.toString(),
+                      },
+                    ],
+                    tappedIndex: 0,
+                  ),
+                  child: const Text('gallery'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('gallery'));
+      await _settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(ChatMediaViewerPage), findsOneWidget);
+      expect(find.text('1 / 1'), findsOneWidget);
     });
   });
 }

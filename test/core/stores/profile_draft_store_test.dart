@@ -129,4 +129,72 @@ void main() {
     notifier.setNameColor(saved.nameColor!);
     expect(notifier.isDirty(saved), isFalse);
   });
+
+  test('gradient comparison checks every stop and card color', () {
+    const saved = UserModel(
+      uuid: 'u1',
+      name: 'Ada',
+      cardColor: ProfileGradient(
+        angle: 45,
+        stops: [
+          ProfileGradientStop(color: '#FF0000', position: 0),
+          ProfileGradientStop(color: '#0000FF', position: 1),
+        ],
+      ),
+    );
+    final c = container();
+    final notifier = c.read(profileDraftProvider.notifier);
+
+    expect(notifier.isDirty(saved), isFalse);
+    notifier.setCardColor(
+      const ProfileGradient(
+        angle: 45,
+        stops: [
+          ProfileGradientStop(color: '#FF0000', position: 0),
+          ProfileGradientStop(color: '#00FF00', position: 1),
+        ],
+      ),
+    );
+    expect(notifier.isDirty(saved), isTrue);
+    expect(notifier.effectiveCardColor(saved)?.stops.last.color, '#00FF00');
+
+    notifier.discard();
+    notifier.setCardColor(
+      const ProfileGradient(
+        angle: 45,
+        stops: [
+          ProfileGradientStop(color: '#FF0000', position: 0),
+          ProfileGradientStop(color: '#0000FF', position: 0.5),
+        ],
+      ),
+    );
+    expect(notifier.isDirty(saved), isTrue);
+  });
+
+  test('effective colors follow touched flags and baseline user', () {
+    const gradient = ProfileGradient(
+      angle: 0,
+      stops: [ProfileGradientStop(color: '#111111', position: 0)],
+    );
+    const saved = UserModel(
+      uuid: 'u1',
+      name: 'Ada',
+      nameColor: gradient,
+      bannerColor: gradient,
+      cardColor: gradient,
+    );
+    final c = container();
+    final notifier = c.read(profileDraftProvider.notifier);
+
+    expect(notifier.effectiveNameColor(saved), gradient);
+    expect(notifier.effectiveBannerColor(saved), gradient);
+    expect(notifier.effectiveCardColor(saved), gradient);
+
+    notifier.clearNameColor();
+    notifier.clearBannerColor();
+    notifier.clearCardColor();
+    expect(notifier.effectiveNameColor(saved), isNull);
+    expect(notifier.effectiveBannerColor(saved), isNull);
+    expect(notifier.effectiveCardColor(saved), isNull);
+  });
 }

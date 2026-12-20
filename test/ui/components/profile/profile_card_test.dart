@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/services/api/modules/user_module.dart';
+import 'package:novyse/core/services/profile_picture_service.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/ui/components/badge/badges.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
@@ -59,6 +60,7 @@ Future<void> _pump(
   WidgetTester tester,
   Widget child, {
   UserModel? localUser,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = const Size(900, 1200);
   tester.view.devicePixelRatio = 1.0;
@@ -72,6 +74,7 @@ Future<void> _pump(
           () => _Users(const UserStoreState(localUserUUID: 'me')),
         ),
         userBadgesProvider('u1').overrideWith((ref) async => const []),
+        ...overrides,
       ],
       child: MaterialApp(home: Scaffold(body: Center(child: child))),
     ),
@@ -166,6 +169,29 @@ void main() {
 
     expect(find.byType(ShaderMask), findsOneWidget);
     expect(find.byType(DecoratedBox), findsWidgets);
+  });
+
+  testWidgets('the banner picture URI is loaded as a network image', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const ProfileCard(),
+      localUser: _user(bannerPictureUUID: 'banner-1'),
+      overrides: [
+        profilePictureUriProvider('banner-1').overrideWith(
+          (ref) async => 'https://cdn.test/banner.png',
+        ),
+      ],
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.fit == BoxFit.cover,
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('empty gradients fall back to the surface colour', (
