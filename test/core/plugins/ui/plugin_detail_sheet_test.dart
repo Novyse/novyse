@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
@@ -165,5 +166,70 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.pluginDetailReadmeError), findsOneWidget);
+  });
+
+  testWidgets('a linked author launches the external url when tapped', (
+    tester,
+  ) async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async {
+        calls.add(call);
+        return true;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+
+    await tester.pumpWidget(
+      _app(
+        _entry(
+          author: const PluginAuthor(
+            name: 'Novyse',
+            url: 'https://novyse.com',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Novyse'));
+    await tester.pump();
+
+    expect(calls, isNotEmpty);
+  });
+
+  testWidgets('PluginDetailSheet.show opens the overlay', (tester) async {
+    final entry = _entry();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: localizationsDelegates,
+        supportedLocales: supportedLocales,
+        locale: const Locale('en'),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => PluginDetailSheet.show(context, entry: entry),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PluginDetailSheet), findsOneWidget);
+    expect(find.text('2.1.0'), findsOneWidget);
   });
 }

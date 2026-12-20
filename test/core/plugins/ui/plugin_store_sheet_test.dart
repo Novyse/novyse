@@ -5,6 +5,7 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
 import 'package:novyse/core/plugins/models/activity_instance.dart';
 import 'package:novyse/core/plugins/models/plugin_entry.dart';
+import 'package:novyse/core/plugins/ui/plugin_detail_sheet.dart';
 import 'package:novyse/core/plugins/ui/plugin_store_sheet.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 
@@ -256,6 +257,96 @@ void main() {
 
     // The instance is gone from the room, so the card is a plain one again.
     expect(find.byIcon(Icons.close_rounded), findsNothing);
+  });
+
+  testWidgets('opens the plugin detail sheet from the info button', (
+    tester,
+  ) async {
+    setApiGatewayForTesting(
+      FakeGateway(FakeHttp.always({'plugins': [_plugin()]})),
+    );
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.activitiesInfo));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PluginDetailSheet), findsOneWidget);
+  });
+
+  testWidgets('marks an incompatible plugin and does not start it', (
+    tester,
+  ) async {
+    final gateway = FakeGateway(
+      FakeHttp.always({
+        'plugins': [_plugin(minAppVersion: '9.9.9')],
+      }),
+    );
+    setApiGatewayForTesting(gateway);
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.activitiesIncompatible), findsOneWidget);
+    await tester.tap(find.text('Chess'));
+    await tester.pumpAndSettle();
+    expect(
+      gateway.requests.where((r) => r.path == '/comms/activities/start'),
+      isEmpty,
+    );
+  });
+
+  testWidgets('renders a card with an empty description', (tester) async {
+    setApiGatewayForTesting(
+      FakeGateway(
+        FakeHttp.always({'plugins': [_plugin(description: '')]}),
+      ),
+    );
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chess'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('PluginStoreSheet.show opens the overlay', (tester) async {
+    setApiGatewayForTesting(
+      FakeGateway(FakeHttp.always({'plugins': [_plugin()]})),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activityControllerProvider.overrideWith(
+            () => _SeedController(const ActivitiesState()),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: localizationsDelegates,
+          supportedLocales: supportedLocales,
+          locale: const Locale('en'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => PluginStoreSheet.show(context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.activitiesStoreTitle), findsOneWidget);
+    expect(find.text('Chess'), findsOneWidget);
   });
 
   testWidgets('does not offer the X without the permission to stop', (
