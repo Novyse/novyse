@@ -38,6 +38,7 @@ void main() {
     manager = NotificationManager.instance;
     manager.isChatMuted = null;
     manager.activeChatUUID = () => null;
+    manager.activeChatSubID = () => null;
     manager.localUserUUID = () => 'me';
     manager.getChat = (uuid) => chats[uuid];
     manager.getUser = (uuid) => users[uuid];
@@ -50,6 +51,7 @@ void main() {
   tearDown(() async {
     manager.isChatMuted = null;
     manager.activeChatUUID = null;
+    manager.activeChatSubID = null;
     manager.localUserUUID = null;
     manager.getChat = null;
     manager.getUser = null;
@@ -197,6 +199,32 @@ void main() {
 
       expect(notifications.showCount, 0);
     });
+
+    test('drops an fcm message for the focused chat and sub', () async {
+      manager.setLifecycle(AppLifecycleState.resumed);
+      manager.activeChatUUID = () => 'chat-1';
+      manager.activeChatSubID = () => 0;
+
+      await manager.displayFromRemoteData(
+        payload(),
+        source: NotificationSource.fcm,
+      );
+
+      expect(notifications.showCount, 0);
+    });
+
+    test('keeps an fcm message for a different sub', () async {
+      manager.setLifecycle(AppLifecycleState.resumed);
+      manager.activeChatUUID = () => 'chat-1';
+      manager.activeChatSubID = () => 2;
+
+      await manager.displayFromRemoteData(
+        payload(),
+        source: NotificationSource.fcm,
+      );
+
+      expect(notifications.showCount, 1);
+    });
   });
 
   group('deduplication', () {
@@ -275,6 +303,31 @@ void main() {
         jsonDecode(notifications.last.payload!),
         containsPair('messageId', 'nested-id'),
       );
+    });
+
+    test('evicts the oldest processed id once the cache is full', () async {
+      await manager.reset();
+      notifications.clearRecords();
+      for (var i = 0; i < 201; i++) {
+        await manager.displayFromRemoteData(
+          payload(id: 'id-$i'),
+          source: NotificationSource.socket,
+        );
+      }
+      expect(notifications.showCount, 201);
+      notifications.clearRecords();
+
+      await manager.displayFromRemoteData(
+        payload(id: 'id-0'),
+        source: NotificationSource.socket,
+      );
+      expect(notifications.showCount, 1);
+
+      await manager.displayFromRemoteData(
+        payload(id: 'id-200'),
+        source: NotificationSource.socket,
+      );
+      expect(notifications.showCount, 1);
     });
   });
 
@@ -382,6 +435,22 @@ void main() {
       }, source: NotificationSource.socket);
 
       expect(notifications.last.body, contains('from json'));
+    });
+
+    test('parses a structured message timestamp', () async {
+      await manager.displayFromRemoteData({
+        'chatUUID': 'chat-1',
+        'senderUUID': 'u1',
+        'messageId': 'm-at',
+        'message': {
+          'id': 'm-at',
+          'chatUUID': 'chat-1',
+          'content': 'timed',
+          'at': '2025-01-02T03:04:05.000Z',
+        },
+      }, source: NotificationSource.socket);
+
+      expect(notifications.last.body, contains('timed'));
     });
 
     test('survives a malformed JSON message', () async {

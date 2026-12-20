@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/l10n/l10n.dart';
@@ -272,6 +273,30 @@ void main() {
 
       expect(notifications.inits, hasLength(afterFirst));
       expect(afterFirst, lessThanOrEqualTo(1));
+    });
+  });
+
+  group('requestPermissions', () {
+    test('android requests the notification permission', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      expect(await service.requestPermissions(), isTrue);
+    });
+
+    test('iOS and macOS without a registered plugin return false', () async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(await service.requestPermissions(), isFalse);
+      }
+    });
+
+    test('desktop platforms return true without a permission flow', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      expect(await service.requestPermissions(), isTrue);
     });
   });
 

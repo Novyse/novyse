@@ -238,6 +238,47 @@ void main() {
     });
   });
 
+  group('CommsNotificationService handlers', () {
+    test('isSupported follows the running platform', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      expect(CommsNotificationService.isSupported, isFalse);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(CommsNotificationService.isSupported, isTrue);
+    });
+
+    test('hasHandlers and clearHandlers track every callback', () {
+      expect(service.hasHandlers, isFalse);
+      service.onSetAudio = (_) async {};
+      expect(service.hasHandlers, isTrue);
+      service.clearHandlers();
+      expect(service.hasHandlers, isFalse);
+      service.onToggleAudio = () async {};
+      expect(service.hasHandlers, isTrue);
+      service.clearHandlers();
+    });
+
+    test('toggle callbacks are used when set callbacks are absent', () async {
+      var audio = 0;
+      var video = 0;
+      service.onToggleAudio = () async => audio++;
+      service.onToggleVideo = () async => video++;
+
+      await service.executeAction(NotificationActionIds.commsMute);
+      await service.executeAction(NotificationActionIds.commsUnmute);
+      await service.executeAction(NotificationActionIds.commsToggleMic);
+      await service.executeAction(NotificationActionIds.commsCameraOff);
+      await service.executeAction(NotificationActionIds.commsCameraOn);
+      await service.executeAction(NotificationActionIds.commsToggleVideo);
+
+      expect(audio, 3);
+      expect(video, 3);
+    });
+
+    test('handleAction without handlers forwards to the bridge', () async {
+      await service.handleAction(NotificationActionIds.commsToggleMic);
+    });
+  });
+
   group('CommsNotificationService dismiss', () {
     test('cancels ongoing notification by ID', () async {
       await service.showOrUpdate(
