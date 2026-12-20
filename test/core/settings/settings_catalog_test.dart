@@ -408,6 +408,46 @@ void main() {
     });
   });
 
+  group('SettingsCatalog contract', () {
+    test('setting keys are unique and carry a default', () {
+      final keys = <String>[];
+      for (final item in SettingsCatalog.allItems) {
+        final key = item.settingKey;
+        if (key == null) continue;
+        expect(keys, isNot(contains(key)), reason: 'duplicate ${item.id}');
+        keys.add(key);
+        expect(item.defaultValue, isNotNull, reason: item.id);
+      }
+      expect(keys, isNotEmpty);
+    });
+
+    test('conditional rules and page targets resolve in the catalog', () {
+      final keys = SettingsCatalog.allItems
+          .map((item) => item.settingKey)
+          .whereType<String>()
+          .toSet();
+      final pageIds = <String>{
+        for (final category in SettingsCatalog.categories)
+          for (final page in category.pages) page.id,
+      };
+
+      for (final item in SettingsCatalog.allItems) {
+        final visible = item.visibleWhen;
+        if (visible != null) {
+          expect(keys, contains(visible.settingKey), reason: item.id);
+        }
+        final disabled = item.disabledWhen;
+        if (disabled != null) {
+          expect(keys, contains(disabled.settingKey), reason: item.id);
+        }
+        final target = item.targetPageId;
+        if (target != null) {
+          expect(pageIds, contains(target), reason: item.id);
+        }
+      }
+    });
+  });
+
   group('SettingsCatalog localization', () {
     test('every catalog string has English and Italian copy', () {
       final missing = <String>[];

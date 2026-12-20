@@ -8,6 +8,7 @@ import 'package:novyse/pages/app/settings/settings_catalog_page.dart';
 import 'package:novyse/pages/app/settings/settings_page.dart';
 import 'package:novyse/ui/components/settings/settings_navigation_row.dart';
 import 'package:novyse/ui/components/settings/settings_page_template.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _app(Widget child) {
   return ProviderScope(
@@ -79,6 +80,19 @@ void main() {
     await tester.pump();
 
     expect(find.text(l10n.settingsItemAppLicenseTitle), findsOneWidget);
+  });
+
+  testWidgets('the licence page shows cached licence text', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'legal_content_license': '# Novyse licence',
+    });
+
+    await tester.pumpWidget(_app(const AppLicensePage()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(SelectableText), findsOneWidget);
+    expect(find.text('# Novyse licence'), findsOneWidget);
   });
 
 }

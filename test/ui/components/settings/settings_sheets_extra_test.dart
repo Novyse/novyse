@@ -53,6 +53,7 @@ SettingItem _item({
   Object? defaultValue,
   List<SettingOption>? options,
   SettingOptionsLoader? loader,
+  SettingOptionPicked? onPicked,
   double? min,
   double? max,
 }) => SettingItem(
@@ -65,6 +66,7 @@ SettingItem _item({
   min: min,
   max: max,
   optionsLoader: loader,
+  onOptionPicked: onPicked,
   title: (_) => 'Sheet title',
   subtitle: (_) => '',
 );
@@ -249,6 +251,94 @@ void main() {
 
     await tester.enterText(find.byType(TextField).last, 'nothing');
     await tester.tap(find.text(l10n.settingsCommonSave));
+    await tester.pumpAndSettle();
+
+    expect(settings.writes, isEmpty);
+    expect(find.text('Sheet title'), findsNothing);
+  });
+
+  testWidgets('a select option with only a url shows the link label', (
+    tester,
+  ) async {
+    final item = _item(
+      key: 'test.key',
+      defaultValue: 'a',
+      options: [
+        SettingOption('a', (_) => 'Alpha'),
+        SettingOption(
+          'b',
+          (_) => 'Guide',
+          url: 'https://example.com/guide',
+        ),
+      ],
+    );
+
+    await _open(
+      tester,
+      (context, ref) =>
+          showSettingsSelectSheet(context: context, ref: ref, item: item),
+    );
+
+    final link = find.text('https://example.com/guide');
+    expect(link, findsOneWidget);
+
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a keyless lazy select still picks its option', (tester) async {
+    String? picked;
+    final item = _item(
+      key: null,
+      defaultValue: 'x',
+      loader: (_) async => [SettingOption('x', (_) => 'Xray')],
+      onPicked: (_, value) async => picked = value,
+    );
+
+    final settings = await _open(
+      tester,
+      (context, ref) =>
+          showSettingsSelectSheet(context: context, ref: ref, item: item),
+    );
+
+    await tester.tap(find.text('Xray'));
+    await tester.pumpAndSettle();
+
+    expect(picked, 'x');
+    expect(settings.writes, isEmpty);
+    expect(find.text('Sheet title'), findsNothing);
+  });
+
+  testWidgets('a keyless multi select starts from its default and writes nothing', (
+    tester,
+  ) async {
+    final item = _item(
+      component: SettingComponent.multiSelect,
+      key: null,
+      defaultValue: 'a',
+      options: [
+        SettingOption('a', (_) => 'Alpha'),
+        SettingOption('b', (_) => 'Beta'),
+      ],
+    );
+
+    final settings = await _open(
+      tester,
+      (context, ref) => showSettingsMultiSelectSheet(
+        context: context,
+        ref: ref,
+        item: item,
+      ),
+    );
+
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).first).value,
+      isTrue,
+    );
+    await tester.tap(find.text('Beta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.settingsCommonDone));
     await tester.pumpAndSettle();
 
     expect(settings.writes, isEmpty);
