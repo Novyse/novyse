@@ -1,5 +1,8 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/auth/validator.dart';
+import 'package:novyse/core/l10n/l10n.dart';
 
 void main() {
   group('Validator Tests', () {
@@ -95,6 +98,54 @@ void main() {
           Validator.validateConfirmPassword('secret123', 'secret456'),
           isNotNull,
         );
+      });
+
+      test('an empty or missing confirmation is required', () {
+        expect(Validator.validateConfirmPassword('', 'x'), isNotNull);
+        expect(Validator.validateConfirmPassword(null, 'x'), isNotNull);
+      });
+    });
+
+    group('localized messages and shortcuts', () {
+      final l10n = lookupAppL10n(const Locale('en'));
+
+      test('name validation uses localized messages', () {
+        expect(Validator.validateName('', l10n), l10n.requiredField);
+        expect(Validator.validateName('a' * 51, l10n), l10n.nameTooLong);
+        expect(Validator.validateName('A1', l10n), l10n.invalidName);
+      });
+
+      test('handle validation uses localized messages', () {
+        expect(Validator.validateHandle('', l10n), l10n.requiredField);
+        expect(Validator.validateHandle('ab', l10n), l10n.handleTooShort);
+        expect(Validator.validateHandle('a' * 16, l10n), l10n.handleTooLong);
+        expect(
+          Validator.validateHandle('a__b', l10n),
+          l10n.handleConsecutiveUnderscores,
+        );
+        expect(Validator.validateHandle('.bad', l10n), l10n.invalidHandle);
+      });
+
+      test('password validation uses localized messages', () {
+        expect(Validator.validatePassword('', l10n), l10n.requiredField);
+        expect(Validator.validatePassword('short', l10n), l10n.passwordTooShort);
+        expect(
+          Validator.validateConfirmPassword(null, 'x', l10n),
+          l10n.requiredField,
+        );
+        expect(
+          Validator.validateConfirmPassword('a', 'b', l10n),
+          l10n.passwordsDoNotMatch,
+        );
+      });
+
+      test('boolean shortcuts mirror the validators', () {
+        expect(Validator.isNameValid('John Doe'), isTrue);
+        expect(Validator.isNameValid('123'), isFalse);
+        expect(Validator.isHandleValid('valid_handle'), isTrue);
+        expect(Validator.isHandleValid('x'), isFalse);
+        expect(Validator.isPasswordValid('password1'), isTrue);
+        expect(Validator.isPasswordValid('short'), isFalse);
       });
     });
   });

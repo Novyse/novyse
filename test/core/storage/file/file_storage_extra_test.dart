@@ -148,5 +148,45 @@ void main() {
 
       expect(await storage.exists('shared.bin'), isFalse);
     });
+
+    test('a null user clears the custom root folder', () async {
+      File('${root.path}/shared.bin').writeAsBytesSync([1]);
+      storage.setCurrentUser(null);
+
+      expect(await storage.exists('shared.bin'), isTrue);
+      await storage.clearAll();
+      expect(File('${root.path}/shared.bin').existsSync(), isFalse);
+      expect(root.existsSync(), isTrue);
+    });
+
+    test('byBytes generates a key when none is given', () async {
+      final saved = await storage.save.byBytes([1, 2, 3]);
+
+      expect(saved.size, 3);
+      expect(saved.ref, isNotEmpty);
+      expect(await storage.getBytes(saved.ref), [1, 2, 3]);
+    });
+  });
+
+  group('filesystem failures are reported safely', () {
+    test('invalid path characters are caught by every reader', () async {
+      const bad = 'bad\u0000name';
+
+      expect(await storage.exists(bad), isFalse);
+      expect(await storage.getBytes(bad), isNull);
+      expect(await storage.getSize(bad), isNull);
+      expect(await storage.delete(bad), isFalse);
+    });
+
+    test('without a custom root the platform folders are used', () async {
+      storage.setCustomStoragePath(null);
+      storage.setCurrentUser('fallback_user');
+
+      final saved = await storage.save.byBytes([4, 5], 'fallback.bin');
+      expect(await storage.getBytes(saved.ref), [4, 5]);
+
+      await storage.clearCurrentUser();
+      expect(await storage.exists(saved.ref), isFalse);
+    });
   });
 }

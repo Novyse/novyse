@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novyse/core/storage/file/file_storage.dart';
 import 'package:novyse/core/storage/file/media_duration.dart';
 
 /// The decoder is replaced with [MediaDuration.debugDurationReader], so the
@@ -9,6 +11,34 @@ void main() {
   tearDown(() => MediaDuration.debugDurationReader = null);
 
   group('MediaDuration.read', () {
+    test('resolves a stored key from FileStorage', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final root = await Directory.systemTemp.createTemp('media_duration_');
+      final storage = FileStorage.instance;
+      storage.setCustomStoragePath(root.path);
+      storage.setCurrentUser('user1');
+      addTearDown(() {
+        storage.setCustomStoragePath(null);
+        storage.setCurrentUser(null);
+        if (root.existsSync()) root.deleteSync(recursive: true);
+      });
+      final saved = await storage.save.byBytes([1, 2, 3], 'clip.mp4');
+      String? decoded;
+      MediaDuration.debugDurationReader = (source) async {
+        decoded = source;
+        return 4;
+      };
+
+      final seconds = await MediaDuration.read(
+        uri: saved.ref,
+        name: 'clip.mp4',
+        mimeType: 'video/mp4',
+      );
+
+      expect(seconds, 4);
+      expect(decoded, isNotNull);
+      expect(decoded, contains('clip.mp4'));
+    });
     test('returns null for a non-media file', () async {
       expect(
         await MediaDuration.read(name: 'photo.png', mimeType: 'image/png'),

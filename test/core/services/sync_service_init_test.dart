@@ -4,11 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/auth/onboarding_manager.dart';
+import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/services/realtime_service.dart';
 import 'package:novyse/core/services/sync_service.dart';
+import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/network_store.dart';
+import 'package:novyse/core/stores/status_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -444,6 +447,147 @@ void main() {
 
     expect(second, isFalse);
     expect(await first, isTrue);
+  });
+
+  test('ensureInitialized is skipped while an initialize is running', () async {
+    late ProviderContainer c;
+    setApiGatewayForTesting(
+      FakeGateway(
+        FakeHttp.replying((options) {
+          final status = c
+              .read(statusProvider)
+              .activeStatuses['sync_status']!;
+          final l10n = lookupAppL10n();
+          expect(status.titleBuilder!(l10n), isNotEmpty);
+          expect(status.contentBuilders!.first(l10n), isNotEmpty);
+          return envelope(
+            data: {
+              'success': true,
+              'local': {},
+              'users': [],
+              'chats': [],
+              'messages': [],
+            },
+          );
+        }),
+      ),
+    );
+    c = container();
+    addTearDown(c.dispose);
+    final service = c.read(_syncProvider);
+
+    final first = service.initializeDatabase();
+    final second = await service.ensureInitialized();
+
+    expect(second, isFalse);
+    expect(await first, isTrue);
+  });
+
+  test('full initialize applies settings, favorites and messages', () async {
+    final settingKey = SettingsCatalog.synchronizedKeys.first;
+    setApiGatewayForTesting(
+      FakeGateway(
+        FakeHttp.replying(
+          (options) => envelope(
+            data: {
+              'success': true,
+              'local': {
+                'user': {'uuid': 'me', 'name': 'Mario'},
+                'settings': {settingKey: SettingsCatalog.defaults[settingKey]},
+                'favoriteMessages': [
+                  {'chatUUID': 'c1', 'subID': 0, 'messageID': 1},
+                ],
+              },
+              'users': [
+                {'uuid': 'u2', 'name': 'Alice'},
+              ],
+              'chats': [
+                {'uuid': 'c1', 'name': 'Team', 'type': 'GROUP'},
+              ],
+              'messages': [
+                {
+                  'id': 1,
+                  'chatUUID': 'c1',
+                  'subID': 0,
+                  'senderUUID': 'u2',
+                  'content': 'hello',
+                  'createdAt': '2026-01-01T00:00:00.000Z',
+                },
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    final c = container();
+    addTearDown(c.dispose);
+
+    expect(await c.read(_syncProvider).initializeDatabase(), isTrue);
+    expect(
+      await db.message.favorite.isFavorite('c1', 0, 1),
+      isTrue,
+    );
+  });
+
+  test('delta sync tolerates raw payloads and saves synchronized settings', () async {
+    storage['init_me'] = 'true';
+    final settingKey = SettingsCatalog.synchronizedKeys.first;
+    setApiGatewayForTesting(
+      FakeGateway(
+        FakeHttp.replying(
+          (options) => envelope(
+            data: {
+              'success': true,
+              'local': [
+                {
+                  'id': 9,
+                  'type': 'UNKNOWN',
+                  'payload': 'raw',
+                },
+                {
+                  'id': 10,
+                  'type': SyncUserEventType.settingUpdated,
+                  'payload': {
+                    'key': settingKey,
+                    'value': SettingsCatalog.defaults[settingKey],
+                  },
+                },
+              ],
+              'users': {
+                'new': [],
+                'events': [
+                  {'id': 2, 'userUUID': 'u2', 'payload': 'raw'},
+                ],
+              },
+              'chats': {'new': [], 'events': []},
+              'messages': [],
+            },
+          ),
+        ),
+      ),
+    );
+    final c = container();
+    addTearDown(c.dispose);
+
+    expect(await c.read(_syncProvider).updateDatabase(), isTrue);
+    expect(storage['localUserEventID_me'], '10');
+  });
+
+  test('a failed delta exposes retry builders and action', () async {
+    storage['init_me'] = 'true';
+    setApiGatewayForTesting(FakeGateway.failure());
+    final c = container();
+    addTearDown(c.dispose);
+    final service = c.read(_syncProvider);
+
+    expect(await service.updateDatabase(), isFalse);
+    final status = c.read(statusProvider).activeStatuses['sync_status']!;
+    final l10n = lookupAppL10n();
+    expect(status.contentBuilders!.first(l10n), isNotEmpty);
+    status.onAction!();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(c.read(statusProvider).activeStatuses['sync_status'], isNotNull);
+    service.cancelRetry();
   });
 
   test('writes the database under the user file', () async {

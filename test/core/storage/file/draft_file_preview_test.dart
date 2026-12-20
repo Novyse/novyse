@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -168,6 +169,15 @@ void main() {
         chatUUID: 'chat-1',
         index: 0,
         file: {'name': 'song.mp3', 'size': 10, 'mimeType': 'audio/mpeg'},
+      );
+      expect(ok, isFalse);
+    });
+
+    test('a resolve failure is swallowed', () async {
+      final ok = await toggleDraftAudioPlayback(
+        chatUUID: 'chat-1',
+        index: 0,
+        file: _BoomMap({'name': 'song.mp3'}, 'mimeType'),
       );
       expect(ok, isFalse);
     });
@@ -359,6 +369,23 @@ void main() {
   });
 
   group('resolveDraftFileUri storage', () {
+    test('a storage read error falls back to the raw ref', () async {
+      final dir = await Directory.systemTemp.createTemp('novyse_draft_err');
+      final blocker = File('${dir.path}/blocked')..writeAsStringSync('x');
+      addTearDown(() async {
+        FileStorage.instance.setCustomStoragePath(null);
+        await dir.delete(recursive: true);
+      });
+      FileStorage.instance.setCustomStoragePath(blocker.path);
+
+      final resolved = await resolveDraftFileUri(
+        {'name': 'doc.pdf', 'mimeType': 'application/pdf', 'uri': 'doc.pdf'},
+        chatUUID: 'chat-1',
+      );
+
+      expect(resolved, 'doc.pdf');
+    });
+
     test('reads a stored file and falls back to the raw ref', () async {
       final dir = await Directory.systemTemp.createTemp('novyse_draft');
       addTearDown(() async {
@@ -384,6 +411,67 @@ void main() {
   });
 
   group('openDraftMediaGallery media list', () {
+    testWidgets('an unplayable image shows the unavailable snackbar', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => openDraftMediaGallery(
+                  context,
+                  chatUUID: 'chat-1',
+                  files: [
+                    {'name': 'pic.png', 'size': 10, 'mimeType': 'image/png'},
+                  ],
+                  tappedIndex: 0,
+                ),
+                child: const Text('gallery'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('gallery'));
+      await tester.pump();
+
+      expect(find.text(en.previewFileUnavailable), findsOneWidget);
+    });
+
+    testWidgets('warns when opening a file whose mime lookup throws', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => openDraftFileWithSystem(
+                  context,
+                  file: _BoomMap({'name': 'doc.pdf'}, 'mimeType'),
+                  chatUUID: 'chat-1',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pump();
+
+      expect(find.text(en.previewFileUnavailable), findsOneWidget);
+    });
+
     testWidgets('opens the viewer and falls back to the first media id', (
       tester,
     ) async {
@@ -439,4 +527,29 @@ void main() {
       expect(find.text('1 / 1'), findsOneWidget);
     });
   });
+}
+
+class _BoomMap extends MapBase<String, dynamic> {
+  _BoomMap(this._data, this._throwKey);
+
+  final Map<String, dynamic> _data;
+  final String _throwKey;
+
+  @override
+  Iterable<String> get keys => _data.keys;
+
+  @override
+  dynamic operator [](Object? key) {
+    if (key == _throwKey) throw StateError('boom');
+    return _data[key];
+  }
+
+  @override
+  void operator []=(String key, dynamic value) => _data[key] = value;
+
+  @override
+  void clear() => _data.clear();
+
+  @override
+  dynamic remove(Object? key) => _data.remove(key);
 }

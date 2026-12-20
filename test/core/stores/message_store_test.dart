@@ -220,5 +220,83 @@ void main() {
       expect(file['waveform'], equals([0.1, 0.5]));
       expect(file['duration'], equals(12));
     });
+
+    test('bus failure and favorite events update matching messages', () async {
+      const key = (chatUUID: 'chat-1', subID: 0);
+      final notifier = container.read(chatMessagesProvider(key).notifier);
+      notifier.onNewMessage({
+        'id': 'tmp-1',
+        'chatUUID': 'chat-1',
+        'subID': 0,
+        'userUUID': 'user-1',
+        'content': 'pending',
+        'createdAt': '2026-08-31T12:00:00.000Z',
+      });
+      final bus = container.read(eventBusProvider);
+
+      bus.emit(const MessageFailedEvent(tempId: 'tmp-1', error: 'offline'));
+      bus.emit(
+        const FavoriteMessageUpdateEvent(
+          chatUUID: 'chat-1',
+          subID: 0,
+          messageID: 'tmp-1',
+          action: 'favorite_add',
+          data: {},
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final message = container.read(chatMessagesProvider(key)).messages.single;
+      expect(message.status, 'failed');
+      expect(message.favorited, isTrue);
+    });
+
+    test('loadMore prepends older pages and keeps hasMore', () async {
+      await db.chat.add({'uuid': 'chat-old', 'name': 'Old', 'type': 'GROUP'});
+      for (var i = 1; i <= 3; i++) {
+        await db.message.add({
+          'id': i,
+          'chatUUID': 'chat-old',
+          'subID': 0,
+          'senderUUID': 'user-1',
+          'content': 'message $i',
+          'createdAt': '2026-01-0${i}T10:00:00.000Z',
+        });
+      }
+      const key = (chatUUID: 'chat-old', subID: 0);
+      final notifier = container.read(chatMessagesProvider(key).notifier);
+
+      await notifier.init(limit: 2);
+      expect(container.read(chatMessagesProvider(key)).messages.map((m) => m.id), [3, 2]);
+      expect(container.read(chatMessagesProvider(key)).hasMore, isTrue);
+
+      await notifier.loadMore(limit: 1);
+      final state = container.read(chatMessagesProvider(key));
+      expect(state.messages.map((m) => m.id), [3, 2, 1]);
+      expect(state.hasMore, isTrue);
+    });
+
+    test('fetchMessageById reads from memory and then from SQLite', () async {
+      await db.chat.add({'uuid': 'chat-fetch', 'name': 'Fetch', 'type': 'GROUP'});
+      await db.message.add({
+        'id': 7,
+        'chatUUID': 'chat-fetch',
+        'subID': 0,
+        'senderUUID': 'user-1',
+        'content': 'from db',
+        'createdAt': '2026-01-07T10:00:00.000Z',
+      });
+      const key = (chatUUID: 'chat-fetch', subID: 0);
+      final notifier = container.read(chatMessagesProvider(key).notifier);
+
+      final fetched = await notifier.fetchMessageById(7);
+      expect(fetched?.content, 'from db');
+      expect(container.read(chatMessagesProvider(key)).messages.single.id, 7);
+
+      final again = await notifier.fetchMessageById(7);
+      expect(again?.id, 7);
+      expect(await notifier.fetchMessageById(99), isNull);
+    });
+
   });
 }

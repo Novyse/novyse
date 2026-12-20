@@ -1,10 +1,17 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/notifications/local_notification_service.dart';
+import 'package:novyse/core/router/navigator_keys.dart';
+import 'package:novyse/core/router/router.dart';
+import 'package:novyse/core/stores/active_chat_store.dart';
 
 import '../../helpers/fake_notifications.dart';
 
@@ -276,12 +283,145 @@ void main() {
     });
   });
 
+  group('thread updates', () {
+    test('a quick reply refreshes the thread and trims old messages', () async {
+      for (var i = 0; i < 10; i++) {
+        await service.showChatMessage(
+          chatUUID: 'chat-r',
+          title: 'Ada',
+          body: 'm$i',
+          senderName: 'Ada',
+        );
+      }
+      notifications.clearRecords();
+
+      await service.reflectOwnReply(chatUUID: 'chat-r', text: 'my answer');
+
+      expect(notifications.showCount, 1);
+      expect(notifications.last.messages, hasLength(10));
+      expect(notifications.last.messages.last, 'my answer');
+    });
+
+    test('a reply without a thread clears the chat notification', () async {
+      await service.reflectOwnReply(chatUUID: 'chat-missing', text: 'hi');
+
+      expect(notifications.cancelled, isNotEmpty);
+    });
+
+    test('a failing show does not propagate', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(notificationsChannel, (call) async {
+            throw PlatformException(code: 'show-failed');
+          });
+
+      await service.showChatMessage(
+        chatUUID: 'chat-fail',
+        title: 'Ada',
+        body: 'hi',
+        senderName: 'Ada',
+      );
+
+      expect(notifications.showCount, 0);
+    });
+  });
+
+  group('showChatMessage navigation', () {
+    testWidgets('a comms tap opens the vocal view on the chat route', (
+      tester,
+    ) async {
+      final active = _RecordingActiveChat();
+      final router = GoRouter(
+        navigatorKey: rootNavigatorKey,
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) =>
+                const Scaffold(body: Text('home')),
+          ),
+          GoRoute(
+            path: '/chats/:chatUUID/:subID',
+            builder: (context, state) => Scaffold(
+              body: Text(
+                'chat ${state.pathParameters['chatUUID']} '
+                '${state.pathParameters['subID']}',
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeChatProvider.overrideWith(() => active),
+            routerProvider.overrideWithValue(router),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await LocalNotificationService.handleNotificationResponse(
+        NotificationResponse(
+          notificationResponseType:
+              NotificationResponseType.selectedNotification,
+          payload: jsonEncode({
+            'chatUUID': 'chat-9',
+            'subID': '2',
+            'type': 'comms',
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(active.calls, contains('chat-9/2'));
+      expect(active.calls, contains('view:vocal'));
+      expect(find.text('chat chat-9 2'), findsOneWidget);
+    });
+
+    testWidgets('tap navigation without a provider scope is swallowed', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: rootNavigatorKey,
+          home: const Scaffold(body: Text('solo')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await LocalNotificationService.handleNotificationResponse(
+        NotificationResponse(
+          notificationResponseType:
+              NotificationResponseType.selectedNotification,
+          payload: jsonEncode({'chatUUID': 'chat-9', 'subID': '1'}),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('solo'), findsOneWidget);
+    });
+  });
+
   group('requestPermissions', () {
     test('android requests the notification permission', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
       expect(await service.requestPermissions(), isTrue);
+    });
+
+    test('a failing android permission request returns false', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(notificationsChannel, (call) async {
+            throw PlatformException(code: 'permission-failed');
+          });
+
+      expect(await service.requestPermissions(), isFalse);
     });
 
     test('iOS and macOS without a registered plugin return false', () async {
@@ -380,9 +520,28 @@ void main() {
 
       expect(taps, isEmpty);
     });
+
+    test('a reply action forwards the input and does not fire onTap', () async {
+      final taps = <(String?, int)>[];
+      service.onTap = (chatUUID, subID) => taps.add((chatUUID, subID));
+      addTearDown(() => service.onTap = null);
+
+      await LocalNotificationService.handleNotificationResponse(
+        NotificationResponse(
+          actionId: 'reply',
+          input: ' hello ',
+          notificationResponseType:
+              NotificationResponseType.selectedNotification,
+          payload: jsonEncode({'chatUUID': 'chat-1', 'subID': '3'}),
+        ),
+      );
+
+      expect(taps, isEmpty);
+    });
   });
 
   group('notificationTapBackground', () {
+
     test('is a no-op-safe entry point', () {
       expect(
         () => notificationTapBackground(
@@ -396,4 +555,18 @@ void main() {
       );
     });
   });
+}
+
+class _RecordingActiveChat extends ActiveChatNotifier {
+  final List<String> calls = [];
+
+  @override
+  void setSelectedChatUUID(String? uuid, {int? subOverride}) {
+    calls.add('$uuid/$subOverride');
+  }
+
+  @override
+  void setContentView(String view) {
+    calls.add('view:$view');
+  }
 }

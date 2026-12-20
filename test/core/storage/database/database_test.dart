@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
@@ -6,6 +9,8 @@ import 'package:novyse/core/storage/database/database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
@@ -28,6 +33,95 @@ void main() {
   });
 
   group('AppDatabase & Schema Tests', () {
+    test('exposes the open state, path and queue repository', () async {
+      expect(db.isOpen, isTrue);
+      expect(db.isOpenForUser('any'), isFalse);
+      expect(db.currentUserUUID, isNull);
+      expect(db.queue, same(db.job));
+      expect(db.currentDbPath, isNotNull);
+      db.setDb(db.rawDb!);
+      expect(db.isOpen, isTrue);
+    });
+
+    test('initialize on disk requires a user UUID', () async {
+      await db.close();
+
+      await expectLater(
+        db.initialize(),
+        throwsA(isA<StateError>()),
+      );
+      expect(db.isOpen, isFalse);
+    });
+
+    test('openForUser switches files and deleteDatabaseForUser removes them', () async {
+      final tmp = Directory.systemTemp.createTempSync('novyse_db_users_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            channel,
+            (call) async => call.method == 'getApplicationSupportDirectory'
+                ? tmp.path
+                : null,
+          );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      await db.close();
+
+      await db.openForUser('user-a');
+      expect(db.isOpen, isTrue);
+      expect(db.currentUserUUID, 'user-a');
+      expect(db.currentDbPath, endsWith('novyse_user-a.db'));
+      await db.openForUser('user-a');
+      expect(db.currentUserUUID, 'user-a');
+
+      await db.openForUser('user-b');
+      expect(db.isOpen, isTrue);
+      expect(db.currentUserUUID, 'user-b');
+      expect(File('${tmp.path}/novyse_user-b.db').existsSync(), isTrue);
+
+      await db.deleteDatabaseForUser('user-b');
+      expect(db.isOpen, isFalse);
+      expect(File('${tmp.path}/novyse_user-b.db').existsSync(), isFalse);
+
+      await db.deleteDatabaseForUser('ghost');
+      expect(File('${tmp.path}/novyse_ghost.db').existsSync(), isFalse);
+    });
+
+    test('an impossible database path is reported', () async {
+      final tmp = Directory.systemTemp.createTempSync('novyse_db_bad_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+      final blocker = File('${tmp.path}/novyse_bad.db');
+      blocker.createSync();
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            channel,
+            (call) async => call.method == 'getApplicationSupportDirectory'
+                ? tmp.path
+                : null,
+          );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      await db.close();
+      blocker.deleteSync();
+      Directory('${tmp.path}/novyse_bad.db').createSync(recursive: true);
+
+      await expectLater(
+        db.initialize(userUUID: 'bad'),
+        throwsA(anything),
+      );
+      expect(db.isOpen, isFalse);
+    });
+
     test('initializes and verifies default tables and seed records', () async {
       expect(db.isOpen, isTrue);
 

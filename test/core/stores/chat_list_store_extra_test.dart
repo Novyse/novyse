@@ -2,8 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
+import 'package:novyse/core/services/api_gateway.dart';
+import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../helpers/fake_gateway.dart';
+import '../../helpers/fake_http.dart';
 
 class _FakeUsers extends UserNotifier {
   _FakeUsers(this.uuid);
@@ -598,5 +604,254 @@ void main() {
       isTrue,
     );
     expect(c.read(eventBusProvider), isNotNull);
+  });
+
+  group('event bus listeners', () {
+    test('chat, member, message and badge events reach the state', () async {
+      final c = _container();
+      final bus = c.read(eventBusProvider);
+      c.read(chatListProvider.notifier);
+
+      bus.emit(
+        const ChatNewEvent(
+          chat: {
+            'uuid': 'g',
+            'name': 'Group',
+            'type': 'GROUP',
+            'unreadCount': 3,
+            'members': [
+              {'uuid': 'u1'},
+            ],
+          },
+          users: [],
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(_chat(c, 'g')?.name, 'Group');
+
+      bus.emit(
+        const ChatMemberActivityEvent(
+          chatUUID: 'g',
+          userUUID: 'u1',
+          action: 'typing',
+        ),
+      );
+      bus.emit(
+        const MessageNewEvent({
+          'id': 1,
+          'chatUUID': 'g',
+          'subID': 0,
+          'senderUUID': 'other',
+          'content': 'hello',
+        }),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(_chat(c, 'g')?.members.single['action'], 'typing');
+      expect(_chat(c, 'g')?.unreadCount, 4);
+
+      bus.emit(
+        const ChatBadgeDecrementEvent(
+          chatUUID: 'g',
+          subID: 0,
+          targetId: 5,
+          count: 2,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(_chat(c, 'g')?.unreadCount, 2);
+
+      bus.emit(
+        const ChatBadgeDecrementEvent(
+          chatUUID: 'g',
+          subID: 0,
+          targetId: 5,
+          count: 2,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(_chat(c, 'g')?.unreadCount, 2);
+    });
+
+    test('a repeated new chat replaces the existing entry', () {
+      final c = _container();
+      _seed(c, [
+        {'uuid': 'g', 'name': 'Old', 'type': 'GROUP'},
+      ]);
+
+      c.read(chatListProvider.notifier).onNewChat({
+        'uuid': 'g',
+        'name': 'New',
+        'type': 'GROUP',
+      });
+
+      expect(c.read(chatListProvider).chats, hasLength(1));
+      expect(_chat(c, 'g')?.name, 'New');
+    });
+
+    test('applyRead lowers the badge and floors at zero', () {
+      final c = _container();
+      _seed(c, [
+        {'uuid': 'a', 'name': 'A', 'type': 'GROUP', 'unreadCount': 3},
+        {'uuid': 'b', 'name': 'B', 'type': 'GROUP', 'unreadCount': 2},
+      ]);
+      final notifier = c.read(chatListProvider.notifier);
+
+      notifier.applyRead('a', 0, 10, 2);
+      expect(_chat(c, 'a')?.unreadCount, 1);
+      expect(_chat(c, 'b')?.unreadCount, 2);
+
+      notifier.applyRead('a', 0, 11, 5);
+      expect(_chat(c, 'a')?.unreadCount, 0);
+    });
+
+    test('updating an unknown chat is a no-op', () {
+      final c = _container();
+      _seed(c, [
+        {'uuid': 'g', 'name': 'Group', 'type': 'GROUP'},
+      ]);
+
+      c.read(chatListProvider.notifier)
+          .onChatUpdate('missing', 'unknown', const {});
+
+      expect(_chat(c, 'g')?.name, 'Group');
+    });
+  });
+
+  group('pins and deleted previews', () {
+    late AppDatabase db;
+
+    setUp(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      db = AppDatabase.instance;
+      await db.initialize(inMemory: true);
+      await db.clear();
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    ProviderContainer dbContainer({required dynamic gateway}) {
+      final c = ProviderContainer(
+        overrides: [
+          userStoreProvider.overrideWith(() => _FakeUsers('me')),
+          databaseProvider.overrideWithValue(db),
+          apiGatewayProvider.overrideWithValue(gateway),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('pinChats, movePinnedChat and unpinChats keep the order', () async {
+      await db.chat.add({'uuid': 'g1', 'name': 'G1', 'type': 'GROUP'});
+      await db.chat.add({'uuid': 'g2', 'name': 'G2', 'type': 'GROUP'});
+      final gateway = FakeGateway(
+        FakeHttp.replying((options) {
+          final body = options.data;
+          final position = body is Map ? body['position'] : null;
+          return envelope(data: {'position': position, 'userEventID': 5});
+        }),
+      );
+      final c = dbContainer(gateway: gateway);
+      _seed(c, [
+        {'uuid': 'g1', 'name': 'G1', 'type': 'GROUP'},
+        {'uuid': 'g2', 'name': 'G2', 'type': 'GROUP'},
+      ]);
+      final notifier = c.read(chatListProvider.notifier);
+
+      await notifier.pinChats(['g1', 'g2', 'missing']);
+      expect(_chat(c, 'g1')?.pinPosition, 0);
+      expect(_chat(c, 'g2')?.pinPosition, 1);
+      expect(gateway.requests.map((r) => r.path), ['/chat/pin', '/chat/pin']);
+
+      await notifier.movePinnedChat('g1', 1);
+      expect(_order(c), ['g2', 'g1']);
+      expect(_chat(c, 'g1')?.pinPosition, 1);
+
+      await notifier.unpinChats(['g1']);
+      expect(_chat(c, 'g1')?.isPinned, isFalse);
+      expect(_chat(c, 'g2')?.pinPosition, 0);
+      expect(gateway.requests.last.path, '/chat/pin');
+    });
+
+    test('a failed move restores the previous pin order', () async {
+      final c = dbContainer(gateway: FakeGateway.offline());
+      _seed(c, [
+        {'uuid': 'g1', 'name': 'G1', 'type': 'GROUP', 'pinPosition': 0},
+        {'uuid': 'g2', 'name': 'G2', 'type': 'GROUP', 'pinPosition': 1},
+      ]);
+      final notifier = c.read(chatListProvider.notifier);
+
+      await notifier.movePinnedChat('g1', 1);
+
+      expect(_order(c), ['g1', 'g2']);
+      expect(_chat(c, 'g1')?.pinPosition, 0);
+      expect(_chat(c, 'g2')?.pinPosition, 1);
+    });
+
+    test('a failed unpin is ignored', () async {
+      final c = dbContainer(gateway: FakeGateway.offline());
+      _seed(c, [
+        {'uuid': 'g1', 'name': 'G1', 'type': 'GROUP', 'pinPosition': 0},
+        {'uuid': 'g2', 'name': 'G2', 'type': 'GROUP', 'pinPosition': 1},
+      ]);
+
+      await c.read(chatListProvider.notifier).unpinChats(['g1', 'missing']);
+
+      expect(_chat(c, 'g1')?.isPinned, isFalse);
+      expect(_chat(c, 'g2')?.pinPosition, 0);
+    });
+
+    test('deleting the preview message loads the previous one', () async {
+      await db.chat.add({'uuid': 'g', 'name': 'Group', 'type': 'GROUP'});
+      await db.message.add({
+        'id': 1,
+        'chatUUID': 'g',
+        'subID': 0,
+        'senderUUID': 'u',
+        'content': 'older',
+        'createdAt': '2026-01-01T10:00:00.000Z',
+      });
+      final c = dbContainer(gateway: FakeGateway.always({'success': true}));
+      _seed(c, [
+        {
+          'uuid': 'g',
+          'name': 'Group',
+          'type': 'GROUP',
+          'lastMessage': {'id': 2, 'subID': 0, 'messageID': 2, 'content': 'gone'},
+        },
+      ]);
+
+      c.read(chatListProvider.notifier).onMessageUpdate('g', 0, '2', 'delete', {});
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(_chat(c, 'g')?.lastMessage?['content'], 'older');
+    });
+
+    test('deleting a preview with no older message clears it', () async {
+      await db.chat.add({'uuid': 'g', 'name': 'Group', 'type': 'GROUP'});
+      final c = dbContainer(gateway: FakeGateway.always({'success': true}));
+      _seed(c, [
+        {
+          'uuid': 'g',
+          'name': 'Group',
+          'type': 'GROUP',
+          'lastMessage': {'id': 2, 'subID': 0, 'messageID': 2, 'content': 'gone'},
+        },
+      ]);
+      final notifier = c.read(chatListProvider.notifier);
+
+      notifier.onMessageUpdate('g', 1, '2', 'delete', {});
+      notifier.onMessageUpdate('g', 0, '99', 'delete', {});
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(_chat(c, 'g')?.lastMessage?['content'], 'gone');
+
+      notifier.onMessageUpdate('g', 0, '2', 'delete', {});
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(_chat(c, 'g')?.lastMessage, isNull);
+    });
   });
 }

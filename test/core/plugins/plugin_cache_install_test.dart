@@ -350,4 +350,44 @@ void main() {
     expect(marker.existsSync(), isTrue);
     expect(buildDir.existsSync(), isFalse);
   });
+
+  test('a non-zip payload is refused as a corrupt bundle', () async {
+    final bytes = Uint8List.fromList([1, 2, 3, 4]);
+    final cache = cacheWith(_StreamAdapter(bytes));
+
+    await expectLater(
+      cache.load(slug: 'clock', version: '1.0.0', bundle: _bundle(bytes)),
+      throwsA(
+        isA<PluginCacheException>().having((e) => e.code, 'code', 'corrupt_bundle'),
+      ),
+    );
+    expect(Directory('${root.path}/clock/1.0.0.tmp').existsSync(), isFalse);
+  });
+
+  test('replaces an empty target, collects old versions and enforces the budget', (
+    ) async {
+    final target = Directory('${root.path}/clock/1.0.0')..createSync(recursive: true);
+    final oldSame = Directory('${root.path}/clock/0.9.0')..createSync(recursive: true);
+    File('${oldSame.path}/index.html').writeAsStringSync('<html></html>');
+    final other = Directory('${root.path}/other/0.1.0')
+      ..createSync(recursive: true);
+    final big = File('${other.path}/big.bin');
+    final raf = big.openSync(mode: FileMode.write);
+    raf.truncateSync(PluginCache.budgetBytes + 1);
+    raf.closeSync();
+    File('${other.path}/index.html').writeAsStringSync('<html></html>');
+
+    final zip = _validBundle();
+    final cache = cacheWith(_StreamAdapter(zip));
+    final build = await cache.load(
+      slug: 'clock',
+      version: '1.0.0',
+      bundle: _bundle(zip),
+    );
+
+    expect(build.isFile, isTrue);
+    expect(target.existsSync(), isTrue);
+    expect(oldSame.existsSync(), isFalse);
+    expect(other.existsSync(), isFalse);
+  });
 }

@@ -527,6 +527,24 @@ void main() {
     );
   });
 
+  group('background handler and lifecycle helpers', () {
+    test('the background handler shows the remote notification', () async {
+      await firebaseMessagingBackgroundHandler(
+        RemoteMessage(data: payload()),
+      );
+
+      expect(notifications.showCount, 1);
+      expect(notifications.last.body, 'hello');
+    });
+
+    test('init and requestPermissions are safe without firebase', () async {
+      await manager.init();
+      await manager.requestPermissions();
+
+      expect(manager, isNotNull);
+    });
+  });
+
   group('setLifecycle', () {
     test('resumed makes the app active', () async {
       manager.setLifecycle(AppLifecycleState.resumed);

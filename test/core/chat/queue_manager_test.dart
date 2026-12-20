@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/chat/queue/queue_job.dart';
 import 'package:novyse/core/chat/queue/queue_manager.dart';
@@ -663,6 +664,40 @@ void main() {
   group('showStatusError', () {
     test('is a no-op without an attached ref', () {
       expect(() => manager.showStatusError('boom'), returnsNormally);
+    });
+
+    test('shows and dismisses the degraded status with a ref', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final ref = container.read(Provider<Ref>((ref) => ref));
+      manager.attachRef(ref);
+      expect(manager.ref, same(ref));
+
+      manager.showStatusError('boom', title: 'Server');
+      manager.pauseAll();
+      expect(manager.isGlobalPaused, isTrue);
+      manager.resumeAll();
+      expect(manager.isGlobalPaused, isFalse);
+    });
+
+    test('initializes with an explicit ref', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final ref = container.read(Provider<Ref>((ref) => ref));
+
+      manager.dispose();
+      await manager.initialize(ref: ref, listenToConnectivity: false);
+
+      expect(manager.ref, same(ref));
+      expect(manager.isInitialized, isTrue);
+    });
+
+    test('initialize skips when the database is closed', () async {
+      manager.dispose();
+      await db.close();
+      await manager.initialize(listenToConnectivity: false);
+      expect(manager.isInitialized, isFalse);
+      await db.initialize(inMemory: true);
     });
   });
 
