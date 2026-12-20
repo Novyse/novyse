@@ -268,4 +268,42 @@ void main() {
     expect(encoded, isNot(contains('sessionId')));
     expect(encoded, contains('correlationId'));
   });
+
+  test('multipart bodies log a field/file shape and byte count', () async {
+    final dio = withAdapter(_FakeAdapter('{"ok":true}'));
+    final form = FormData.fromMap(<String, Object?>{
+      'title': 'report',
+      'file': MultipartFile.fromBytes(<int>[1, 2, 3, 4], filename: 'a.bin'),
+    });
+
+    await dio.post<Object?>('/upload', data: form);
+    await AppLog.flush();
+
+    final request = (await records()).first;
+    final data = request['data']! as Map<String, Object?>;
+    final http = data['http']! as Map<String, Object?>;
+    final shape = data['request']! as Map<String, Object?>;
+    expect(http['reqBytes'], greaterThan(0));
+    expect(shape['type'], 'form');
+    expect(shape['fields'], 1);
+    expect(shape['files'], 1);
+  });
+
+  test('raw byte bodies log their byte length', () async {
+    final dio = withAdapter(_FakeAdapter('{}'));
+
+    await dio.post<Object?>(
+      '/bytes',
+      data: Uint8List.fromList(<int>[9, 8, 7]),
+      options: Options(contentType: 'application/octet-stream'),
+    );
+    await AppLog.flush();
+
+    final request = (await records()).first;
+    final data = request['data']! as Map<String, Object?>;
+    final http = data['http']! as Map<String, Object?>;
+    final shape = data['request']! as Map<String, Object?>;
+    expect(http['reqBytes'], 3);
+    expect(shape, <String, Object?>{'type': 'bytes', 'len': 3});
+  });
 }
