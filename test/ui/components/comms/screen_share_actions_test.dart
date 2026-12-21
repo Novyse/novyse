@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/audio/share_audio.dart';
 import 'package:novyse/core/comms/comms_controller.dart';
@@ -17,14 +18,29 @@ import 'package:novyse/ui/components/comms/screen_share_selector_modal.dart';
 
 final en = AppLocalizationsEn();
 
-class _Comms extends CommsNotifier {
+class CommsFake extends CommsNotifier {
+  CommsFake([this.seed = const CommsState()]);
+
+  final CommsState seed;
   int startCalls = 0;
   int stopCalls = 0;
   int switchCalls = 0;
   int audioCalls = 0;
+  int publishPreviewCalls = 0;
+  String? startResult;
+  bool switchResult = false;
+  bool setAudioResult = false;
+  String? lastSourceId;
+  ScreenShareConfig? lastConfig;
+  bool? lastCaptureScreenAudio;
+  ScreenShareAudioTarget? lastAudioTarget;
+  String? switchTrackSid;
+  String? switchSourceId;
+  final audioLog =
+      <({String trackSid, bool enabled, ScreenShareAudioTarget? target})>[];
 
   @override
-  CommsState build() => const CommsState();
+  CommsState build() => seed;
 
   @override
   Future<String?> startScreenShare({
@@ -34,7 +50,24 @@ class _Comms extends CommsNotifier {
     ScreenShareAudioTarget? audioTarget,
   }) async {
     startCalls++;
-    return null;
+    lastSourceId = sourceId;
+    lastConfig = config;
+    lastCaptureScreenAudio = captureScreenAudio;
+    lastAudioTarget = audioTarget;
+    return startResult;
+  }
+
+  @override
+  Future<String?> publishPreviewShare({
+    required LocalVideoTrack videoTrack,
+    List<LocalAudioTrack> audioTracks = const [],
+    required ScreenShareConfig config,
+    bool captureScreenAudio = true,
+    String? sourceId,
+    ScreenShareAudioTarget? audioTarget,
+  }) async {
+    publishPreviewCalls++;
+    return startResult;
   }
 
   @override
@@ -48,7 +81,9 @@ class _Comms extends CommsNotifier {
     String newSourceId,
   ) async {
     switchCalls++;
-    return false;
+    switchTrackSid = trackSid;
+    switchSourceId = newSourceId;
+    return switchResult;
   }
 
   @override
@@ -58,16 +93,19 @@ class _Comms extends CommsNotifier {
     ScreenShareAudioTarget? target,
   }) async {
     audioCalls++;
-    return false;
+    audioLog.add((trackSid: trackSid, enabled: enabled, target: target));
+    return setAudioResult;
   }
 }
 
 Future<ProviderContainer> pumpFlow(
   WidgetTester tester, {
   required void Function(BuildContext context, WidgetRef ref) onPressed,
+  CommsFake? comms,
 }) async {
+  final controller = comms ?? CommsFake();
   final container = ProviderContainer(
-    overrides: [commsProvider.overrideWith(() => _Comms())],
+    overrides: [commsProvider.overrideWith(() => controller)],
   );
   addTearDown(container.dispose);
 
@@ -161,12 +199,30 @@ void main() {
 
     await press(tester, en.cancel);
 
-    final comms = container.read(commsProvider.notifier) as _Comms;
+    final comms = container.read(commsProvider.notifier) as CommsFake;
     expect(comms.startCalls, 0);
     expect(comms.stopCalls, 0);
     expect(comms.switchCalls, 0);
     expect(comms.audioCalls, 0);
     expect(find.byType(ScreenShareSelectorModal), findsNothing);
+  });
+
+  testWidgets('cancelling without an initial config reads the settings', (
+    tester,
+  ) async {
+    final container = await pumpFlow(
+      tester,
+      onPressed: (context, ref) => ScreenShareActions.startShareFlow(
+        context,
+        ref,
+      ),
+    );
+
+    expect(find.byType(ScreenShareSelectorModal), findsOneWidget);
+    await press(tester, en.cancel);
+
+    final comms = container.read(commsProvider.notifier) as CommsFake;
+    expect(comms.startCalls, 0);
   });
 
   testWidgets('starting the setup flow publishes the chosen source', (
@@ -183,7 +239,7 @@ void main() {
 
     await press(tester, en.screenShareStart);
 
-    final comms = container.read(commsProvider.notifier) as _Comms;
+    final comms = container.read(commsProvider.notifier) as CommsFake;
     expect(comms.startCalls, 1);
     expect(find.byType(ScreenShareSelectorModal), findsNothing);
   });
@@ -199,7 +255,7 @@ void main() {
 
     await press(tester, en.cancel);
 
-    final comms = container.read(commsProvider.notifier) as _Comms;
+    final comms = container.read(commsProvider.notifier) as CommsFake;
     expect(comms.stopCalls, 0);
     expect(comms.switchCalls, 0);
     expect(comms.audioCalls, 0);
@@ -217,11 +273,160 @@ void main() {
 
     await press(tester, en.screenShareApply);
 
-    final comms = container.read(commsProvider.notifier) as _Comms;
+    final comms = container.read(commsProvider.notifier) as CommsFake;
     expect(comms.startCalls, 0);
     expect(comms.stopCalls, 0);
     expect(comms.switchCalls, 0);
     expect(comms.audioCalls, 0);
     expect(find.byType(ScreenShareEditModal), findsNothing);
+  });
+
+  testWidgets('starting the setup flow tolerates a successful SID', (
+    tester,
+  ) async {
+    final comms = CommsFake()..startResult = 'TR_NEW';
+    final container = await pumpFlow(
+      tester,
+      comms: comms,
+      onPressed: (context, ref) => ScreenShareActions.startShareFlow(
+        context,
+        ref,
+        initial: const ScreenShareConfig(),
+      ),
+    );
+
+    await press(tester, en.screenShareStart);
+
+    final c = container.read(commsProvider.notifier) as CommsFake;
+    expect(c.startCalls, 1);
+    expect(c.lastSourceId, 'screen-1');
+    expect(c.lastConfig, isNotNull);
+    expect(find.byType(ScreenShareSelectorModal), findsNothing);
+  });
+
+  testWidgets('repicking the source stops the share and reopens setup', (
+    tester,
+  ) async {
+    ScreenShareSelectorModal.debugUseCustomPicker = false;
+    final container = await pumpFlow(
+      tester,
+      onPressed: (context, ref) =>
+          ScreenShareActions.editShareFlow(context, ref, 'TR_1'),
+    );
+
+    expect(find.byType(ScreenShareEditModal), findsOneWidget);
+    await tester.tap(find.text(en.screenShareChangeSource));
+    await tester.pumpAndSettle();
+
+    final comms = container.read(commsProvider.notifier) as CommsFake;
+    expect(comms.stopCalls, 1);
+    expect(find.byType(ScreenShareSelectorModal), findsOneWidget);
+
+    await press(tester, en.cancel);
+  });
+
+  testWidgets('a source switch failure does not touch the audio', (
+    tester,
+  ) async {
+    final comms = CommsFake(
+      const CommsState(screenShareAudioSids: {'TR_1': 'TR_A'}),
+    )..switchResult = false;
+    final container = await pumpFlow(
+      tester,
+      comms: comms,
+      onPressed: (context, ref) =>
+          ScreenShareActions.editShareFlow(context, ref, 'TR_1'),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    final tile = find.ancestor(
+      of: find.text('Screen 1'),
+      matching: find.byType(InkWell),
+    );
+    tester.widget<InkWell>(tile.first).onTap!();
+    await tester.pump();
+    await press(tester, en.screenShareApply);
+
+    final c = container.read(commsProvider.notifier) as CommsFake;
+    expect(c.switchCalls, 1);
+    expect(c.switchTrackSid, 'TR_1');
+    expect(c.switchSourceId, 'screen-1');
+    expect(c.audioCalls, 0);
+  });
+
+  testWidgets('switching the source then applying audio uses the desktop target', (
+    tester,
+  ) async {
+    final comms = CommsFake(
+      const CommsState(screenShareAudioSids: {'TR_1': 'TR_A'}),
+    )
+      ..switchResult = true
+      ..setAudioResult = true;
+    final container = await pumpFlow(
+      tester,
+      comms: comms,
+      onPressed: (context, ref) =>
+          ScreenShareActions.editShareFlow(context, ref, 'TR_1'),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    final tile = find.ancestor(
+      of: find.text('Screen 1'),
+      matching: find.byType(InkWell),
+    );
+    tester.widget<InkWell>(tile.first).onTap!();
+    await tester.pump();
+    await press(tester, en.screenShareApply);
+
+    final c = container.read(commsProvider.notifier) as CommsFake;
+    expect(c.switchCalls, 1);
+    expect(c.audioCalls, 1);
+    expect(c.audioLog.single.enabled, isTrue);
+    expect(c.audioLog.single.target, const ScreenShareAudioTarget.desktop());
+  });
+
+  testWidgets('turning the audio off passes a null target', (tester) async {
+    final comms = CommsFake(
+      const CommsState(
+        screenShareAudioTargets: {'TR_1': ScreenShareAudioTarget.desktop()},
+      ),
+    );
+    final container = await pumpFlow(
+      tester,
+      comms: comms,
+      onPressed: (context, ref) =>
+          ScreenShareActions.editShareFlow(context, ref, 'TR_1'),
+    );
+
+    await press(tester, en.screenShareApply);
+
+    final c = container.read(commsProvider.notifier) as CommsFake;
+    expect(c.audioCalls, 1);
+    expect(c.audioLog.single.trackSid, 'TR_1');
+    expect(c.audioLog.single.enabled, isFalse);
+    expect(c.audioLog.single.target, isNull);
+  });
+
+  testWidgets('a refused desktop audio does not retry as a fallback', (
+    tester,
+  ) async {
+    final comms = CommsFake(
+      const CommsState(screenShareAudioSids: {'TR_1': 'TR_A'}),
+    )..setAudioResult = false;
+    final container = await pumpFlow(
+      tester,
+      comms: comms,
+      onPressed: (context, ref) =>
+          ScreenShareActions.editShareFlow(context, ref, 'TR_1'),
+    );
+
+    await press(tester, en.screenShareApply);
+
+    final c = container.read(commsProvider.notifier) as CommsFake;
+    expect(c.audioCalls, 1);
+    expect(c.audioLog.single.enabled, isTrue);
+    expect(c.audioLog.single.target, const ScreenShareAudioTarget.desktop());
   });
 }
