@@ -204,4 +204,15 @@ void main() {
 
     expect(find.text('null'), findsOneWidget);
   });
+
+  testWidgets('storage lookup errors degrade to null', (tester) async {
+    // A regular file where the user directory should be makes the storage
+    // directory creation fail, so both ref resolution paths throw.
+    File('${tmp.path}/me').writeAsStringSync('not a directory');
+
+    await tester.pumpWidget(_resolver(ref: 'bad.bin', fileUUID: 'f9'));
+    await settle(tester);
+
+    expect(find.text('null'), findsOneWidget);
+  });
 }
