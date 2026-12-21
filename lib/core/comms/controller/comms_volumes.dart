@@ -117,6 +117,11 @@ mixin CommsVolumesMixin on Notifier<CommsState> {
   Future<void> toggleLocalMute(String id) async {
     final current = state.localMuted[id] ?? false;
     final updated = Map<String, bool>.from(state.localMuted)..[id] = !current;
+    AppLog.debug(
+      LogEvents.commsAudio,
+      message: 'remote audio local mute toggled',
+      data: <String, Object?>{'target': id, 'muted': updated[id] ?? false},
+    );
     state = state.copyWith(localMuted: updated);
     await CommsAudio.applyToRoom(
       room: state.room,

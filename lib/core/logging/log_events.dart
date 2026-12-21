@@ -103,6 +103,7 @@ class LogEvents {
   static const String commsLeave = 'comms.leave';
   static const String commsScreen = 'comms.screen';
   static const String commsDevices = 'comms.devices';
+  static const String commsAudio = 'comms.audio';
 
   // ui
   static const String uiNavigate = 'ui.navigate';
@@ -191,6 +192,7 @@ class LogEvents {
     commsLeave,
     commsScreen,
     commsDevices,
+    commsAudio,
     uiNavigate,
     uiAction,
     uiError,

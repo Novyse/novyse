@@ -16,6 +16,14 @@ mixin CommsLocalMediaMixin
           deviceId: _microphoneDeviceId(),
         ),
       );
+      AppLog.info(
+        LogEvents.commsAudio,
+        message: 'microphone toggled',
+        data: <String, Object?>{
+          'enabled': next,
+          'deviceId': _microphoneDeviceId(),
+        },
+      );
       state = state.copyWith(
         isAudioEnabled: next,
         wasMicEnabledBeforeSpeakerMute: (!state.isAudioOutputEnabled && !next)
@@ -48,6 +56,14 @@ mixin CommsLocalMediaMixin
         audioCaptureOptions: microphoneCaptureOptions(
           deviceId: _microphoneDeviceId(),
         ),
+      );
+      AppLog.info(
+        LogEvents.commsAudio,
+        message: 'microphone state changed',
+        data: <String, Object?>{
+          'enabled': enabled,
+          'deviceId': _microphoneDeviceId(),
+        },
       );
       state = state.copyWith(isAudioEnabled: enabled);
       (this as CommsNotifier).syncCommsNotification();

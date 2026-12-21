@@ -52,6 +52,7 @@ class CommsDevicesNotifier extends Notifier<CommsDevicesState> {
     _deviceSub?.cancel();
     try {
       _deviceSub = Hardware.instance.onDeviceChange.stream.listen((_) async {
+        AppLog.debug(LogEvents.commsDevices, message: 'os device change event');
         // Emit after re-enumerating, so listeners see the new device set: the
         // event on its own says nothing about what is available now.
         await refresh();
@@ -105,6 +106,18 @@ class CommsDevicesNotifier extends Notifier<CommsDevicesState> {
       );
 
       _clampSelectionToAvailable();
+      AppLog.debug(
+        LogEvents.commsDevices,
+        message: 'devices enumerated',
+        data: <String, Object?>{
+          'inputs': audioInputs.devices.length,
+          'outputs': audioOutputs.devices.length,
+          'defaultInput': osDefaults.inputId,
+          'defaultOutput': osDefaults.outputId,
+          'selectedInput': state.selectedAudioInputId,
+          'selectedOutput': state.selectedAudioOutputId,
+        },
+      );
     } catch (e) {
       AppLog.warn(LogEvents.commsDevices, message: 'enumerate failed', err: e);
       state = state.copyWith(loading: false, errorMessage: () => e.toString());
@@ -152,19 +165,34 @@ class CommsDevicesNotifier extends Notifier<CommsDevicesState> {
       return CommsDevicesDefaults.kDefaultId;
     }
 
+    final input = clamp(state.selectedAudioInputId, state.audioInputs);
+    final output = clamp(state.selectedAudioOutputId, state.audioOutputs);
+    final video = clamp(state.selectedVideoInputId, state.videoInputs);
+    if (input != state.selectedAudioInputId) {
+      AppLog.info(
+        LogEvents.commsDevices,
+        message: 'input device unavailable, using default',
+        data: <String, Object?>{'was': state.selectedAudioInputId},
+      );
+    }
+    if (output != state.selectedAudioOutputId) {
+      AppLog.info(
+        LogEvents.commsDevices,
+        message: 'output device unavailable, using default',
+        data: <String, Object?>{'was': state.selectedAudioOutputId},
+      );
+    }
+    if (video != state.selectedVideoInputId) {
+      AppLog.debug(
+        LogEvents.commsDevices,
+        message: 'video device unavailable, using default',
+        data: <String, Object?>{'was': state.selectedVideoInputId},
+      );
+    }
     state = state.copyWith(
-      selectedAudioInputId: clamp(
-        state.selectedAudioInputId,
-        state.audioInputs,
-      ),
-      selectedAudioOutputId: clamp(
-        state.selectedAudioOutputId,
-        state.audioOutputs,
-      ),
-      selectedVideoInputId: clamp(
-        state.selectedVideoInputId,
-        state.videoInputs,
-      ),
+      selectedAudioInputId: input,
+      selectedAudioOutputId: output,
+      selectedVideoInputId: video,
     );
   }
 

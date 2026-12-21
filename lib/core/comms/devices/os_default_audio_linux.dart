@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:novyse/core/comms/devices/os_default_audio_stub.dart';
+import 'package:novyse/core/logging/log.dart';
+import 'package:novyse/core/logging/log_events.dart';
 
 /// Reads the default capture and render endpoints on Linux via PulseAudio / PipeWire (`pactl`).
 Future<OsDefaultAudioNames> readLinuxDefaultAudioNames() async {
@@ -26,14 +28,37 @@ class _LinuxDefaultAudio {
     try {
       // `pactl get-default-sink` / `pactl get-default-source`
       final nameResult = await Process.run('pactl', ['get-default-$type']);
-      if (nameResult.exitCode != 0) return null;
+      if (nameResult.exitCode != 0) {
+        AppLog.debug(
+          LogEvents.commsDevices,
+          message: 'pactl default read failed',
+          data: <String, Object?>{
+            'target': type,
+            'exitCode': nameResult.exitCode,
+          },
+        );
+        return null;
+      }
       final name = (nameResult.stdout as String).trim();
-      if (name.isEmpty) return null;
+      if (name.isEmpty) {
+        AppLog.debug(
+          LogEvents.commsDevices,
+          message: 'pactl default empty',
+          data: <String, Object?>{'target': type},
+        );
+        return null;
+      }
 
       // Retrieve the friendly description for this device.
       final label = await _deviceDescription(type, name);
       return (id: name, label: label);
-    } catch (_) {
+    } catch (e) {
+      AppLog.debug(
+        LogEvents.commsDevices,
+        message: 'pactl default read error',
+        data: <String, Object?>{'target': type},
+        err: e,
+      );
       return null;
     }
   }

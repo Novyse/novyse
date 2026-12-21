@@ -23,6 +23,18 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
     return '${state.systemDefaultAudioOutput.id}|${ids.join(',')}';
   }
 
+  /// Subscribed remote audio tracks in [room].
+  int _remoteAudioTrackCount(Room? room) {
+    if (room == null) return 0;
+    var count = 0;
+    for (final participant in room.remoteParticipants.values) {
+      count += participant.audioTrackPublications
+          .where((pub) => pub.track != null)
+          .length;
+    }
+    return count;
+  }
+
   /// Watches the device set while a room is connected.
   ///
   /// Both directions are routed only on join, on track subscribe and when the
@@ -36,6 +48,10 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
           .read(commsDevicesProvider.notifier)
           .deviceChanges
           .listen((_) {
+            AppLog.debug(
+              LogEvents.commsDevices,
+              message: 'device change notification',
+            );
             _reapplyOutputAfterDeviceChange();
             _reapplyInputAfterDeviceChange();
           });
@@ -51,6 +67,7 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
     _outputReapplyDebounce = null;
     _inputReapplyDebounce?.cancel();
     _inputReapplyDebounce = null;
+    _appliedOutputSignature = null;
   }
 
   void _reapplyOutputAfterDeviceChange() {
@@ -58,7 +75,21 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
     final signature = _outputSignature(ref.read(commsDevicesProvider));
     // Re-enumerations that end up with the same devices are not a reason to
     // restart the playout stream.
-    if (signature == _appliedOutputSignature) return;
+    if (signature == _appliedOutputSignature) {
+      AppLog.debug(
+        LogEvents.commsDevices,
+        message: 'output reapply skipped: devices unchanged',
+      );
+      return;
+    }
+    AppLog.info(
+      LogEvents.commsDevices,
+      message: 'device change: scheduling output reapply',
+      data: <String, Object?>{
+        'savedOutput': _savedDeviceId(CommsDevicesDefaults.kAudioOutputKey),
+        'resolvedOutput': _resolvedOutputDeviceId(),
+      },
+    );
     _outputReapplyDebounce?.cancel();
     _outputReapplyDebounce = Timer(const Duration(milliseconds: 400), () {
       _outputReapplyDebounce = null;
@@ -108,6 +139,11 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
     try {
       await ref.read(commsDevicesProvider.notifier).refresh();
       if (!_inputNeedsReopen()) return;
+      AppLog.info(
+        LogEvents.commsDevices,
+        message: 'microphone out of sync; reopening',
+        data: <String, Object?>{'target': _microphoneDeviceId()},
+      );
       await _reopenMicrophone();
     } catch (e) {
       AppLog.warn(LogEvents.commsDevices, message: 'microphone reconcile failed', err: e);
@@ -116,6 +152,11 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
 
   void _reapplyInputAfterDeviceChange() {
     if (!_inputNeedsReopen()) return;
+    AppLog.info(
+      LogEvents.commsDevices,
+      message: 'device change: scheduling microphone reopen',
+      data: <String, Object?>{'target': _microphoneDeviceId()},
+    );
     _inputReapplyDebounce?.cancel();
     _inputReapplyDebounce = Timer(const Duration(milliseconds: 400), () {
       _inputReapplyDebounce = null;
@@ -150,6 +191,11 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
           audioCaptureOptions: microphoneCaptureOptions(deviceId: target),
         );
       }
+      AppLog.info(
+        LogEvents.commsDevices,
+        message: 'microphone reopened',
+        data: <String, Object?>{'deviceId': target, 'restarted': reopened},
+      );
     } catch (e) {
       AppLog.warn(LogEvents.commsDevices, message: 'microphone reopen failed', err: e);
     }
@@ -158,11 +204,21 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
   /// Persist + immediately apply a new microphone (live switch if publishing).
   Future<void> setAudioInputDevice(String deviceId) async {
     await ref.read(commsDevicesProvider.notifier).setAudioInput(deviceId);
+    AppLog.debug(
+      LogEvents.commsDevices,
+      message: 'microphone selection saved',
+      data: <String, Object?>{'selected': deviceId},
+    );
     final local = state.room?.localParticipant;
     if (local == null) return;
     final target = deviceId == CommsDevicesDefaults.kDefaultId
         ? _microphoneDeviceId()
         : CommsDevicesDefaults.resolveLiveKitDeviceId(deviceId);
+    AppLog.info(
+      LogEvents.commsDevices,
+      message: 'microphone device selected',
+      data: <String, Object?>{'selected': deviceId, 'target': target},
+    );
     try {
       var switched = false;
       for (final pub in local.audioTrackPublications.toList()) {
@@ -440,6 +496,14 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
   /// Persist + immediately route playout to a new output device.
   Future<void> setAudioOutputDevice(String deviceId) async {
     await ref.read(commsDevicesProvider.notifier).setAudioOutput(deviceId);
+    AppLog.info(
+      LogEvents.commsDevices,
+      message: 'output device selected',
+      data: <String, Object?>{
+        'selected': deviceId,
+        'resolved': _resolvedOutputDeviceId(),
+      },
+    );
     await applySavedAudioOutput();
   }
 
@@ -447,10 +511,25 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
   Future<void> applySavedAudioOutput() async {
     final room = state.room;
     if (room == null) return;
+    final devices = ref.read(commsDevicesProvider);
+    final saved = _savedDeviceId(CommsDevicesDefaults.kAudioOutputKey);
+    final resolved = _resolvedOutputDeviceId();
+    AppLog.info(
+      LogEvents.commsDevices,
+      message: 'applying audio output',
+      data: <String, Object?>{
+        'saved': saved,
+        'resolved': resolved,
+        'defaultOutput': devices.systemDefaultAudioOutput.id,
+        'outputs': devices.audioOutputs.length,
+        'remoteAudioTracks': _remoteAudioTrackCount(room),
+        'outputEnabled': state.isAudioOutputEnabled,
+      },
+    );
     try {
       await CommsDevicesPlatform.applyAudioOutput(
         room: room,
-        savedId: _resolvedOutputDeviceId(),
+        savedId: resolved,
       );
       _appliedOutputSignature = _outputSignature(
         ref.read(commsDevicesProvider),
@@ -484,6 +563,12 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
     final isMutingSpeaker = !next;
     final wasMicEnabled = state.isAudioEnabled;
     final syncMic = isMuteMicWithSpeakerEnabled;
+
+    AppLog.info(
+      LogEvents.commsAudio,
+      message: 'speaker output toggled',
+      data: <String, Object?>{'enabled': next},
+    );
 
     if (isMutingSpeaker) {
       // Muting the speaker (deafening).
@@ -529,7 +614,13 @@ mixin CommsDevicesLiveMixin on Notifier<CommsState>, CommsMediaSettingsMixin {
         track: track,
         savedOutputId: _savedDeviceId(CommsDevicesDefaults.kAudioOutputKey),
       );
-    } catch (_) {}
+    } catch (e) {
+      AppLog.warn(
+        LogEvents.commsDevices,
+        message: 'track output route failed',
+        err: e,
+      );
+    }
     if (track is RemoteAudioTrack) {
       await CommsAudio.applyAll(
         room: state.room,

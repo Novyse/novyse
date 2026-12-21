@@ -16,6 +16,9 @@ mixin CommsConnectionMixin
   /// Screen-share publication SIDs that were already live when the room was joined
   final Set<String> _preJoinScreenShareSids = <String>{};
 
+  /// Throttles the periodic receiver-stats log per remote audio track.
+  final Map<String, DateTime> _lastAudioStatsLog = {};
+
   @override
   bool get _isDisposed;
 
@@ -34,6 +37,11 @@ mixin CommsConnectionMixin
     }
 
     _preJoinScreenShareSids.clear();
+    AppLog.info(
+      LogEvents.commsJoin,
+      message: 'joining room',
+      data: <String, Object?>{'chatUUID': chatUUID, 'sub': sub},
+    );
 
     state = state.copyWith(
       connecting: true,
@@ -91,6 +99,16 @@ mixin CommsConnectionMixin
       // Audio setup in room
       try {
         await newRoom.startAudio();
+        AppLog.info(
+          LogEvents.commsAudio,
+          message: 'call audio started',
+          data: <String, Object?>{
+            'savedOutput': _savedDeviceId(CommsDevicesDefaults.kAudioOutputKey),
+            'resolvedOutput': _resolvedOutputDeviceId(),
+            'savedInput': _savedDeviceId(CommsDevicesDefaults.kAudioInputKey),
+            'resolvedInput': _microphoneDeviceId(),
+          },
+        );
       } catch (e) {
         AppLog.error(LogEvents.mediaError, message: 'start audio failed', err: e);
       }
@@ -141,6 +159,11 @@ mixin CommsConnectionMixin
             ),
           );
           if (!_isDisposed) {
+            AppLog.info(
+              LogEvents.commsAudio,
+              message: 'default microphone enabled',
+              data: <String, Object?>{'deviceId': _microphoneDeviceId()},
+            );
             state = state.copyWith(isAudioEnabled: true);
             (this as CommsNotifier).syncCommsNotification();
             await _reconcileMicrophoneDevice();
@@ -198,6 +221,18 @@ mixin CommsConnectionMixin
       })
       ..on<ActiveSpeakersChangedEvent>((event) {
         final next = event.speakers.map((p) => p.identity).toSet();
+        if (!setEquals(state.speakingParticipants, next)) {
+          AppLog.debug(
+            LogEvents.commsAudio,
+            message: 'active speakers changed',
+            data: <String, Object?>{
+              'speakers': [
+                for (final p in event.speakers)
+                  <String, Object?>{'id': p.identity, 'level': p.audioLevel},
+              ],
+            },
+          );
+        }
         _pendingSpeakers = next;
         final current = state.speakingParticipants;
         final someoneStarted = next.any((id) => !current.contains(id));
@@ -233,8 +268,36 @@ mixin CommsConnectionMixin
             }
           }
         }
+        var remoteAudio = 0;
+        for (final participant in event.room.remoteParticipants.values) {
+          remoteAudio += participant.audioTrackPublications
+              .where((pub) => pub.track != null)
+              .length;
+        }
+        AppLog.info(
+          LogEvents.commsAudio,
+          message: 'room connected event',
+          data: <String, Object?>{
+            'remoteParticipants': event.room.remoteParticipants.length,
+            'remoteAudioTracks': remoteAudio,
+          },
+        );
       })
       ..on<TrackSubscribedEvent>((event) {
+        final track = event.track;
+        if (track is RemoteAudioTrack) {
+          AppLog.info(
+            LogEvents.commsAudio,
+            message: 'remote audio track subscribed',
+            data: <String, Object?>{
+              'participant': event.participant.identity,
+              'trackSid': event.publication.sid,
+              'source': track.source.name,
+              'muted': event.publication.muted,
+            },
+          );
+          _watchAudioStats(event.participant, event.publication, track);
+        }
         if (event.track.source == TrackSource.screenShareVideo &&
             !_preJoinScreenShareSids.contains(event.publication.sid) &&
             !state.isShareVideoHidden(event.publication.sid)) {
@@ -244,6 +307,18 @@ mixin CommsConnectionMixin
         _notifyStateChange();
       })
       ..on<TrackUnsubscribedEvent>((event) {
+        if (event.track is RemoteAudioTrack) {
+          _lastAudioStatsLog.remove(event.publication.sid);
+          AppLog.info(
+            LogEvents.commsAudio,
+            message: 'remote audio track unsubscribed',
+            data: <String, Object?>{
+              'participant': event.participant.identity,
+              'trackSid': event.publication.sid,
+              'source': event.track.source.name,
+            },
+          );
+        }
         final hiddenByUs = state.isShareVideoHidden(event.publication.sid);
         if (event.track.source == TrackSource.screenShareVideo && !hiddenByUs) {
           SoundPlayer.instance.playSound('comms.screen_share.stop');
@@ -259,12 +334,48 @@ mixin CommsConnectionMixin
         _notifyStateChange();
       })
       ..on<TrackMutedEvent>((event) {
+        if (event.publication.kind == TrackType.AUDIO) {
+          AppLog.info(
+            LogEvents.commsAudio,
+            message: 'audio track muted',
+            data: <String, Object?>{
+              'participant': event.participant.identity,
+              'trackSid': event.publication.sid,
+              'source': event.publication.source.name,
+            },
+          );
+        }
         _notifyStateChange();
       })
       ..on<TrackUnmutedEvent>((event) {
+        if (event.publication.kind == TrackType.AUDIO) {
+          AppLog.info(
+            LogEvents.commsAudio,
+            message: 'audio track unmuted',
+            data: <String, Object?>{
+              'participant': event.participant.identity,
+              'trackSid': event.publication.sid,
+              'source': event.publication.source.name,
+            },
+          );
+        }
         _notifyStateChange();
       })
       ..on<LocalTrackPublishedEvent>((event) {
+        if (event.publication.kind == TrackType.AUDIO) {
+          final track = event.publication.track;
+          AppLog.info(
+            LogEvents.commsAudio,
+            message: 'local audio track published',
+            data: <String, Object?>{
+              'trackSid': event.publication.sid,
+              'source': event.publication.source.name,
+              'deviceId': track is LocalAudioTrack
+                  ? track.currentOptions.deviceId
+                  : null,
+            },
+          );
+        }
         if (event.publication.source == TrackSource.screenShareVideo) {
           state = state.copyWith(
             activeScreenShareTrackSids: {
@@ -277,6 +388,16 @@ mixin CommsConnectionMixin
         _notifyStateChange();
       })
       ..on<LocalTrackUnpublishedEvent>((event) {
+        if (event.publication.kind == TrackType.AUDIO) {
+          AppLog.info(
+            LogEvents.commsAudio,
+            message: 'local audio track unpublished',
+            data: <String, Object?>{
+              'trackSid': event.publication.sid,
+              'source': event.publication.source.name,
+            },
+          );
+        }
         if (event.publication.source == TrackSource.screenShareVideo) {
           final updatedSids = Set<String>.from(state.activeScreenShareTrackSids)
             ..remove(event.publication.sid);
@@ -297,16 +418,117 @@ mixin CommsConnectionMixin
         }
         _notifyStateChange();
       })
+      ..on<TrackSubscriptionExceptionEvent>((event) {
+        AppLog.warn(
+          LogEvents.commsAudio,
+          message: 'track subscription failed',
+          data: <String, Object?>{
+            'participant': event.participant?.identity,
+            'trackSid': event.sid,
+            'reason': event.reason.name,
+          },
+        );
+      })
+      ..on<TrackStreamStateUpdatedEvent>((event) {
+        if (event.publication.kind == TrackType.AUDIO) {
+          AppLog.debug(
+            LogEvents.commsAudio,
+            message: 'remote audio stream state',
+            data: <String, Object?>{
+              'participant': event.participant.identity,
+              'trackSid': event.publication.sid,
+              'state': event.streamState.name,
+            },
+          );
+        }
+      })
+      ..on<AudioPlaybackStatusChanged>((event) {
+        AppLog.info(
+          LogEvents.commsAudio,
+          message: 'audio playback status',
+          data: <String, Object?>{'isPlaying': event.isPlaying},
+        );
+      })
+      ..on<RoomReconnectingEvent>((_) {
+        AppLog.warn(LogEvents.commsJoin, message: 'room reconnecting');
+      })
+      ..on<RoomResumingEvent>((_) {
+        AppLog.info(LogEvents.commsJoin, message: 'room resuming');
+      })
+      ..on<RoomAttemptReconnectEvent>((event) {
+        AppLog.warn(
+          LogEvents.commsJoin,
+          message: 'room reconnect attempt',
+          data: <String, Object?>{
+            'attempt': event.attempt,
+            'maxAttempts': event.maxAttemptsRetry,
+          },
+        );
+      })
+      ..on<RoomReconnectedEvent>((_) {
+        AppLog.info(LogEvents.commsJoin, message: 'room reconnected');
+      })
       ..on<RoomDisconnectedEvent>((event) {
-        AppLog.warn(LogEvents.commsLeave, message: 'room disconnected');
+        AppLog.warn(
+          LogEvents.commsLeave,
+          message: 'room disconnected',
+          data: <String, Object?>{'reason': event.reason?.name},
+        );
         unawaited(leave());
       });
+  }
+
+  /// Logs periodic receiver stats for a remote audio track so a silent call
+  /// can be split between "audio no longer arrives" and "audio arrives but
+  /// the local playout is silent".
+  void _watchAudioStats(
+    RemoteParticipant participant,
+    RemoteTrackPublication publication,
+    RemoteAudioTrack track,
+  ) {
+    final sid = publication.sid;
+    final listener = track.createListener()
+      ..on<AudioReceiverStatsEvent>((event) {
+        final now = DateTime.now();
+        final last = _lastAudioStatsLog[sid];
+        if (last != null && now.difference(last) < const Duration(seconds: 5)) {
+          return;
+        }
+        _lastAudioStatsLog[sid] = now;
+        final stats = event.stats;
+        AppLog.debug(
+          LogEvents.commsAudio,
+          message: 'remote audio stats',
+          data: <String, Object?>{
+            'participant': participant.identity,
+            'trackSid': sid,
+            'source': publication.source.name,
+            'bitrate': event.currentBitrate.round(),
+            'bytesReceived': stats.bytesReceived?.toInt(),
+            'packetsLost': stats.packetsLost?.toInt(),
+            'jitter': stats.jitter,
+            'audioLevel': stats.audioSourceStats?.audioLevel,
+            'totalAudioEnergy': stats.totalAudioEnergy,
+            'muted': publication.muted,
+          },
+        );
+      });
+    track.onDispose(() => listener.dispose());
   }
 
   /// Disconnects from the current vocal room and resets state safely.
   Future<void> leave() async {
     if (_isLeaving) return;
     _isLeaving = true;
+    AppLog.info(
+      LogEvents.commsLeave,
+      message: 'leaving room',
+      data: <String, Object?>{
+        'chatUUID': state.currentChatUUID,
+        'sub': state.currentSub,
+      },
+    );
+    _lastAudioStatsLog.clear();
 
     _speakingDebounce?.cancel();
     _speakingDebounce = null;

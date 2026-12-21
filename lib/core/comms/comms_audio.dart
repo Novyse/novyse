@@ -142,6 +142,7 @@ abstract final class CommsAudio {
     required bool outputEnabled,
   }) async {
     if (room == null) return;
+    var applied = 0;
     for (final participant in room.remoteParticipants.values) {
       for (final pub in participant.audioTrackPublications) {
         final key = volKeyForPublication(participant, pub);
@@ -151,7 +152,17 @@ abstract final class CommsAudio {
           outputEnabled: outputEnabled,
         );
         await applyToTrack(pub.track, target);
+        applied++;
       }
     }
+    AppLog.debug(
+      LogEvents.commsAudio,
+      message: 'audio mix applied',
+      data: <String, Object?>{
+        'tracks': applied,
+        'outputEnabled': outputEnabled,
+        'locallyMuted': muted.length,
+      },
+    );
   }
 }
