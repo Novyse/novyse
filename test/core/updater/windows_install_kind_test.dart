@@ -69,6 +69,28 @@ void main() {
         isFalse,
       );
     });
+
+    test('matches the protected root itself and ignores blank roots', () {
+      expect(
+        isExecutableInProtectedRoot(r'C:\Program Files', environment: env),
+        isTrue,
+      );
+      expect(
+        isExecutableInProtectedRoot(
+          r'C:\Program Files\Novyse\novyse.exe',
+          environment: const {'ProgramFiles': '   '},
+        ),
+        isFalse,
+      );
+    });
+
+    test('reads the process environment when none is passed', () {
+      // The Linux test host has no ProgramFiles variables.
+      expect(
+        isExecutableInProtectedRoot(r'C:\Program Files\Novyse\novyse.exe'),
+        isFalse,
+      );
+    });
   });
 
   group('parseWindowsUninstallEntries', () {
@@ -91,6 +113,32 @@ HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\Other
       expect(entries.first.uninstallString, 'MsiExec.exe /I{ABC}');
       expect(entries.first.windowsInstaller, 1);
       expect(entries.last.windowsInstaller, 0);
+    });
+
+    test('reads expandable strings, decimal DWORDs and skips noise', () {
+      const output = r'''
+    DisplayName    REG_SZ    Orphan before any key
+HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B}
+    DisplayName    REG_EXPAND_SZ    Novyse Beta
+    InstallLocation    REG_EXPAND_SZ    %ProgramFiles%\Novyse\
+    UninstallString    REG_EXPAND_SZ    MsiExec.exe /X{B}
+    WindowsInstaller    REG_DWORD    1
+    DisplayName    REG_DWORD    ignored
+
+not a registry line
+HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\Empty
+
+''';
+      final entries = parseWindowsUninstallEntries(output);
+      expect(entries, hasLength(2));
+      expect(entries.first.displayName, 'Novyse Beta');
+      expect(entries.first.installLocation, r'%ProgramFiles%\Novyse\');
+      expect(entries.first.uninstallString, 'MsiExec.exe /X{B}');
+      expect(entries.first.windowsInstaller, 1);
+      expect(entries.last.displayName, isNull);
+      expect(entries.last.installLocation, isNull);
+      expect(entries.last.uninstallString, isNull);
+      expect(entries.last.windowsInstaller, isNull);
     });
   });
 
@@ -171,6 +219,99 @@ HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\Other
           executablePath: r'C:\Program Files\Novyse\novyse.exe',
         ),
         isFalse,
+      );
+    });
+
+    test('rejects an empty product name', () {
+      expect(
+        hasMsiUninstallEntry(
+          const [msiEntry],
+          productName: '   ',
+          executablePath: r'C:\Program Files\Novyse\novyse.exe',
+        ),
+        isFalse,
+      );
+    });
+
+    test('skips entries without a usable display name', () {
+      expect(
+        hasMsiUninstallEntry(
+          const [
+            WindowsUninstallEntry(keyPath: 'a', windowsInstaller: 1),
+            WindowsUninstallEntry(
+              keyPath: 'b',
+              displayName: '  ',
+              windowsInstaller: 1,
+            ),
+            WindowsUninstallEntry(
+              keyPath: 'c',
+              displayName: 'Other App',
+              windowsInstaller: 1,
+            ),
+          ],
+          productName: 'Novyse',
+          executablePath: r'C:\Program Files\Novyse\novyse.exe',
+        ),
+        isFalse,
+      );
+    });
+
+    test('uses the exact install location as a match', () {
+      expect(
+        hasMsiUninstallEntry(
+          const [msiEntry],
+          productName: ' novyse ',
+          executablePath: r'C:\Program Files\Novyse',
+        ),
+        isTrue,
+      );
+    });
+
+    test('an entry with a location needs a known executable path', () {
+      expect(
+        hasMsiUninstallEntry(const [msiEntry], productName: 'Novyse'),
+        isFalse,
+      );
+    });
+
+    test('an entry without a location or with a blank one matches', () {
+      expect(
+        hasMsiUninstallEntry(
+          const [
+            WindowsUninstallEntry(
+              keyPath: 'no-location',
+              displayName: 'Novyse',
+              windowsInstaller: 1,
+            ),
+          ],
+          productName: 'Novyse',
+        ),
+        isTrue,
+      );
+      expect(
+        hasMsiUninstallEntry(
+          const [
+            WindowsUninstallEntry(
+              keyPath: 'blank-location',
+              displayName: 'Novyse 1.2',
+              installLocation: '   ',
+              windowsInstaller: 1,
+            ),
+          ],
+          productName: 'Novyse',
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('Windows host detection', () {
+    test('non-Windows hosts report no MSI and a portable install', () {
+      expect(detectWindowsMsiInstall(productName: 'Novyse'), isFalse);
+      expect(detectWindowsInstallKind(), WindowsInstallKind.portable);
+      expect(
+        detectWindowsInstallKind(executablePath: r'C:\Novyse\novyse.exe'),
+        WindowsInstallKind.portable,
       );
     });
   });
