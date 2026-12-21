@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -6,6 +7,7 @@ import 'package:novyse/core/chat/queue/chat_queue_processor.dart';
 import 'package:novyse/core/chat/queue/queue_job.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/storage/database/database.dart';
+import 'package:novyse/core/storage/file/media_duration.dart';
 import 'package:novyse/core/storage/file/s3_adapter.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -19,6 +21,7 @@ class _FakeS3 extends S3Adapter {
 
   bool uploadResult = true;
   final Uint8List? downloadBytes;
+  Completer<bool>? uploadGate;
 
   final List<String> uploads = <String>[];
   final List<String> downloads = <String>[];
@@ -34,6 +37,8 @@ class _FakeS3 extends S3Adapter {
     void Function(int sent, int total)? onProgress,
   }) async {
     uploads.add(fileUUID);
+    final gate = uploadGate;
+    if (gate != null) return gate.future;
     onProgress?.call(bytes?.length ?? 5, bytes?.length ?? 10);
     return uploadResult;
   }
@@ -79,6 +84,7 @@ void main() {
   });
 
   tearDown(() async {
+    MediaDuration.debugDurationReader = null;
     setApiGatewayForTesting(null);
     await db.close();
   });
@@ -270,6 +276,87 @@ void main() {
     await _settle();
 
     expect(s3.downloads, ['f8']);
+  });
+
+  test('an inbound download fills the name from the file metadata', () async {
+    MediaDuration.debugDurationReader = (_) async => 3;
+    final s3 = _FakeS3(downloadBytes: Uint8List.fromList([4, 5, 6]));
+    setApiGatewayForTesting(
+      FakeGateway(
+        FakeHttp.always({
+          'downloadURL': 'https://s3.invalid/get/f8',
+          'name': 'clip.mp4',
+          'size': 3,
+        }),
+      ),
+    );
+    final processor = ChatQueueProcessor(chatUUID: 'chat-1', s3: s3);
+    addTearDown(processor.dispose);
+    final job = QueueJob(
+      id: 'dl-3',
+      chatUUID: 'chat-1',
+      type: JobType.fileDownload,
+      priority: JobPriority.background,
+      status: JobStatus.pending,
+      payload: {'fileUUID': 'f8', 'mimeType': 'video/mp4'},
+      createdAt: DateTime(2026, 1, 1),
+    );
+    await db.job.save(job.toMap());
+    processor.addJob(job);
+
+    processor.triggerProcess();
+    await _settle();
+
+    expect(job.payload['name'], 'clip.mp4');
+    expect(job.status, JobStatus.completed);
+  });
+
+  test('a higher priority message preempts an active file upload', () async {
+    final s3 = _FakeS3()..uploadGate = Completer<bool>();
+    setApiGatewayForTesting(FakeGateway.offline());
+    final processor = ChatQueueProcessor(chatUUID: 'chat-1', s3: s3);
+    final uploadJob = QueueJob(
+      id: 'up-preempt',
+      chatUUID: 'chat-1',
+      type: JobType.fileUpload,
+      priority: JobPriority.fileUpload,
+      status: JobStatus.pending,
+      payload: {
+        'fileUUID': 'f7',
+        'uploadURL': 'https://s3.invalid/put/f7',
+        'bytes': Uint8List.fromList([9, 9]),
+        'mimeType': 'image/png',
+      },
+      createdAt: DateTime(2026, 1, 1),
+    );
+    await db.job.save(uploadJob.toMap());
+    processor.addJob(uploadJob);
+    processor.triggerProcess();
+    for (var i = 0; i < 100 && s3.uploads.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+    expect(s3.uploads, ['f7']);
+
+    processor.isConnected = false;
+    final textJob = QueueJob(
+      id: 'msg-preempt',
+      chatUUID: 'chat-1',
+      type: JobType.outgoingMessage,
+      priority: JobPriority.textMessage,
+      status: JobStatus.pending,
+      payload: {
+        'message': {'id': 2, 'senderUUID': 'u1', 'content': 'urgent'},
+      },
+      createdAt: DateTime(2026, 1, 1),
+    );
+    processor.addJob(textJob);
+
+    expect(uploadJob.status, JobStatus.pending);
+    expect(uploadJob.cancelToken?.isCancelled, isTrue);
+
+    processor.dispose();
+    s3.uploadGate!.complete(true);
+    await _settle();
   });
 
   test('a download without a URL asks the server for one first', () async {
