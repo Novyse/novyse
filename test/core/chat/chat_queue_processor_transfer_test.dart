@@ -57,12 +57,17 @@ class _FakeS3 extends S3Adapter {
   }
 }
 
-/// Real delays, not just microtasks: the executor awaits the database and the
-/// fake transport, and those turns are longer than a bare `Duration.zero`
-/// under a full parallel run.
-Future<void> _settle() async {
-  for (var i = 0; i < 20; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 2));
+/// Polls until [condition] holds instead of sleeping a fixed delay: the
+/// executor awaits the database, the file storage and the fake transport, and
+/// those turns can outlast a fixed delay on a loaded CI runner.
+Future<void> _waitFor(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) return;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
   }
 }
 
@@ -155,7 +160,7 @@ void main() {
     processor.addJob(job);
 
     processor.triggerProcess();
-    await _settle();
+    await _waitFor(() => s3.uploads.isNotEmpty);
 
     expect(s3.uploads, ['f1']);
   });
@@ -184,9 +189,7 @@ void main() {
     processor.addJob(job);
 
     processor.triggerProcess();
-    for (var i = 0; i < 40 && job.progress <= 0; i++) {
-      await _settle();
-    }
+    await _waitFor(() => job.progress > 0);
 
     expect(job.progress, greaterThan(0));
   });
@@ -216,7 +219,7 @@ void main() {
     processor.addJob(job);
 
     processor.triggerProcess();
-    await _settle();
+    await _waitFor(() => s3.uploads.isNotEmpty);
 
     expect(s3.uploads, ['f1']);
     expect(job.status, isNot(JobStatus.completed));
@@ -245,7 +248,7 @@ void main() {
     processor.addJob(job);
 
     processor.triggerProcess();
-    await _settle();
+    await _waitFor(() => s3.uploads.isNotEmpty);
 
     expect(s3.uploads, ['f7']);
   });
@@ -273,7 +276,7 @@ void main() {
     processor.addJob(job);
 
     processor.triggerProcess();
-    await _settle();
+    await _waitFor(() => s3.downloads.isNotEmpty);
 
     expect(s3.downloads, ['f8']);
   });
@@ -305,7 +308,7 @@ void main() {
     processor.addJob(job);
 
     processor.triggerProcess();
-    await _settle();
+    await _waitFor(() => job.status == JobStatus.completed);
 
     expect(job.payload['name'], 'clip.mp4');
     expect(job.status, JobStatus.completed);
@@ -332,9 +335,7 @@ void main() {
     await db.job.save(uploadJob.toMap());
     processor.addJob(uploadJob);
     processor.triggerProcess();
-    for (var i = 0; i < 100 && s3.uploads.isEmpty; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 2));
-    }
+    await _waitFor(() => s3.uploads.isNotEmpty);
     expect(s3.uploads, ['f7']);
 
     processor.isConnected = false;
@@ -356,7 +357,7 @@ void main() {
 
     processor.dispose();
     s3.uploadGate!.complete(true);
-    await _settle();
+    await _waitFor(() => !processor.isProcessing);
   });
 
   test('a download without a URL asks the server for one first', () async {
@@ -377,7 +378,7 @@ void main() {
     processor.addJob(job);
 
     processor.triggerProcess();
-    await _settle();
+    await _waitFor(() => job.attempts > 0);
 
     expect(s3.downloads, isEmpty);
     expect(job.status, isNot(JobStatus.completed));

@@ -64,12 +64,30 @@ void main() {
     maxRetries: maxRetries,
   );
 
+  /// Polls until [condition] holds instead of sleeping a fixed delay, so the
+  /// database and fake transport turns can finish on a loaded CI runner.
+  Future<void> waitFor(
+    bool Function() condition, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    while (!condition()) {
+      if (DateTime.now().isAfter(deadline)) return;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
   Future<ChatQueueProcessor> run(QueueJob queued) async {
     final processor = ChatQueueProcessor(chatUUID: 'chat-1');
     await db.job.save(queued.toMap());
     processor.addJob(queued);
     processor.triggerProcess();
-    await bus.settle();
+    await waitFor(
+      () =>
+          queued.status == JobStatus.completed ||
+          queued.status == JobStatus.failed ||
+          queued.attempts > 0,
+    );
     await bus.settle();
     return processor;
   }
@@ -213,7 +231,7 @@ void main() {
     await db.job.save(queued.toMap());
     processor.addJob(queued);
     processor.triggerProcess();
-    await bus.settle();
+    await waitFor(() => queued.status == JobStatus.failed);
     await bus.settle();
 
     expect(processor.jobs.single.status, JobStatus.failed);
@@ -280,7 +298,7 @@ void main() {
     await db.job.save(queued.toMap());
     processor.addJob(queued);
     processor.triggerProcess();
-    await bus.settle();
+    await waitFor(() => queued.status == JobStatus.failed);
     await bus.settle();
 
     expect(processor.jobs.single.status, JobStatus.failed);
