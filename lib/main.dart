@@ -20,6 +20,7 @@ import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/notifications/fcm_service.dart';
 import 'package:novyse/core/notifications/notification_binder.dart';
 import 'package:novyse/core/notifications/notification_manager.dart';
+import 'package:novyse/core/performance/image_cache_limiter.dart';
 import 'package:novyse/core/share/share_intent_binder.dart';
 import 'package:novyse/core/shortcuts/shortcuts_binder.dart';
 import 'package:novyse/core/updater/app_updater.dart';
@@ -69,6 +70,7 @@ void main(List<String> args) {
 Future<void> _boot(List<String> args) async {
   final startup = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
+  ImageCacheLimiter.instance.install();
   await LogBootstrap.init();
   if (kIsWeb) usePathUrlStrategy();
   if (!kIsWeb) {
