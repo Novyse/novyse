@@ -52,5 +52,9 @@ void main() {
     test('handles unknown sound gracefully without throwing', () async {
       await player.playSound('unknown.sound.key');
     });
+
+    test('handles playback failure gracefully without throwing', () async {
+      await player.playSound('assets/audio/comms/join.wav');
+    });
   });
 }
