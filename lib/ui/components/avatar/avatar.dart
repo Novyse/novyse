@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -91,6 +93,8 @@ class Avatar extends ConsumerStatefulWidget {
 
 class _AvatarState extends ConsumerState<Avatar> {
   bool _isHovered = false;
+  String? _precachedUri;
+  int? _precachedCacheSize;
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +211,7 @@ class _AvatarState extends ConsumerState<Avatar> {
     final cacheSize = (widget.size * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(1, 1024);
+    _precacheAvatar(uri, cacheSize);
 
     if (kIsWeb) {
       final bytes = FileStorage.instance.getBytesSync(uri);
@@ -218,14 +223,24 @@ class _AvatarState extends ConsumerState<Avatar> {
           height: widget.size,
           cacheWidth: cacheSize,
           cacheHeight: cacheSize,
+          gaplessPlayback: true,
           errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
         );
       }
     }
 
-    if (uri.startsWith('http://') ||
-        uri.startsWith('https://') ||
-        uri.startsWith('blob:')) {
+    if (uri.startsWith('http://') || uri.startsWith('https://')) {
+      return Image(
+        image: _networkProvider(uri, cacheSize),
+        fit: BoxFit.cover,
+        width: widget.size,
+        height: widget.size,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+      );
+    }
+
+    if (uri.startsWith('blob:')) {
       return Image.network(
         uri,
         fit: BoxFit.cover,
@@ -233,6 +248,7 @@ class _AvatarState extends ConsumerState<Avatar> {
         height: widget.size,
         cacheWidth: cacheSize,
         cacheHeight: cacheSize,
+        gaplessPlayback: true,
         errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
       );
     }
@@ -246,20 +262,46 @@ class _AvatarState extends ConsumerState<Avatar> {
         height: widget.size,
         cacheWidth: cacheSize,
         cacheHeight: cacheSize,
+        gaplessPlayback: true,
         errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
       );
     }
 
     // Web fallback
-    return Image.network(
-      uri,
+    return Image(
+      image: _networkProvider(uri, cacheSize),
       fit: BoxFit.cover,
       width: widget.size,
       height: widget.size,
-      cacheWidth: cacheSize,
-      cacheHeight: cacheSize,
+      gaplessPlayback: true,
       errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
     );
+  }
+
+  /// Network avatars go through the shared disk cache and decode at [cacheSize].
+  ImageProvider _networkProvider(String uri, int cacheSize) {
+    return CachedNetworkImageProvider(
+      uri,
+      maxWidth: cacheSize,
+      maxHeight: cacheSize,
+    );
+  }
+
+  void _precacheAvatar(String uri, int cacheSize) {
+    if (_precachedUri == uri && _precachedCacheSize == cacheSize) return;
+    _precachedUri = uri;
+    _precachedCacheSize = cacheSize;
+    if (!uri.startsWith('http://') && !uri.startsWith('https://')) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        precacheImage(
+          _networkProvider(uri, cacheSize),
+          context,
+          onError: (_, _) {},
+        ),
+      );
+    });
   }
 
   /// Generates the deterministic vibrant gradient and initial letter placeholder.

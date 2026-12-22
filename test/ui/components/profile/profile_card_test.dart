@@ -185,12 +185,13 @@ void main() {
       ],
     );
 
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Image && widget.fit == BoxFit.cover,
-      ),
-      findsOneWidget,
+    final banner = find.byWidgetPredicate(
+      (widget) => widget is Image && widget.fit == BoxFit.cover,
     );
+    expect(banner, findsOneWidget);
+    final image = tester.widget<Image>(banner);
+    expect(image.image, isA<ResizeImage>());
+    expect(image.gaplessPlayback, isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -208,7 +209,12 @@ void main() {
 
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is Image && widget.image is FileImage,
+        (widget) =>
+            widget is Image &&
+            ((widget.image is FileImage) ||
+                (widget.image is ResizeImage &&
+                    (widget.image as ResizeImage).imageProvider
+                        is FileImage)),
       ),
       findsOneWidget,
     );

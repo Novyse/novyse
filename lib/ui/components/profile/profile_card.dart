@@ -383,6 +383,11 @@ class _ProfileBanner extends ConsumerWidget {
         : null;
     final uri = bannerAsync?.valueOrNull;
 
+    final cacheWidth = (kProfileCardDesignWidth *
+            MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 2048);
+
     Widget? image;
     if (uri != null && uri.isNotEmpty) {
       if (uri.startsWith('http://') ||
@@ -391,12 +396,16 @@ class _ProfileBanner extends ConsumerWidget {
         image = Image.network(
           uri,
           fit: BoxFit.cover,
+          cacheWidth: cacheWidth,
+          gaplessPlayback: true,
           errorBuilder: (_, _, _) => const SizedBox.shrink(),
         );
       } else if (!kIsWeb) {
         image = Image.file(
           fileFromUri(uri),
           fit: BoxFit.cover,
+          cacheWidth: cacheWidth,
+          gaplessPlayback: true,
           errorBuilder: (_, _, _) => const SizedBox.shrink(),
         );
       }

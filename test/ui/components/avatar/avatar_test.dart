@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +12,22 @@ Widget _app(Widget child) =>
     ProviderScope(child: MaterialApp(home: Scaffold(body: child)));
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final cacheDir = Directory.systemTemp.createTempSync('novyse_avatar_test_');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (call) async =>
+            call.method == 'getTemporaryDirectory' ||
+                call.method == 'getApplicationSupportDirectory' ||
+                call.method == 'getApplicationDocumentsDirectory'
+            ? cacheDir.path
+            : null,
+      );
+  tearDownAll(() {
+    if (cacheDir.existsSync()) cacheDir.deleteSync(recursive: true);
+  });
+
   test('maps a seed to a stable gradient', () {
     final first = Avatar.gradientColorsFor(seed: 'alice');
     final second = Avatar.gradientColorsFor(seed: 'alice');
@@ -86,10 +106,33 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _app(const Avatar(name: 'alice', uri: 'https://invalid.test/a.png')),
+      _app(
+        const Avatar(
+          name: 'alice',
+          uri: 'file:///tmp/novyse-missing-avatar.png',
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('A'), findsOneWidget);
+  });
+
+  testWidgets('network avatars use the disk cache with gapless playback', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(const Avatar(name: 'alice', uri: 'https://cdn.test/a.png')),
+    );
+
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<CachedNetworkImageProvider>());
+    expect(image.gaplessPlayback, isTrue);
+    final provider = image.image as CachedNetworkImageProvider;
+    expect(provider.maxWidth, isNotNull);
+    expect(provider.maxHeight, isNotNull);
   });
 }
