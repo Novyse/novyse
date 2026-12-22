@@ -8,6 +8,7 @@ import 'package:novyse/core/plugins/models/plugin_entry.dart';
 import 'package:novyse/core/plugins/ui/plugin_detail_sheet.dart';
 import 'package:novyse/core/plugins/ui/plugin_store_sheet.dart';
 import 'package:novyse/core/services/api_gateway.dart';
+import 'package:novyse/core/sounds/sound_player.dart';
 
 import '../../../helpers/fake_gateway.dart';
 import '../../../helpers/fake_http.dart';
@@ -90,7 +91,12 @@ Widget _app({
 );
 
 void main() {
-  tearDown(() => setApiGatewayForTesting(null));
+  setUp(() => SoundPlayer.instance.setMuted(true));
+
+  tearDown(() {
+    SoundPlayer.instance.setMuted(false);
+    setApiGatewayForTesting(null);
+  });
 
   testWidgets('lists the library', (tester) async {
     setApiGatewayForTesting(
