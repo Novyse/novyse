@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novyse/core/logging/log.dart';
@@ -5,9 +7,18 @@ import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/sounds/sounds.dart';
 
 /// Service for playing short audio UI effects and system sounds.
+///
+/// Reuses a small pool of low-latency players instead of creating a native
+/// player for every sound, and always disposes a player that fails to play.
 class SoundPlayer {
   SoundPlayer._();
   static final SoundPlayer instance = SoundPlayer._();
+
+  static const int _maxIdlePlayers = 2;
+  static const Duration _operationTimeout = Duration(seconds: 2);
+
+  final List<AudioPlayer> _idlePlayers = [];
+  final Map<AudioPlayer, StreamSubscription<void>> _completions = {};
 
   bool _isMuted = false;
   bool get isMuted => _isMuted;
@@ -46,20 +57,67 @@ class SoundPlayer {
         ? path.substring('assets/'.length)
         : path;
 
+    AudioPlayer? player;
     try {
-      final player = AudioPlayer();
-      await player.setPlayerMode(PlayerMode.lowLatency);
-      await player.setVolume(volume.clamp(0.0, 1.0));
+      player = await _acquirePlayer();
+      final activePlayer = player;
+      await activePlayer
+          .setVolume(volume.clamp(0.0, 1.0))
+          .timeout(_operationTimeout);
 
-      player.onPlayerComplete.listen((_) {
-        player.dispose();
+      await _cancelQuietly(_completions.remove(activePlayer));
+      _completions[activePlayer] = activePlayer.onPlayerComplete.listen((_) {
+        _releasePlayer(activePlayer);
       });
 
-      await player.play(AssetSource(sourcePath));
+      await activePlayer
+          .play(AssetSource(sourcePath))
+          .timeout(_operationTimeout);
       AppLog.debug(LogEvents.mediaPlay, message: 'sound played', data: <String, Object?>{'slug': sound});
     } catch (e) {
+      if (player != null) {
+        await _disposePlayer(player);
+      }
       AppLog.warn(LogEvents.mediaError, message: 'sound play failed', data: <String, Object?>{'slug': sound}, err: e);
     }
+  }
+
+  Future<AudioPlayer> _acquirePlayer() async {
+    if (_idlePlayers.isNotEmpty) {
+      return _idlePlayers.removeLast();
+    }
+    final player = AudioPlayer();
+    try {
+      await player
+          .setPlayerMode(PlayerMode.lowLatency)
+          .timeout(_operationTimeout);
+    } catch (_) {
+      await _disposePlayer(player);
+      rethrow;
+    }
+    return player;
+  }
+
+  void _releasePlayer(AudioPlayer player) {
+    unawaited(_cancelQuietly(_completions.remove(player)));
+    if (_idlePlayers.length < _maxIdlePlayers) {
+      _idlePlayers.add(player);
+    } else {
+      unawaited(_disposePlayer(player));
+    }
+  }
+
+  Future<void> _disposePlayer(AudioPlayer player) async {
+    await _cancelQuietly(_completions.remove(player));
+    try {
+      await player.dispose();
+    } catch (_) {}
+  }
+
+  Future<void> _cancelQuietly(StreamSubscription<void>? subscription) async {
+    try {
+      await subscription?.cancel();
+    } catch (_) {}
   }
 }
 
