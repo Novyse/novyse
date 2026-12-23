@@ -30,6 +30,17 @@ class ResolvedChatMetadata {
   });
 }
 
+/// UUID of the other DM participant, or null when the chat is not a DM or
+/// has no other member (Saved Messages).
+String? resolveDmPeerUuid(ChatModel chat, String localUserUUID) {
+  if (chat.type != 'DM') return null;
+  for (final member in chat.members) {
+    final uuid = (member['uuid'] ?? member['userUUID']) as String?;
+    if (uuid != null && uuid != localUserUUID) return uuid;
+  }
+  return null;
+}
+
 /// Resolves chat display name, avatar, and online status according to the application rules.
 ResolvedChatMetadata resolveChatMetadata({
   required ChatModel chat,
@@ -158,12 +169,45 @@ class ChatListItem extends ConsumerWidget {
     }
   }
 
+  /// Users this row needs to show: the DM peer, the last message sender (for
+  /// the group prefix) and the user named by a system message.
+  static Set<String> _neededUserUuids(ChatModel chat, String localUserUUID) {
+    final uuids = <String>{};
+    final peerUuid = resolveDmPeerUuid(chat, localUserUUID);
+    if (peerUuid != null) uuids.add(peerUuid);
+
+    final lastMessage = chat.lastMessage;
+    if (lastMessage != null) {
+      final senderUuid =
+          (lastMessage['userUUID'] ?? lastMessage['senderUUID'])?.toString();
+      if (senderUuid != null &&
+          senderUuid.isNotEmpty &&
+          senderUuid != localUserUUID) {
+        uuids.add(senderUuid);
+      }
+      if (lastMessage['type'] == 'system') {
+        final contentUuid = lastMessage['content']?.toString();
+        if (contentUuid != null &&
+            contentUuid.isNotEmpty &&
+            contentUuid != localUserUUID) {
+          uuids.add(contentUuid);
+        }
+      }
+    }
+    return uuids;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final userState = ref.watch(userStoreProvider);
-    final localUserUUID = userState.localUserUUID;
-    final users = userState.users;
+    final localUserUUID = ref.watch(
+      userStoreProvider.select((s) => s.localUserUUID),
+    );
+    final users = <String, UserModel>{};
+    for (final uuid in _neededUserUuids(chat, localUserUUID)) {
+      final user = ref.watch(userProvider(uuid));
+      if (user != null) users[uuid] = user;
+    }
 
     // Resolve draft state for this chat
     final draft = ref.watch(chatDraftProvider(chat.uuid));

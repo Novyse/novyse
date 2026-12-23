@@ -278,7 +278,10 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
     final localUserUUID = ref.watch(
       userStoreProvider.select((s) => s.localUserUUID),
     );
-    final users = ref.watch(userStoreProvider.select((s) => s.users));
+    final peerUuid = resolveDmPeerUuid(chat, localUserUUID);
+    final peer = peerUuid == null ? null : ref.watch(userProvider(peerUuid));
+    final users = <String, UserModel>{};
+    if (peer != null) users[peer.uuid] = peer;
     final metadata = resolveChatMetadata(
       chat: chat,
       localUserUUID: localUserUUID,

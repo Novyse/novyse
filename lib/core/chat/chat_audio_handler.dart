@@ -51,7 +51,7 @@ abstract final class ChatAudioBackground {
 /// notification/lock-screen actions back to the player.
 class ChatAudioHandler extends BaseAudioHandler {
   ChatAudioHandler(this._service) {
-    _service.addListener(_sync);
+    _service.uiListenable.addListener(_sync);
     _sync();
   }
 

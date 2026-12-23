@@ -44,14 +44,16 @@ class ChatActiveVoiceBar extends ConsumerWidget {
 
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final users = ref.watch(userStoreProvider.select((s) => s.users));
     final localUserUUID = ref.watch(
       userStoreProvider.select((s) => s.localUserUUID),
     );
 
     final senderUUID = audio.activeSenderUUID;
+    final senderUser = senderUUID == null
+        ? null
+        : ref.watch(userProvider(senderUUID));
     final senderName =
-        (senderUUID != null ? users[senderUUID]?.displayName : null) ??
+        senderUser?.displayName ??
         (senderUUID == localUserUUID && localUserUUID.isNotEmpty
             ? l10n.chatYou
             : null) ??
@@ -66,8 +68,7 @@ class ChatActiveVoiceBar extends ConsumerWidget {
           currentChatUUID == originChatUUID &&
           (currentSub == null || currentSub == originSub);
       if (!isSamePlace) {
-        final chats = ref.watch(chatListProvider.select((s) => s.chats));
-        final chat = chats.where((c) => c.uuid == originChatUUID).firstOrNull;
+        final chat = ref.watch(chatProvider(originChatUUID));
         final subID = audio.activeSubID ?? 0;
         final subName = chat?.subs
             .where((s) => (s['id'] as num?)?.toInt() == subID)
@@ -82,8 +83,6 @@ class ChatActiveVoiceBar extends ConsumerWidget {
 
     final total = audio.duration;
     final totalMs = total.inMilliseconds;
-    final positionMs = audio.position.inMilliseconds.toDouble();
-    final positionLabel = formatTime(audio.position.inSeconds);
     final durationLabel = formatDuration(
       total > Duration.zero ? total.inSeconds : null,
     );
@@ -118,24 +117,30 @@ class ChatActiveVoiceBar extends ConsumerWidget {
                 ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 168),
-                  child: VoiceBarMeta(
-                    senderName: senderName,
-                    positionLabel: positionLabel,
-                    durationLabel: durationLabel,
-                    provenance: provenance,
+                  child: ValueListenableBuilder<Duration>(
+                    valueListenable: audio.positionListenable,
+                    builder: (context, position, _) => VoiceBarMeta(
+                      senderName: senderName,
+                      positionLabel: formatTime(position.inSeconds),
+                      durationLabel: durationLabel,
+                      provenance: provenance,
+                    ),
                   ),
                 ),
                 const SizedBox(
                   width: FloatingConsts.subHeaderActionsGap,
                 ),
                 Expanded(
-                  child: AppProgressSlider(
-                    positionMs: positionMs,
-                    totalMs: totalMs.toDouble(),
-                    onSeek: (v) =>
-                        audio.seek(Duration(milliseconds: v.toInt())),
-                    onSeekStart: audio.beginSeek,
-                    onSeekEnd: audio.endSeek,
+                  child: ValueListenableBuilder<Duration>(
+                    valueListenable: audio.positionListenable,
+                    builder: (context, position, _) => AppProgressSlider(
+                      positionMs: position.inMilliseconds.toDouble(),
+                      totalMs: totalMs.toDouble(),
+                      onSeek: (v) =>
+                          audio.seek(Duration(milliseconds: v.toInt())),
+                      onSeekStart: audio.beginSeek,
+                      onSeekEnd: audio.endSeek,
+                    ),
                   ),
                 ),
                 const SizedBox(

@@ -428,11 +428,13 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
     final selectedChatUUID = ref.watch(
       activeChatProvider.select((s) => s.selectedChatUUID),
     );
-    final chatListState = ref.watch(chatListProvider);
-    final chats = chatListState.chats;
     final colorScheme = Theme.of(context).colorScheme;
     final isFiltering = _searching && _query.trim().isNotEmpty;
-    final selectedPinned = _allSelectedPinned(chats);
+    final selectedPinned = _selecting
+        ? _allSelectedPinned(
+            ref.watch(chatListProvider.select((s) => s.chats)),
+          )
+        : false;
 
     return PopScope(
       canPop: !_searching && !_selecting,
@@ -475,46 +477,126 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
                 ),
               ),
             ),
-            if (chatListState.loading && chats.isEmpty)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (!isFiltering && chats.isEmpty) ...[
-              const SliverToBoxAdapter(child: IncomingShareBanner()),
-              const ChatListEmptyView(),
-            ] else ...[
-              if (!isFiltering)
-                const SliverToBoxAdapter(child: IncomingShareBanner()),
-              if (isFiltering)
-                ChatSearchResults(
-                  localChats: _localChats,
-                  remoteChats: _remoteChats,
-                  matchedMessages: _matchedMessages,
-                  messagesLoading: _messagesLoading,
-                  remoteLoading: _remoteLoading,
-                  query: _query.trim(),
-                  selectedChatUUID: selectedChatUUID,
-                  onOpenChat: _onChatSelected,
-                  onOpenMessage: _openMessageResult,
-                )
-              else
-                ChatListView(
-                  chats: chats,
-                  selectedChatUUID: selectedChatUUID,
-                  onOpenChat: _openChat,
-                  selectionMode: _selecting,
-                  selectedUUIDs: _selectedChatUUIDs,
-                  onToggleSelection: _toggleSelection,
-                  onEnterSelection: _enterSelection,
-                  onSecondaryTapItem: (chatUUID, position) =>
-                      _showChatContextMenu(chatUUID, position),
-                  onReorderPinned: _onReorderPinned,
-                ),
-            ],
+            _ChatListBody(
+              isFiltering: isFiltering,
+              selectedChatUUID: selectedChatUUID,
+              selectionMode: _selecting,
+              selectedUUIDs: _selectedChatUUIDs,
+              localChats: _localChats,
+              remoteChats: _remoteChats,
+              matchedMessages: _matchedMessages,
+              messagesLoading: _messagesLoading,
+              remoteLoading: _remoteLoading,
+              query: _query.trim(),
+              onOpenChat: _openChat,
+              onOpenChatResult: _onChatSelected,
+              onOpenMessage: _openMessageResult,
+              onToggleSelection: _toggleSelection,
+              onEnterSelection: _enterSelection,
+              onSecondaryTapItem: (chatUUID, position) =>
+                  _showChatContextMenu(chatUUID, position),
+              onReorderPinned: _onReorderPinned,
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Chat list slivers that depend on the chat list contents. Kept separate so
+/// chat updates rebuild only this part of the page, not the header and shell.
+class _ChatListBody extends ConsumerWidget {
+  const _ChatListBody({
+    required this.isFiltering,
+    required this.selectedChatUUID,
+    required this.selectionMode,
+    required this.selectedUUIDs,
+    required this.localChats,
+    required this.remoteChats,
+    required this.matchedMessages,
+    required this.messagesLoading,
+    required this.remoteLoading,
+    required this.query,
+    required this.onOpenChat,
+    required this.onOpenChatResult,
+    required this.onOpenMessage,
+    required this.onToggleSelection,
+    required this.onEnterSelection,
+    required this.onSecondaryTapItem,
+    required this.onReorderPinned,
+  });
+
+  final bool isFiltering;
+  final String? selectedChatUUID;
+  final bool selectionMode;
+  final Set<String> selectedUUIDs;
+  final List<ChatModel> localChats;
+  final List<ChatModel> remoteChats;
+  final List<Map<String, dynamic>> matchedMessages;
+  final bool messagesLoading;
+  final bool remoteLoading;
+  final String query;
+  final ValueChanged<String> onOpenChat;
+  final ValueChanged<ChatModel> onOpenChatResult;
+  final ValueChanged<Map<String, dynamic>> onOpenMessage;
+  final ValueChanged<String> onToggleSelection;
+  final ValueChanged<String> onEnterSelection;
+  final void Function(String chatUUID, Offset globalPosition)?
+  onSecondaryTapItem;
+  final void Function(int oldIndex, int newIndex)? onReorderPinned;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (chats, loading) = ref.watch(
+      chatListProvider.select((s) => (s.chats, s.loading)),
+    );
+
+    if (loading && chats.isEmpty) {
+      return const SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (!isFiltering && chats.isEmpty) {
+      return const SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(child: IncomingShareBanner()),
+          ChatListEmptyView(),
+        ],
+      );
+    }
+
+    return SliverMainAxisGroup(
+      slivers: [
+        if (!isFiltering)
+          const SliverToBoxAdapter(child: IncomingShareBanner()),
+        if (isFiltering)
+          ChatSearchResults(
+            localChats: localChats,
+            remoteChats: remoteChats,
+            matchedMessages: matchedMessages,
+            messagesLoading: messagesLoading,
+            remoteLoading: remoteLoading,
+            query: query,
+            selectedChatUUID: selectedChatUUID,
+            onOpenChat: onOpenChatResult,
+            onOpenMessage: onOpenMessage,
+          )
+        else
+          ChatListView(
+            chats: chats,
+            selectedChatUUID: selectedChatUUID,
+            onOpenChat: onOpenChat,
+            selectionMode: selectionMode,
+            selectedUUIDs: selectedUUIDs,
+            onToggleSelection: onToggleSelection,
+            onEnterSelection: onEnterSelection,
+            onSecondaryTapItem: onSecondaryTapItem,
+            onReorderPinned: onReorderPinned,
+          ),
+      ],
     );
   }
 }

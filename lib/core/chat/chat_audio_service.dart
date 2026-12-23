@@ -32,6 +32,9 @@ class ChatAudioService extends ChangeNotifier {
   bool _resumeAfterSeek = false;
   Future<void>? _pauseForSeek;
   Duration _position = Duration.zero;
+  final ValueNotifier<Duration> _positionNotifier = ValueNotifier(
+    Duration.zero,
+  );
   Duration _duration = Duration.zero;
   double _speed = 1.0;
   String? _activeChatUUID;
@@ -58,6 +61,20 @@ class ChatAudioService extends ChangeNotifier {
 
   /// Current playback position of the active item.
   Duration get position => _position;
+
+  /// Notifies only when [position] changes.
+  ValueListenable<Duration> get positionListenable => _positionNotifier;
+
+  /// Notifies on any change, [position] included.
+  late final Listenable uiListenable = Listenable.merge([
+    this,
+    _positionNotifier,
+  ]);
+
+  void _setPosition(Duration value) {
+    _position = value;
+    _positionNotifier.value = value;
+  }
 
   /// Total duration of the active item.
   Duration get duration => _duration;
@@ -110,8 +127,7 @@ class ChatAudioService extends ChangeNotifier {
     });
 
     _positionSub = _player.onPositionChanged.listen((pos) {
-      _position = pos;
-      notifyListeners();
+      _setPosition(pos);
     });
 
     _durationSub = _player.onDurationChanged.listen((dur) {
@@ -121,7 +137,7 @@ class ChatAudioService extends ChangeNotifier {
 
     _completeSub = _player.onPlayerComplete.listen((_) {
       _isPlaying = false;
-      _position = Duration.zero;
+      _setPosition(Duration.zero);
       notifyListeners();
     });
   }
@@ -199,7 +215,7 @@ class ChatAudioService extends ChangeNotifier {
       // Stop previous track if any
       _activeId = id;
       _activeUri = uri;
-      _position = Duration.zero;
+      _setPosition(Duration.zero);
       _duration = initialDuration ?? Duration.zero;
       _isPlaying = false;
       _speed = 1.0;
@@ -214,7 +230,7 @@ class ChatAudioService extends ChangeNotifier {
 
       await _player.stop();
 
-      _position = Duration.zero;
+      _setPosition(Duration.zero);
       _isPlaying = false;
       notifyListeners();
 
@@ -317,7 +333,7 @@ class ChatAudioService extends ChangeNotifier {
       } catch (_) {}
     }
     _cancelSubscriptions();
-    _position = Duration.zero;
+    _setPosition(Duration.zero);
     _isPlaying = false;
     _activeId = null;
     _activeUri = null;
@@ -408,7 +424,7 @@ class ChatAudioService extends ChangeNotifier {
   }) {
     _activeId = id;
     _isPlaying = isPlaying;
-    _position = position ?? Duration.zero;
+    _setPosition(position ?? Duration.zero);
     _duration = duration ?? Duration.zero;
     _activeUri = uri;
     _activeChatUUID = chatUUID;
@@ -431,7 +447,7 @@ class ChatAudioService extends ChangeNotifier {
     _isSeeking = false;
     _resumeAfterSeek = false;
     _pauseForSeek = null;
-    _position = Duration.zero;
+    _setPosition(Duration.zero);
     _duration = Duration.zero;
     _speed = 1.0;
     _activeChatUUID = null;

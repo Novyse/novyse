@@ -69,7 +69,7 @@ class MessageVoice extends ConsumerWidget {
         final displayUri = resolveMediaUri(resolvedUri, fileRef);
 
         return ListenableBuilder(
-          listenable: ChatAudioService.instance,
+          listenable: ChatAudioService.instance.uiListenable,
           builder: (context, _) =>
               _buildPlayerWidget(ref, colorScheme, displayUri),
         );

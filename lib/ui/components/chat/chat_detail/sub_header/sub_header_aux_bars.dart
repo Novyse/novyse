@@ -16,9 +16,11 @@ class SubHeaderAuxBars extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final audio = ref.watch(chatAudioServiceProvider);
+    final (activeAudioId, activeAudioUri) = ref.watch(
+      chatAudioServiceProvider.select((a) => (a.activeId, a.activeUri)),
+    );
     final hasVoice =
-        audio.activeId != null && isPlayableMediaUri(audio.activeUri);
+        activeAudioId != null && isPlayableMediaUri(activeAudioUri);
     final commsState = ref.watch(commsProvider);
     final hasComms = commsState.connected && commsState.currentChatUUID != null;
 

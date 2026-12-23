@@ -114,11 +114,23 @@ class _ChatPinnedMessagesBarState extends ConsumerState<ChatPinnedMessagesBar> {
 
     String contentText;
     if (inMemMsg != null) {
-      final userState = ref.watch(userStoreProvider);
+      final localUserUUID = ref.watch(
+        userStoreProvider.select((s) => s.localUserUUID),
+      );
+      final users = <String, UserModel>{};
+      if (inMemMsg.type == 'system') {
+        final contentUuid = inMemMsg.content;
+        if (contentUuid != null &&
+            contentUuid.isNotEmpty &&
+            contentUuid != localUserUUID) {
+          final user = ref.watch(userProvider(contentUuid));
+          if (user != null) users[contentUuid] = user;
+        }
+      }
       final formatted = formatMessage(
         inMemMsg,
-        localUserUUID: userState.localUserUUID,
-        getUser: (uuid) => userState.users[uuid]?.toMap(),
+        localUserUUID: localUserUUID,
+        getUser: (uuid) => users[uuid]?.toMap(),
         l10n: l10n,
       );
       final text = formatted['content']?.toString().trim();

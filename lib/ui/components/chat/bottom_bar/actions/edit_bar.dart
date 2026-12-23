@@ -22,9 +22,19 @@ class EditBar extends ConsumerWidget {
         .editingMessage;
     if (editingMessage == null) return const SizedBox.shrink();
 
-    final userState = ref.watch(userStoreProvider);
-    final localUserUUID = userState.localUserUUID;
-    final users = userState.users;
+    final localUserUUID = ref.watch(
+      userStoreProvider.select((s) => s.localUserUUID),
+    );
+    final users = <String, UserModel>{};
+    if (editingMessage.type == 'system') {
+      final contentUuid = editingMessage.content;
+      if (contentUuid != null &&
+          contentUuid.isNotEmpty &&
+          contentUuid != localUserUUID) {
+        final user = ref.watch(userProvider(contentUuid));
+        if (user != null) users[contentUuid] = user;
+      }
+    }
 
     final formatted = formatMessage(
       editingMessage,

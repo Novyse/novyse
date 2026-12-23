@@ -43,7 +43,7 @@ class DraftAudioSeekBar extends StatelessWidget {
     final draftId = draftFileId(chatUUID, index);
 
     return ListenableBuilder(
-      listenable: ChatAudioService.instance,
+      listenable: ChatAudioService.instance.uiListenable,
       builder: (context, _) {
         final service = ChatAudioService.instance;
         final isActive = service.isItemActive(draftId);

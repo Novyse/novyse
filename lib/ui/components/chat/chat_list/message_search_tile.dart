@@ -26,22 +26,35 @@ class MessageSearchTile extends ConsumerWidget {
     final chatUUID = result['chatUUID']?.toString() ?? '';
     final chat = ref.watch(chatProvider(chatUUID));
     final l10n = context.l10n;
-    final userState = ref.watch(userStoreProvider);
-    final users = userState.users;
+    final localUserUUID = ref.watch(
+      userStoreProvider.select((s) => s.localUserUUID),
+    );
+    final peerUuid = chat == null
+        ? null
+        : resolveDmPeerUuid(chat, localUserUUID);
+    final peer = peerUuid == null ? null : ref.watch(userProvider(peerUuid));
+
+    final senderUUID = result['senderUUID']?.toString() ?? '';
+    final senderUser = senderUUID.isEmpty
+        ? null
+        : ref.watch(userProvider(senderUUID));
+
+    final users = <String, UserModel>{};
+    if (peer != null) users[peer.uuid] = peer;
+    if (senderUser != null) users[senderUser.uuid] = senderUser;
 
     final metadata = chat == null
         ? null
         : resolveChatMetadata(
             chat: chat,
-            localUserUUID: userState.localUserUUID,
+            localUserUUID: localUserUUID,
             users: users,
             l10n: l10n,
           );
     final chatName = metadata?.name ?? l10n.chatUnknown;
     final seedKey = metadata?.avatarSeed ?? chatUUID;
 
-    final senderUUID = result['senderUUID']?.toString() ?? '';
-    final senderDisplay = users[senderUUID]?.displayName.trim() ?? '';
+    final senderDisplay = senderUser?.displayName.trim() ?? '';
     final senderName = senderDisplay.isNotEmpty
         ? senderDisplay
         : (result['sender_name']?.toString().isNotEmpty == true

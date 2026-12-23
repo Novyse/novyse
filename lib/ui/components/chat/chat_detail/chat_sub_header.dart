@@ -39,11 +39,13 @@ class ChatSubHeader extends ConsumerWidget {
     final hasPinnedMessages =
         chat != null && chat.pinnedMessages.isNotEmpty && !isVocalView;
 
-    final audio = ref.watch(chatAudioServiceProvider);
+    final (activeAudioId, activeAudioUri) = ref.watch(
+      chatAudioServiceProvider.select((a) => (a.activeId, a.activeUri)),
+    );
     final hasVoice =
         showAuxBars &&
-        audio.activeId != null &&
-        isPlayableMediaUri(audio.activeUri);
+        activeAudioId != null &&
+        isPlayableMediaUri(activeAudioUri);
 
     final commsState = ref.watch(commsProvider);
     final commsConnected =

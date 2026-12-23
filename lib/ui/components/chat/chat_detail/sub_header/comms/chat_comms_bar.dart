@@ -33,7 +33,15 @@ class ChatCommsBar extends ConsumerWidget {
     final remoteCount = (commsState.room?.remoteParticipants.length ?? 0) + 1;
 
     final chat = ref.watch(chatProvider(targetChatUUID));
-    final userState = ref.watch(userStoreProvider);
+    final localUserUUID = ref.watch(
+      userStoreProvider.select((s) => s.localUserUUID),
+    );
+    final peerUuid = chat == null
+        ? null
+        : resolveDmPeerUuid(chat, localUserUUID);
+    final peer = peerUuid == null ? null : ref.watch(userProvider(peerUuid));
+    final users = <String, UserModel>{};
+    if (peer != null) users[peer.uuid] = peer;
     final l10n = context.l10n;
 
     // Resolve the display name the same way as the chat header/list: DMs show
@@ -42,8 +50,8 @@ class ChatCommsBar extends ConsumerWidget {
         ? targetChatUUID
         : resolveChatMetadata(
             chat: chat,
-            localUserUUID: userState.localUserUUID,
-            users: userState.users,
+            localUserUUID: localUserUUID,
+            users: users,
             l10n: l10n,
           ).name;
     final subName = chat?.subs
