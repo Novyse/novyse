@@ -10,10 +10,8 @@ import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
-const _buttonOverlap = 0.175;
-const _buttonLift = 0.775;
-
-class MessageQuickActionsOverlay extends StatefulWidget {
+/// Hover actions for one message (desktop/web only, see MessageBase).
+class MessageQuickActionsOverlay extends StatelessWidget {
   const MessageQuickActionsOverlay({
     super.key,
     required this.enabled,
@@ -28,12 +26,46 @@ class MessageQuickActionsOverlay extends StatefulWidget {
   final Widget child;
 
   @override
-  State<MessageQuickActionsOverlay> createState() =>
-      _MessageQuickActionsOverlayState();
+  Widget build(BuildContext context) {
+    return _HoverActionsOverlay(
+      enabled: enabled,
+      alignLeft: isSender,
+      actions: _QuickActionButtons(message: message),
+      child: child,
+    );
+  }
 }
 
-class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
+/// Desktop hover toolbar shown slightly above its [child].
+///
+/// The overlay is created with an [OverlayPortal] and a [LayerLink] only when
+/// built; keep it off mobile hot paths where there is no hover.
+class _HoverActionsOverlay extends StatefulWidget {
+  const _HoverActionsOverlay({
+    required this.enabled,
+    required this.alignLeft,
+    required this.actions,
+    required this.child,
+  });
+
+  final bool enabled;
+
+  /// When true the toolbar is anchored to the top-left corner of [child]
+  /// (outgoing rows); otherwise to the top-right corner (incoming rows).
+  final bool alignLeft;
+
+  final Widget actions;
+  final Widget child;
+
+  @override
+  State<_HoverActionsOverlay> createState() => _HoverActionsOverlayState();
+}
+
+class _HoverActionsOverlayState extends State<_HoverActionsOverlay>
     with SingleTickerProviderStateMixin {
+  static const double _overlap = 0.175;
+  static const double _lift = 0.775;
+
   final _portal = OverlayPortalController();
   final _link = LayerLink();
   late final AnimationController _controller = AnimationController(
@@ -46,7 +78,7 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
     reverseCurve: Curves.easeIn,
   );
 
-  var _overBubble = false;
+  var _overChild = false;
   var _overActions = false;
   var _shown = false;
 
@@ -57,7 +89,7 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
   }
 
   @override
-  void didUpdateWidget(MessageQuickActionsOverlay oldWidget) {
+  void didUpdateWidget(_HoverActionsOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.enabled != widget.enabled) _applyShown();
   }
@@ -69,17 +101,17 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
     super.dispose();
   }
 
-  void _setHover({bool? bubble, bool? actions}) {
-    final overBubble = bubble ?? _overBubble;
+  void _setHover({bool? child, bool? actions}) {
+    final overChild = child ?? _overChild;
     final overActions = actions ?? _overActions;
-    if (overBubble == _overBubble && overActions == _overActions) return;
-    _overBubble = overBubble;
+    if (overChild == _overChild && overActions == _overActions) return;
+    _overChild = overChild;
     _overActions = overActions;
     _applyShown();
   }
 
   void _applyShown() {
-    final show = widget.enabled && (_overBubble || _overActions);
+    final show = widget.enabled && (_overChild || _overActions);
     if (show == _shown) return;
     if (show) {
       if (!_portal.isShowing) _portal.show();
@@ -101,12 +133,10 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
 
   @override
   Widget build(BuildContext context) {
+    final anchor = widget.alignLeft ? Alignment.topLeft : Alignment.topRight;
     return OverlayPortal(
       controller: _portal,
       overlayChildBuilder: (context) {
-        final anchor = widget.isSender
-            ? Alignment.topLeft
-            : Alignment.topRight;
         return Stack(
           children: [
             CompositedTransformFollower(
@@ -116,8 +146,8 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
               followerAnchor: anchor,
               child: FractionalTranslation(
                 translation: Offset(
-                  widget.isSender ? -_buttonOverlap : _buttonOverlap,
-                  -_buttonLift,
+                  widget.alignLeft ? -_overlap : _overlap,
+                  -_lift,
                 ),
                 child: IgnorePointer(
                   ignoring: !_shown,
@@ -126,7 +156,7 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
                     child: MouseRegion(
                       onEnter: (_) => _setHover(actions: true),
                       onExit: (_) => _setHover(actions: false),
-                      child: _QuickActionButtons(message: widget.message),
+                      child: widget.actions,
                     ),
                   ),
                 ),
@@ -136,8 +166,8 @@ class _MessageQuickActionsOverlayState extends State<MessageQuickActionsOverlay>
         );
       },
       child: MouseRegion(
-        onEnter: (_) => _setHover(bubble: true),
-        onExit: (_) => _setHover(bubble: false),
+        onEnter: (_) => _setHover(child: true),
+        onExit: (_) => _setHover(child: false),
         child: CompositedTransformTarget(link: _link, child: widget.child),
       ),
     );

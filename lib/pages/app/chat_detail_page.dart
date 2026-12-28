@@ -1,13 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_permission_helpers.dart';
-import 'package:novyse/core/chat/message_actions_service.dart';
-import 'package:novyse/core/chat/message_share_service.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/router/chat_routes.dart';
 import 'package:novyse/core/share/incoming_share_service.dart';
@@ -16,17 +13,14 @@ import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
-import 'package:novyse/core/stores/status_message_type.dart';
-import 'package:novyse/core/stores/status_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/pages/app/adaptive.dart';
 import 'package:novyse/pages/app/chat_call_page.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/chat_bottom_bar.dart';
-import 'package:novyse/ui/components/chat/chat_detail/chat_detail_app_bar.dart';
-import 'package:novyse/ui/components/chat/chat_detail/chat_detail_search_app_bar.dart';
-import 'package:novyse/ui/components/chat/chat_detail/chat_selected_header.dart';
-import 'package:novyse/ui/components/chat/chat_detail/chat_sub_header.dart';
+import 'package:novyse/ui/components/chat/chat_detail/chat_composer_panel.dart';
+import 'package:novyse/ui/components/chat/chat_detail/chat_detail_floating_bar.dart';
+import 'package:novyse/ui/components/chat/chat_detail/chat_header_panel.dart';
 import 'package:novyse/ui/components/chat/chat_drop_zone.dart';
 import 'package:novyse/ui/components/chat/chat_list_item.dart';
 import 'package:novyse/ui/components/chat/message_list.dart';
@@ -57,11 +51,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
   String _searchQuery = '';
   int _searchIndex = 0;
   double _subListWidth = kSubListDefaultWidth;
-  final _bottomBarKey = GlobalKey();
   final _composerKey = GlobalKey<ChatBottomBarState>();
-  final _headerBarKey = GlobalKey();
-  // Stima iniziale bottombar a una riga (48 pill + 24 padding + safe + fade).
-  // Aggiornata alla misura reale via SizeChangedLayoutNotifier (altezza variabile).
   double _bottomInset = 132;
 
   @override
@@ -170,10 +160,9 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
 
   List<MessageModel> _currentSearchMatches() {
     final selectedSub = _selectedSub;
-    final messages = ref.read(
-      chatMessagesProvider((chatUUID: widget.chatUUID, subID: selectedSub))
-          .select((s) => s.messages),
-    );
+    final messages = ref
+        .read(chatMessagesProvider((chatUUID: widget.chatUUID, subID: selectedSub)))
+        .messages;
     final trimmedQuery = _searchQuery.trim().toLowerCase();
     if (trimmedQuery.isEmpty) return const [];
     return messages
@@ -274,7 +263,6 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
       });
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
     final localUserUUID = ref.watch(
       userStoreProvider.select((s) => s.localUserUUID),
     );
@@ -298,27 +286,26 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
       subtitleText = l10n.membersCount(chat.members.length);
     }
 
-    final messages = ref.watch(
-      chatMessagesProvider((chatUUID: chatUUID, subID: selectedSub))
-          .select((s) => s.messages),
-    );
-    final trimmedQuery = _searchQuery.trim();
+    final trimmedQuery = _searching ? _searchQuery.trim() : '';
     final lowerQuery = trimmedQuery.toLowerCase();
-    final searchMatches = lowerQuery.isEmpty
-        ? const []
-        : messages
-              .where(
-                (m) => (m.content ?? '').toLowerCase().contains(lowerQuery),
-              )
-              .toList();
-    final searchTotal = searchMatches.length;
+    var searchTotal = 0;
+    if (lowerQuery.isNotEmpty) {
+      final messages = ref.watch(
+        chatMessagesProvider((chatUUID: chatUUID, subID: selectedSub))
+            .select((s) => s.messages),
+      );
+      searchTotal = messages
+          .where((m) => (m.content ?? '').toLowerCase().contains(lowerQuery))
+          .length;
+    }
     final searchIndex = searchTotal == 0
         ? 0
         : _searchIndex.clamp(0, searchTotal - 1);
     final displayIndex = searchTotal == 0 ? 0 : searchTotal - 1 - searchIndex;
 
-    final draftState = ref.watch(chatDraftProvider(chatUUID));
-    final selectedMessages = draftState.selectedMessages;
+    final selectedMessages = ref.watch(
+      chatDraftProvider(chatUUID).select((d) => d.selectedMessages),
+    );
     final hasSelection = selectedMessages.isNotEmpty;
 
     final forum = chat.type == 'FORUM';
@@ -364,94 +351,30 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
       });
     }
 
-    final Widget floatingBar;
-
-    if (hasSelection) {
-      floatingBar = ChatSelectedHeader(
-        selectedCount: selectedMessages.length,
-        onClose: () {
-          ref
-              .read(chatDraftProvider(chatUUID).notifier)
-              .clearSelectedMessages();
-        },
-        onReply: () {
-          for (final m in selectedMessages) {
-            ref.read(chatDraftProvider(chatUUID).notifier).addReply(m);
-          }
-          ref
-              .read(chatDraftProvider(chatUUID).notifier)
-              .clearSelectedMessages();
-        },
-        onShare: () {
-          final toShare = List<MessageModel>.from(selectedMessages);
-          ref.read(chatDraftProvider(chatUUID).notifier).clearSelectedMessages();
-          MessageShareService.shareMessages(context, ref, toShare);
-        },
-        onDelete: () async {
-          final actions = ref.read(messageActionsServiceProvider);
-          var deleted = 0;
-          for (final m in selectedMessages) {
-            final ok = await actions.delete(
-              chatUUID: chatUUID,
-              subID: m.subID,
-              messageID: m.id.toString(),
-            );
-            if (ok) deleted++;
-          }
-          if (deleted == 0 && selectedMessages.isNotEmpty) {
-            ref
-                .read(statusProvider.notifier)
-                .showStatus(
-                  StatusItem(
-                    id: 'bulk_delete_failed',
-                    source: StatusSource.general,
-                    type: StatusMessageType.danger,
-                    titleBuilder: (l10n) => l10n.statusError,
-                    contentBuilders: [(l10n) => l10n.messageActionFailed],
-                    closable: true,
-                    timeout: const Duration(seconds: 4),
-                  ),
-                );
-          }
-          ref
-              .read(chatDraftProvider(chatUUID).notifier)
-              .clearSelectedMessages();
-        },
-        bottom: ChatSubHeader(chatUUID: chatUUID, showAuxBars: false),
-      );
-    } else if (_searching) {
-      floatingBar = ChatDetailSearchAppBar(
-        controller: _searchController,
-        focusNode: _searchFocusNode,
-        onQueryChanged: _onSearchQueryChanged,
-        onClose: () => _closeSearch(),
-        totalResults: searchTotal,
-        currentIndex: displayIndex,
-        onNext: () => _goToNextResult(searchTotal),
-        onPrevious: () => _goToPreviousResult(searchTotal),
-        bottom: ChatSubHeader(chatUUID: chatUUID, showAuxBars: false),
-      );
-    } else {
-      floatingBar = ChatDetailAppBar(
-        title: metadata.name,
-        subtitle: subtitleText,
-        subtitleHighlighted: chat.type == 'DM' && metadata.isOnline,
-        avatarUuid: metadata.profilePictureUUID,
-        seedKey: metadata.avatarSeed,
-        isOnline: metadata.isOnline,
-        isSavedMessages: metadata.isSavedMessages,
-        chatType: chat.type,
-        showVocal: showVocal,
-        showSearch: showSearch,
-        showViewToggle: showViewToggle,
-        onBack: _handleBack,
-        onOpenSearch: _openSearch,
-        onToggleView: callOpen ? _closeCall : _openCall,
-        onOpenOverview: () =>
-            context.push(chatOverviewPath(chatUUID, selectedSub)),
-        bottom: ChatSubHeader(chatUUID: chatUUID),
-      );
-    }
+    final floatingBar = ChatDetailFloatingBar(
+      chatUUID: chatUUID,
+      chat: chat,
+      metadata: metadata,
+      subtitleText: subtitleText,
+      selectedMessages: selectedMessages,
+      searching: _searching,
+      showVocal: showVocal,
+      showSearch: showSearch,
+      showViewToggle: showViewToggle,
+      searchController: _searchController,
+      searchFocusNode: _searchFocusNode,
+      searchTotal: searchTotal,
+      searchIndex: displayIndex,
+      onSearchQueryChanged: _onSearchQueryChanged,
+      onCloseSearch: () => _closeSearch(),
+      onNextResult: () => _goToNextResult(searchTotal),
+      onPreviousResult: () => _goToPreviousResult(searchTotal),
+      onBack: _handleBack,
+      onOpenSearch: _openSearch,
+      onToggleView: callOpen ? _closeCall : _openCall,
+      onOpenOverview: () =>
+          context.push(chatOverviewPath(chatUUID, selectedSub)),
+    );
 
     // Lista full-bleed + bottombar flottante in overlay: i messaggi
     // scorrono sotto la bottombar (ProgressiveOpacityBackground bottomToTop).
@@ -483,37 +406,21 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
             left: 0,
             right: 0,
             bottom: 0,
-            child: NotificationListener<SizeChangedLayoutNotification>(
-              onNotification: (_) {
-                // The notification fires during layout, when boxes may
-                // still be dirty: never read .size synchronously here.
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  final size = _bottomBarKey.currentContext?.size;
-                  if (size != null) {
-                    final next = size.height + 12;
-                    if ((next - _bottomInset).abs() > 1) {
-                      setState(() => _bottomInset = next);
-                    }
-                  }
-                });
-                return true;
+            child: ChatComposerPanel(
+              chatUUID: chatUUID,
+              subID: selectedSub,
+              readOnly: !canSendMessage,
+              composerKey: _composerKey,
+              onEmojiOpenChanged: (open) {
+                if (_isEmojiMenuOpen == open) return;
+                setState(() => _isEmojiMenuOpen = open);
               },
-              child: SizeChangedLayoutNotifier(
-                child: Container(
-                  key: _bottomBarKey,
-                  child: ChatBottomBar(
-                    key: _composerKey,
-                    chatUUID: chatUUID,
-                    subID: selectedSub,
-                    readOnly: !canSendMessage,
-                    onEmojiOpenChanged: (open) {
-                      if (_isEmojiMenuOpen == open) return;
-                      setState(() => _isEmojiMenuOpen = open);
-                    },
-                  ),
-                ),
-              ),
+              onHeightChanged: (height) {
+                final next = height + 12;
+                if ((next - _bottomInset).abs() > 1) {
+                  setState(() => _bottomInset = next);
+                }
+              },
             ),
           ),
       ],
@@ -625,38 +532,18 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: colorScheme.brightness == Brightness.dark
-                      ? SystemUiOverlayStyle.light
-                      : SystemUiOverlayStyle.dark,
-                  child: NotificationListener<SizeChangedLayoutNotification>(
-                    onNotification: (_) {
-                      // Same as the bottom bar: read .size post-frame,
-                      // never synchronously during layout.
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!mounted) return;
-                        final height =
-                            _headerBarKey.currentContext?.size?.height;
-                        if (height != null) {
-                          final current = ref.read(
-                            activeChatProvider.select((s) => s.headerHeight),
-                          );
-                          if ((height - current).abs() > 1) {
-                            ref
-                                .read(activeChatProvider.notifier)
-                                .setHeaderHeight(height);
-                          }
-                        }
-                      });
-                      return true;
-                    },
-                    child: SizeChangedLayoutNotifier(
-                      child: Container(
-                        key: _headerBarKey,
-                        child: floatingBar,
-                      ),
-                    ),
-                  ),
+                child: ChatHeaderPanel(
+                  onHeightChanged: (height) {
+                    final current = ref.read(
+                      activeChatProvider.select((s) => s.headerHeight),
+                    );
+                    if ((height - current).abs() > 1) {
+                      ref
+                          .read(activeChatProvider.notifier)
+                          .setHeaderHeight(height);
+                    }
+                  },
+                  child: floatingBar,
                 ),
               ),
             ],

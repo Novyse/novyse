@@ -17,7 +17,7 @@ mixin MessageReadTracker<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   String get chatUUID;
   int get subID;
   dynamic get highlightedMessageId;
-  Map<String, GlobalKey> get itemKeys;
+  Map<String, BuildContext> get itemContexts;
   ScrollController get effectiveController;
 
   bool _markInFlight = false;
@@ -200,25 +200,26 @@ mixin MessageReadTracker<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 
   /// Greatest incoming message id currently displayed on screen.
-  /// Uses the per-message keys (no new dependencies); partially visible
-  /// items count as displayed.
+  /// Only the mounted rows are inspected (typically the viewport plus cache),
+  /// never the whole loaded history; partially visible items count as shown.
   int _maxVisibleIncomingId(String localUserUUID) {
     final listBox = _listKey.currentContext?.findRenderObject() as RenderBox?;
     if (listBox == null || !listBox.attached) return 0;
     final viewHeight = listBox.size.height;
     if (viewHeight <= 0) return 0;
-    final messages = ref
-        .read(chatMessagesProvider((chatUUID: chatUUID, subID: subID)))
-        .messages;
+    final notifier = ref.read(
+      chatMessagesProvider((chatUUID: chatUUID, subID: subID)).notifier,
+    );
     var maxId = 0;
-    for (final m in messages) {
-      if (m.userUUID == localUserUUID) continue;
-      final id = int.tryParse(m.id.toString()) ?? 0;
+    for (final entry in itemContexts.entries) {
+      final id = int.tryParse(entry.key) ?? 0;
       if (id <= _lastMarkedId || id <= maxId) continue;
+      final m = notifier.messageById(entry.key);
+      if (m == null || m.userUUID == localUserUUID) continue;
+      final itemContext = entry.value;
+      if (!itemContext.mounted) continue;
       try {
-        final box =
-            itemKeys[m.id.toString()]?.currentContext?.findRenderObject()
-                as RenderBox?;
+        final box = itemContext.findRenderObject() as RenderBox?;
         if (box == null || !box.attached) continue;
         final top = box.localToGlobal(Offset.zero, ancestor: listBox).dy;
         if (top < viewHeight && top + box.size.height > 0) maxId = id;

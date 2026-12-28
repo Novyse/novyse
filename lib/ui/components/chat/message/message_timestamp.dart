@@ -5,6 +5,9 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
 class MessageTimestamp extends StatelessWidget {
+  // Building a DateFormat is much more expensive than formatting with it.
+  static final DateFormat _timeFormat = DateFormat('HH:mm');
+
   const MessageTimestamp({
     super.key,
     required this.createdAt,
@@ -38,7 +41,7 @@ class MessageTimestamp extends StatelessWidget {
         ? colorScheme.onPrimary.withValues(alpha: 0.75)
         : colorScheme.onSurfaceVariant.withValues(alpha: 0.75);
 
-    final timeStr = DateFormat('HH:mm').format(createdAt.toLocal());
+    final timeStr = _timeFormat.format(createdAt.toLocal());
 
     return FittedBox(
       fit: BoxFit.scaleDown,

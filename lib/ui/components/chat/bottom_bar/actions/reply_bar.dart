@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/chat/message_validation.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/core/themes/themes.dart';
@@ -43,13 +44,11 @@ class ReplyBar extends ConsumerWidget {
               final message = item.message;
               final senderName =
                   users[message.userUUID]?.name ?? message.userUUID;
-              var content = message.content ?? '';
-
-              if (item.isQuote && content.isNotEmpty) {
-                final start = item.rangeStart!.clamp(0, content.length);
-                final end = item.rangeEnd!.clamp(start, content.length);
-                content = content.substring(start, end);
-              }
+              final content = quoteRangeText(
+                message.content ?? '',
+                item.rangeStart,
+                item.rangeEnd,
+              );
 
               return Row(
                 children: [
@@ -57,9 +56,7 @@ class ReplyBar extends ConsumerWidget {
                     child: Row(
                       children: [
                         AppHugeIcon(
-                          icon: item.isQuote
-                              ? HugeIcons.strokeRoundedArrowMoveUpLeft
-                              : HugeIcons.strokeRoundedArrowMoveUpLeft,
+                          icon: HugeIcons.strokeRoundedArrowMoveUpLeft,
                           size: 18,
                           color: colorScheme.primary,
                         ),

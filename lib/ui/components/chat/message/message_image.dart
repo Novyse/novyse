@@ -1,11 +1,10 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/storage/file/file_uri.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
 import 'package:novyse/ui/components/chat/media/chat_media_viewer.dart';
+import 'package:novyse/ui/components/chat/media/media_layout.dart';
+import 'package:novyse/ui/components/chat/media/photo_viewer_page.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
-import 'package:photo_view/photo_view.dart';
 
 class MessageImage extends StatefulWidget {
   const MessageImage({
@@ -77,58 +76,30 @@ class _MessageImageState extends State<MessageImage> {
     _stream!.addListener(_listener!);
   }
 
-  double _capWidth(BuildContext context) {
-    return (MediaQuery.sizeOf(context).width * 0.6 - 32).clamp(
-      120.0,
-      _maxWidth,
-    );
-  }
-
-  double _boxWidth(BuildContext context) {
-    if (widget.width != null && widget.height != null && widget.height! > 0) {
-      final cap = _capWidth(context);
-      final wScale = cap / widget.width!;
-      final hScale = _maxHeight / widget.height!;
-      final scale = [1.0, wScale, hScale].reduce((a, b) => a < b ? a : b);
-      return widget.width! * scale;
-    }
-    return _capWidth(context);
-  }
-
-  double? get _metadataAspect {
-    if (widget.aspectRatio != null) return widget.aspectRatio;
-    if (widget.width != null && widget.height != null && widget.height! > 0) {
-      return widget.width! / widget.height!;
-    }
-    return null;
-  }
-
-  double get _effectiveAspect =>
-      _metadataAspect ?? _resolvedAspect ?? _fallbackAspect;
+  MediaLayout get _layout => MediaLayout(
+    maxWidth: _maxWidth,
+    maxHeight: _maxHeight,
+    width: widget.width,
+    height: widget.height,
+    aspectRatio: widget.aspectRatio,
+    fallbackAspect: _fallbackAspect,
+  );
 
   (double, double) _boxSize(BuildContext context) {
-    final width = _boxWidth(context);
-    final height = width / _effectiveAspect;
+    final layout = _layout;
+    final width = layout.boxWidth(context);
+    final aspect = layout.effectiveAspect(_resolvedAspect);
+    final height = width / aspect;
     if (height > _maxBoxHeight) {
-      return (_maxBoxHeight * _effectiveAspect, _maxBoxHeight);
+      return (_maxBoxHeight * aspect, _maxBoxHeight);
     }
     if (height < _minBoxHeight) {
-      var clampedWidth = _minBoxHeight * _effectiveAspect;
-      final cap = _capWidth(context);
+      var clampedWidth = _minBoxHeight * aspect;
+      final cap = layout.capWidth(context);
       if (clampedWidth > cap) clampedWidth = cap;
       return (clampedWidth, _minBoxHeight);
     }
     return (width, height);
-  }
-
-  double _gridAspect() => _effectiveAspect.clamp(0.5, 2.0);
-
-  bool _isRemote(String uri) {
-    return kIsWeb ||
-        uri.startsWith('blob:') ||
-        uri.startsWith('data:') ||
-        uri.startsWith('http://') ||
-        uri.startsWith('https://');
   }
 
   ImageProvider _providerFor(
@@ -136,14 +107,11 @@ class _MessageImageState extends State<MessageImage> {
     required int cacheWidth,
     required int cacheHeight,
   }) {
-    final ImageProvider<Object> base = _isRemote(uri)
-        ? NetworkImage(uri)
-        : FileImage(fileFromUri(uri));
     // Decode at display size instead of the full resolution original: a phone
     // photo is otherwise decoded in full into a box capped at 240x320 and
     // fills the image cache after a handful of messages.
     return ResizeImage(
-      base,
+      mediaImageProviderForUri(uri),
       width: cacheWidth,
       height: cacheHeight,
       policy: ResizeImagePolicy.fit,
@@ -202,18 +170,18 @@ class _MessageImageState extends State<MessageImage> {
                 builder: (context, constraints) {
                   final width = constraints.hasBoundedWidth
                       ? constraints.maxWidth
-                      : _capWidth(context);
+                      : _layout.capWidth(context);
                   final provider = _providerFor(
                     displayUri,
                     cacheWidth: _decodePixels(width, devicePixelRatio),
                     cacheHeight: _decodePixels(
-                      width / _gridAspect(),
+                      width / _layout.gridAspect(_resolvedAspect),
                       devicePixelRatio,
                     ),
                   );
                   _ensureResolved(displayUri, provider);
                   return AspectRatio(
-                    aspectRatio: _gridAspect(),
+                    aspectRatio: _layout.gridAspect(_resolvedAspect),
                     child: _buildImage(theme, provider),
                   );
                 },
@@ -249,7 +217,10 @@ class _MessageImageState extends State<MessageImage> {
     );
 
     if (!widget.isSingle) {
-      return AspectRatio(aspectRatio: _gridAspect(), child: indicator);
+      return AspectRatio(
+        aspectRatio: _layout.gridAspect(_resolvedAspect),
+        child: indicator,
+      );
     }
 
     final (width, height) = _boxSize(context);
@@ -270,7 +241,10 @@ class _MessageImageState extends State<MessageImage> {
     );
 
     if (!widget.isSingle) {
-      return AspectRatio(aspectRatio: _gridAspect(), child: errorWidget);
+      return AspectRatio(
+        aspectRatio: _layout.gridAspect(_resolvedAspect),
+        child: errorWidget,
+      );
     }
 
     final (width, height) = _boxSize(context);
@@ -288,59 +262,10 @@ class _MessageImageState extends State<MessageImage> {
       );
       return;
     }
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => _ImageViewerPage(
-          imageUrl: imageUrl,
-          heroTag: 'image-${widget.uuid}',
-        ),
-      ),
-    );
-  }
-}
-
-class _ImageViewerPage extends StatelessWidget {
-  const _ImageViewerPage({required this.imageUrl, required this.heroTag});
-
-  final String imageUrl;
-  final String heroTag;
-
-  ImageProvider _getImageProvider() {
-    if (kIsWeb ||
-        imageUrl.startsWith('blob:') ||
-        imageUrl.startsWith('data:') ||
-        imageUrl.startsWith('http://') ||
-        imageUrl.startsWith('https://')) {
-      return NetworkImage(imageUrl);
-    }
-    return FileImage(fileFromUri(imageUrl));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        iconTheme: const IconThemeData(color: Colors.white),
-        elevation: 0,
-      ),
-      body: PhotoView(
-        imageProvider: _getImageProvider(),
-        minScale: PhotoViewComputedScale.contained,
-        maxScale: PhotoViewComputedScale.covered * 3,
-        filterQuality: FilterQuality.high,
-        heroAttributes: PhotoViewHeroAttributes(tag: heroTag),
-        loadingBuilder: (context, event) => Center(
-          child: CircularProgressIndicator(
-            value: event == null
-                ? null
-                : event.cumulativeBytesLoaded / (event.expectedTotalBytes ?? 1),
-            color: Colors.white,
-          ),
-        ),
-      ),
+    showPhotoViewerPage(
+      context,
+      provider: mediaImageProviderForUri(imageUrl),
+      heroTag: 'image-${widget.uuid}',
     );
   }
 }

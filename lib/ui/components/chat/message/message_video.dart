@@ -1,12 +1,14 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:novyse/core/chat/message_format.dart';
+import 'package:novyse/core/storage/file/playable_uri.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/media_kit_initializer.dart';
 import 'package:novyse/ui/components/chat/media/chat_media_viewer.dart';
+import 'package:novyse/ui/components/chat/media/media_layout.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
 class MessageVideo extends StatefulWidget {
@@ -50,35 +52,14 @@ class _MessageVideoState extends State<MessageVideo> {
   bool _initialized = false;
   bool _hasError = false;
 
-  double _capWidth(BuildContext context) {
-    return (MediaQuery.sizeOf(context).width * 0.6 - 32).clamp(
-      120.0,
-      _maxWidth,
-    );
-  }
-
-  double _boxWidth(BuildContext context) {
-    if (widget.width != null && widget.height != null && widget.height! > 0) {
-      final cap = _capWidth(context);
-      final wScale = cap / widget.width!;
-      final hScale = _maxHeight / widget.height!;
-      final scale = [1.0, wScale, hScale].reduce((a, b) => a < b ? a : b);
-      return widget.width! * scale;
-    }
-    return _capWidth(context);
-  }
-
-  double? get _metadataAspect {
-    if (widget.aspectRatio != null) return widget.aspectRatio;
-    if (widget.width != null && widget.height != null && widget.height! > 0) {
-      return widget.width! / widget.height!;
-    }
-    return null;
-  }
-
-  double get _effectiveAspect => _metadataAspect ?? _fallbackAspect;
-
-  double _gridAspect() => _effectiveAspect.clamp(0.5, 2.0);
+  MediaLayout get _layout => MediaLayout(
+    maxWidth: _maxWidth,
+    maxHeight: _maxHeight,
+    width: widget.width,
+    height: widget.height,
+    aspectRatio: widget.aspectRatio,
+    fallbackAspect: _fallbackAspect,
+  );
 
   @override
   void didUpdateWidget(MessageVideo oldWidget) {
@@ -99,18 +80,6 @@ class _MessageVideoState extends State<MessageVideo> {
     super.dispose();
   }
 
-  String _toMediaUri(String uri) {
-    if (kIsWeb) return uri;
-    if (uri.startsWith('http://') ||
-        uri.startsWith('https://') ||
-        uri.startsWith('blob:') ||
-        uri.startsWith('data:')) {
-      return uri;
-    }
-    if (uri.startsWith('file://')) return uri;
-    return 'file://$uri';
-  }
-
   Future<void> _initializePlayer(String uri) async {
     if (_initialized && _openedUri == uri) return;
     try {
@@ -127,7 +96,7 @@ class _MessageVideoState extends State<MessageVideo> {
         await player.dispose();
         return;
       }
-      await player.open(Media(_toMediaUri(uri)));
+      await player.open(Media(normalizeMediaUri(uri) ?? uri));
       if (!mounted) return;
       setState(() {
         _initialized = true;
@@ -180,7 +149,7 @@ class _MessageVideoState extends State<MessageVideo> {
         }
 
         if (_openedUri != null && _openedUri != displayUri) {
-          _player?.open(Media(_toMediaUri(displayUri)));
+          _player?.open(Media(normalizeMediaUri(displayUri) ?? displayUri));
           _openedUri = displayUri;
         }
 
@@ -214,13 +183,16 @@ class _MessageVideoState extends State<MessageVideo> {
           borderRadius: BorderRadius.circular(widget.isSingle ? 12 : 4),
           child: widget.isSingle
               ? SizedBox(
-                  width: _boxWidth(context),
+                  width: _layout.boxWidth(context),
                   child: AspectRatio(
-                    aspectRatio: _effectiveAspect,
+                    aspectRatio: _layout.effectiveAspect(),
                     child: playerWidget,
                   ),
                 )
-              : AspectRatio(aspectRatio: _gridAspect(), child: playerWidget),
+              : AspectRatio(
+                  aspectRatio: _layout.gridAspect(),
+                  child: playerWidget,
+                ),
         );
       },
     );
@@ -241,7 +213,7 @@ class _MessageVideoState extends State<MessageVideo> {
                 borderRadius: BorderRadius.circular(AppRadius.xsm),
               ),
               child: Text(
-                _formatDuration(widget.duration!),
+                formatMediaDuration(widget.duration!),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 11,
@@ -274,23 +246,10 @@ class _MessageVideoState extends State<MessageVideo> {
       ],
     );
 
-    if (!widget.isSingle) {
-      return AspectRatio(
-        aspectRatio: _gridAspect(),
-        child: Container(
-          color: theme.colorScheme.surfaceContainerHighest,
-          child: content,
-        ),
-      );
-    }
-
-    return Container(
-      width: _boxWidth(context),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: AspectRatio(aspectRatio: _effectiveAspect, child: content),
+    return _mediaFrame(
+      context,
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: content,
     );
   }
 
@@ -302,23 +261,10 @@ class _MessageVideoState extends State<MessageVideo> {
       ),
     );
 
-    if (!widget.isSingle) {
-      return AspectRatio(
-        aspectRatio: _gridAspect(),
-        child: Container(
-          color: theme.colorScheme.surfaceContainerHighest,
-          child: indicator,
-        ),
-      );
-    }
-
-    return Container(
-      width: _boxWidth(context),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: AspectRatio(aspectRatio: _effectiveAspect, child: indicator),
+    return _mediaFrame(
+      context,
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: indicator,
     );
   }
 
@@ -329,32 +275,32 @@ class _MessageVideoState extends State<MessageVideo> {
       color: theme.colorScheme.onErrorContainer,
     );
 
-    if (!widget.isSingle) {
-      return AspectRatio(
-        aspectRatio: _gridAspect(),
-        child: Container(
-          color: theme.colorScheme.errorContainer,
-          child: Center(child: errorIcon),
-        ),
-      );
-    }
-
-    return Container(
-      width: _boxWidth(context),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: AspectRatio(
-        aspectRatio: _effectiveAspect,
-        child: Center(child: errorIcon),
-      ),
+    return _mediaFrame(
+      context,
+      color: theme.colorScheme.errorContainer,
+      child: Center(child: errorIcon),
     );
   }
 
-  String _formatDuration(int seconds) {
-    final m = seconds ~/ 60;
-    final s = seconds % 60;
-    return '$m:${s.toString().padLeft(2, '0')}';
+  Widget _mediaFrame(
+    BuildContext context, {
+    required Color color,
+    required Widget child,
+  }) {
+    final layout = _layout;
+    if (!widget.isSingle) {
+      return AspectRatio(
+        aspectRatio: layout.gridAspect(),
+        child: Container(color: color, child: child),
+      );
+    }
+    return Container(
+      width: layout.boxWidth(context),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: AspectRatio(aspectRatio: layout.effectiveAspect(), child: child),
+    );
   }
 }

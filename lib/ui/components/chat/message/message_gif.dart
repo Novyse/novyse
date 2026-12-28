@@ -3,8 +3,9 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_format.dart';
 import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/ui/components/chat/media/media_layout.dart';
+import 'package:novyse/ui/components/chat/media/photo_viewer_page.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
-import 'package:photo_view/photo_view.dart';
 
 /// Displays a GIF message with tap-to-zoom viewer.
 class MessageGif extends StatefulWidget {
@@ -21,6 +22,11 @@ class _MessageGifState extends State<MessageGif> {
 
   static const double _maxWidth = 240.0;
   static const double _maxHeight = 320.0;
+  static const _layout = MediaLayout(
+    maxWidth: _maxWidth,
+    maxHeight: _maxHeight,
+    fallbackAspect: 1.2,
+  );
   bool _resolved = false;
 
   void _resolveAspect(ImageProvider provider) {
@@ -47,10 +53,7 @@ class _MessageGifState extends State<MessageGif> {
 
     if (mediaUrl == null) return const SizedBox.shrink();
 
-    final capWidth = (MediaQuery.sizeOf(context).width * 0.6 - 32).clamp(
-      120.0,
-      _maxWidth,
-    );
+    final capWidth = _layout.capWidth(context);
 
     final clampedRatio = _aspectRatio.clamp(0.5, 2.5);
     var width = capWidth;
@@ -108,32 +111,11 @@ class _MessageGifState extends State<MessageGif> {
   }
 
   void _openViewer(BuildContext context, String url) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            iconTheme: const IconThemeData(color: Colors.white),
-            elevation: 0,
-          ),
-          body: PhotoView(
-            imageProvider: CachedNetworkImageProvider(url),
-            minScale: PhotoViewComputedScale.contained,
-            maxScale: PhotoViewComputedScale.covered * 3,
-            filterQuality: FilterQuality.high,
-            loadingBuilder: (context, event) => Center(
-              child: CircularProgressIndicator(
-                value: event == null
-                    ? null
-                    : event.cumulativeBytesLoaded /
-                          (event.expectedTotalBytes ?? 1),
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ),
+    showPhotoViewerPage(
+      context,
+      provider: CachedNetworkImageProvider(url),
+      rootNavigator: false,
+      fullscreenDialog: false,
     );
   }
 }

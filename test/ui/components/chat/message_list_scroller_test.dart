@@ -35,7 +35,7 @@ class _Scroller extends ConsumerStatefulWidget {
 }
 
 class _ScrollerState extends ConsumerState<_Scroller> with MessageListScroller {
-  final _keys = <String, GlobalKey>{};
+  final _contexts = <String, BuildContext>{};
   final _controller = ScrollController();
 
   @override
@@ -48,7 +48,7 @@ class _ScrollerState extends ConsumerState<_Scroller> with MessageListScroller {
   dynamic get highlightedMessageId => widget.highlight;
 
   @override
-  Map<String, GlobalKey> get itemKeys => _keys;
+  Map<String, BuildContext> get itemContexts => _contexts;
 
   @override
   ScrollController get effectiveController => _controller;
@@ -69,10 +69,15 @@ class _ScrollerState extends ConsumerState<_Scroller> with MessageListScroller {
         controller: _controller,
         children: [
           for (final message in state.messages)
-            SizedBox(
-              key: _keys.putIfAbsent(message.id.toString(), () => GlobalKey()),
-              height: 60,
-              child: Text('msg-${message.id}'),
+            Builder(
+              key: ValueKey('row-${message.id}'),
+              builder: (ctx) {
+                _contexts[message.id.toString()] = ctx;
+                return SizedBox(
+                  height: 60,
+                  child: Text('msg-${message.id}'),
+                );
+              },
             ),
         ],
       ),

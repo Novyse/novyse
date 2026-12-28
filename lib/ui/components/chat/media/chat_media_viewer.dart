@@ -1,14 +1,14 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:novyse/core/chat/message_file.dart';
 import 'package:novyse/core/shortcuts/shortcuts.dart';
-import 'package:novyse/core/storage/file/file_uri.dart';
+import 'package:novyse/core/storage/file/playable_uri.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/utils/media_kit_initializer.dart';
+import 'package:novyse/ui/components/chat/media/photo_viewer_page.dart';
 import 'package:photo_view/photo_view.dart';
 
 class ChatMediaItem {
@@ -281,7 +281,7 @@ class _ViewerPage extends StatelessWidget {
           );
         }
         return PhotoView(
-          imageProvider: _imageProviderFor(uri),
+          imageProvider: mediaImageProviderForUri(uri),
           minScale: PhotoViewComputedScale.contained,
           maxScale: PhotoViewComputedScale.covered * 3,
           filterQuality: FilterQuality.high,
@@ -291,17 +291,6 @@ class _ViewerPage extends StatelessWidget {
         );
       },
     );
-  }
-
-  ImageProvider _imageProviderFor(String uri) {
-    if (kIsWeb ||
-        uri.startsWith('blob:') ||
-        uri.startsWith('data:') ||
-        uri.startsWith('http://') ||
-        uri.startsWith('https://')) {
-      return NetworkImage(uri);
-    }
-    return FileImage(fileFromUri(uri));
   }
 }
 
@@ -325,18 +314,6 @@ class _ViewerVideoState extends State<_ViewerVideo> {
   Player? _player;
   VideoController? _controller;
   String? _openedUri;
-
-  String _toMediaUri(String uri) {
-    if (kIsWeb) return uri;
-    if (uri.startsWith('http://') ||
-        uri.startsWith('https://') ||
-        uri.startsWith('blob:') ||
-        uri.startsWith('data:')) {
-      return uri;
-    }
-    if (uri.startsWith('file://')) return uri;
-    return 'file://$uri';
-  }
 
   @override
   void didUpdateWidget(covariant _ViewerVideo oldWidget) {
@@ -368,7 +345,8 @@ class _ViewerVideoState extends State<_ViewerVideo> {
       _player ??= Player();
       _controller ??= VideoController(_player!);
       if (mounted) setState(() {});
-      await _player!.open(Media(_toMediaUri(uri)), play: widget.autoplay);
+      final mediaUri = normalizeMediaUri(uri) ?? uri;
+      await _player!.open(Media(mediaUri), play: widget.autoplay);
       if (!mounted) return;
       setState(() => _openedUri = uri);
       if (!widget.autoplay) await _player?.pause();

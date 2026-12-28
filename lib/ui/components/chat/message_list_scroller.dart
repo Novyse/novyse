@@ -11,7 +11,7 @@ mixin MessageListScroller<T extends ConsumerStatefulWidget>
   String get chatUUID;
   int get subID;
   dynamic get highlightedMessageId;
-  Map<String, GlobalKey> get itemKeys;
+  Map<String, BuildContext> get itemContexts;
   ScrollController get effectiveController;
 
   int _scrollAttempts = 0;
@@ -75,9 +75,8 @@ mixin MessageListScroller<T extends ConsumerStatefulWidget>
 
   void _attemptScrollTo(String targetId) {
     if (!mounted) return;
-    final key = itemKeys[targetId];
-    final itemContext = key?.currentContext;
-    if (itemContext != null) {
+    final itemContext = itemContexts[targetId];
+    if (itemContext != null && itemContext.mounted) {
       if (_scrollAttempts >= 25) return;
       try {
         Scrollable.ensureVisible(

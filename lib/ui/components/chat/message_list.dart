@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_permission_helpers.dart';
 import 'package:novyse/core/l10n/l10n.dart';
@@ -10,9 +9,12 @@ import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/ui/components/chat/message/action_menu/message_action_menu.dart';
 import 'package:novyse/ui/components/chat/message/message_system.dart';
+import 'package:novyse/ui/components/chat/message_list_date_format.dart';
+import 'package:novyse/ui/components/chat/message_list_entries.dart';
 import 'package:novyse/ui/components/chat/message_list_item.dart';
 import 'package:novyse/ui/components/chat/message_list_scroller.dart';
 import 'package:novyse/ui/components/chat/message_read_tracker.dart';
+import 'package:novyse/ui/components/chat/row_context_registry.dart';
 
 class MessageList extends ConsumerStatefulWidget {
   const MessageList({
@@ -43,11 +45,15 @@ class MessageList extends ConsumerStatefulWidget {
 
 class _MessageListState extends ConsumerState<MessageList>
     with MessageReadTracker, MessageListScroller {
-  final Map<String, GlobalKey> _itemKeys = {};
+  final _rowContexts = RowContextRegistry();
   late final ScrollController _internalController;
 
+  MessageListEntries _entries = MessageListEntries.empty;
+  List<MessageModel>? _entriesMessages;
+  int? _entriesUnreadId;
+
   @override
-  Map<String, GlobalKey> get itemKeys => _itemKeys;
+  Map<String, BuildContext> get itemContexts => _rowContexts.contexts;
 
   @override
   ScrollController get effectiveController =>
@@ -68,14 +74,7 @@ class _MessageListState extends ConsumerState<MessageList>
     _internalController = ScrollController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final chatUUID = widget.chatUUID;
-      final subID = widget.subID;
-      ref
-          .read(
-            chatMessagesProvider((chatUUID: chatUUID, subID: subID)).notifier,
-          )
-          .init()
-          .then((_) => anchorToFirstUnread(chatUUID, subID));
+      _initChat();
       scrollToHighlighted();
     });
   }
@@ -91,20 +90,11 @@ class _MessageListState extends ConsumerState<MessageList>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.chatUUID != widget.chatUUID ||
         oldWidget.subID != widget.subID) {
-      _itemKeys.clear();
+      _rowContexts.clear();
+      _clearEntriesCache();
       resetUnreadAnchor();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          final chatUUID = widget.chatUUID;
-          final subID = widget.subID;
-          ref
-              .read(
-                chatMessagesProvider((chatUUID: chatUUID, subID: subID))
-                    .notifier,
-              )
-              .init()
-              .then((_) => anchorToFirstUnread(chatUUID, subID));
-        }
+        if (mounted) _initChat();
       });
     } else if (oldWidget.highlightedMessageId?.toString() !=
         widget.highlightedMessageId?.toString()) {
@@ -112,6 +102,21 @@ class _MessageListState extends ConsumerState<MessageList>
         if (mounted) scrollToHighlighted();
       });
     }
+  }
+
+  void _initChat() {
+    final chatUUID = widget.chatUUID;
+    final subID = widget.subID;
+    ref
+        .read(chatMessagesProvider((chatUUID: chatUUID, subID: subID)).notifier)
+        .init()
+        .then((_) => anchorToFirstUnread(chatUUID, subID));
+  }
+
+  void _clearEntriesCache() {
+    _entries = MessageListEntries.empty;
+    _entriesMessages = null;
+    _entriesUnreadId = null;
   }
 
   void _openContextMenu(
@@ -186,10 +191,12 @@ class _MessageListState extends ConsumerState<MessageList>
     final localUserUUID = ref.watch(
       userStoreProvider.select((s) => s.localUserUUID),
     );
-    final users = ref.watch(userStoreProvider.select((s) => s.users));
 
-    final draftState = ref.watch(chatDraftProvider(chatUUID));
-    final selectedMessages = draftState.selectedMessages;
+    // Only the selection list matters for rows: watching the whole draft
+    // rebuilds the list on every keystroke in the composer.
+    final selectedMessages = ref.watch(
+      chatDraftProvider(chatUUID).select((d) => d.selectedMessages),
+    );
     final isSelectionMode = selectedMessages.isNotEmpty;
 
     final isDM = chat?.type == 'DM';
@@ -200,27 +207,15 @@ class _MessageListState extends ConsumerState<MessageList>
       subID: subID,
     );
 
-    // Build flat list of entries for newest-first (reverse: true) ListView.
-    // 1) Messages
-    // 2) Unread messages divider
-    // 3) Date separator pill
-    final items = <_MessageListItemEntry>[];
-    for (var i = 0; i < messages.length; i++) {
-      final msg = messages[i];
-      items.add(_MessageItemEntry(msg));
-
-      if (firstUnreadId != null &&
-          msg.id.toString() == firstUnreadId.toString()) {
-        items.add(const _UnreadDividerEntry());
-      }
-
-      final msgDate = msg.createdAt.toLocal();
-      final isFirstOfDay = (i == messages.length - 1) ||
-          !_isSameDay(msgDate, messages[i + 1].createdAt.toLocal());
-      if (isFirstOfDay) {
-        items.add(_DateSeparatorEntry(msgDate));
-      }
+    // Entries are memoized: rebuilds caused by header height, selection
+    // or local state reuse the flat list instead of rescanning messages.
+    if (!identical(_entriesMessages, messages) ||
+        _entriesUnreadId != firstUnreadId) {
+      _entries = buildMessageListEntries(messages, firstUnreadId);
+      _entriesMessages = messages;
+      _entriesUnreadId = firstUnreadId;
     }
+    final items = _entries.items;
 
     // Top inset mirrors SubList / ChatCallPage: measured floating header
     // height (+ 12 breathing room), with a safe fallback before measure.
@@ -237,126 +232,53 @@ class _MessageListState extends ConsumerState<MessageList>
         reverse: true,
         padding: EdgeInsets.fromLTRB(12, topInset, 12, widget.bottomInset),
         itemCount: items.length,
+        findChildIndexCallback: (key) => _entries.indexByKey[key],
         itemBuilder: (context, index) {
           final entry = items[index];
           switch (entry) {
-            case _UnreadDividerEntry():
+            case MessageListUnreadEntry():
               return KeyedSubtree(
-                key: unreadDividerKey,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: MessageSystem(
-                    type: 'separator-with-lines',
-                    data: context.l10n.unreadMessages,
+                key: entry.key,
+                child: KeyedSubtree(
+                  key: unreadDividerKey,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: MessageSystem(
+                      type: 'separator-with-lines',
+                      data: context.l10n.unreadMessages,
+                    ),
                   ),
                 ),
               );
-            case _DateSeparatorEntry(date: final date):
-              final localeName = context.l10n.localeName;
-              String dateStr;
-              try {
-                dateStr = DateFormat.yMd(localeName).format(date);
-              } catch (_) {
-                dateStr = DateFormat('dd/MM/yyyy').format(date);
-              }
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: MessageSystem(
-                  key: ValueKey('date_${date.year}_${date.month}_${date.day}'),
-                  type: 'date',
-                  data: dateStr,
+            case MessageListDateEntry(date: final date):
+              final dateStr = formatMessageListDate(
+                date,
+                context.l10n.localeName,
+              );
+              return KeyedSubtree(
+                key: entry.key,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: MessageSystem(
+                    key: ValueKey(
+                      'date_${date.year}_${date.month}_${date.day}',
+                    ),
+                    type: 'date',
+                    data: dateStr,
+                  ),
                 ),
               );
-            case _MessageItemEntry(message: final message):
-              final isSender = message.userUUID == localUserUUID;
-              final senderUser = users[message.userUUID];
-              final isSearchMatch =
-                  widget.highlightedMessageId != null &&
-                  message.id.toString() ==
-                      widget.highlightedMessageId.toString();
-              final isJumpMatch =
-                  jumpHighlightedMessageId != null &&
-                  message.id.toString() == jumpHighlightedMessageId.toString();
-              final isCurrentMatch = isSearchMatch || isJumpMatch;
-
-              final isMsgSelected =
-                  isCurrentMatch ||
-                  selectedMessages.any(
-                    (m) => m.id.toString() == message.id.toString(),
-                  );
-
-              final itemKey = _itemKeys.putIfAbsent(
-                message.id.toString(),
-                () => GlobalKey(),
-              );
-
-              final quoteHighlightRange =
-                  isJumpMatch && jumpRangeStart != null && jumpRangeEnd != null
-                  ? TextRange(start: jumpRangeStart!, end: jumpRangeEnd!)
-                  : null;
-
-              return MessageListItem(
-                itemKey: itemKey,
+            case MessageListMessageEntry(message: final message):
+              return _buildMessageRow(
+                context,
                 message: message,
-                isSender: isSender,
-                isSelected: isMsgSelected,
+                chatUUID: chatUUID,
+                localUserUUID: localUserUUID,
+                isGroup: isGroup,
                 isSelectionMode: isSelectionMode,
-                showAvatar: isGroup && !isSender,
-                showSenderName: isGroup && !isSender,
-                senderUser: senderUser,
-                searchHighlight: widget.searchQuery,
-                isCurrentSearchMatch: isCurrentMatch,
-                quoteHighlightRange: quoteHighlightRange,
-                canReply: canReplyChat,
-                onReply: () {
-                  ref
-                      .read(chatDraftProvider(chatUUID).notifier)
-                      .addReply(message);
-                },
-                onReplyTap:
-                    ({
-                      required String chatUUID,
-                      required int subID,
-                      required int messageID,
-                      int? rangeStart,
-                      int? rangeEnd,
-                    }) {
-                      if (chatUUID.isEmpty || chatUUID == widget.chatUUID) {
-                        ref
-                            .read(activeChatProvider.notifier)
-                            .jumpToMessage(
-                              messageID,
-                              subID: subID,
-                              rangeStart: rangeStart,
-                              rangeEnd: rangeEnd,
-                            );
-                      }
-                    },
-                onSelectionToggle: () {
-                  ref
-                      .read(chatDraftProvider(chatUUID).notifier)
-                      .toggleSelectMessage(message);
-                },
-                onOpenContextMenu: (position, selectedText) {
-                  _openContextMenu(message, position, selectedText);
-                },
-                getMessage: (lookupChatUUID, lookupSubID, lookupMessageID) {
-                  try {
-                    final state = ref.read(
-                      chatMessagesProvider((
-                        chatUUID: lookupChatUUID,
-                        subID: lookupSubID,
-                      )),
-                    );
-                    return state.messages.firstWhere(
-                      (m) => m.id == lookupMessageID,
-                      orElse: () => throw Exception('Message not found'),
-                    );
-                  } catch (_) {
-                    return null;
-                  }
-                },
-                getUser: (uuid) => users[uuid],
+                selectedMessages: selectedMessages,
+                canReplyChat: canReplyChat,
+                entryKey: entry.key,
               );
           }
         },
@@ -364,25 +286,98 @@ class _MessageListState extends ConsumerState<MessageList>
     );
   }
 
-  bool _isSameDay(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
+  Widget _buildMessageRow(
+    BuildContext context, {
+    required MessageModel message,
+    required String chatUUID,
+    required String localUserUUID,
+    required bool isGroup,
+    required bool isSelectionMode,
+    required List<MessageModel> selectedMessages,
+    required bool canReplyChat,
+    required Key entryKey,
+  }) {
+    final isSender = message.userUUID == localUserUUID;
+    final isSearchMatch =
+        widget.highlightedMessageId != null &&
+        message.id.toString() == widget.highlightedMessageId.toString();
+    final isJumpMatch =
+        jumpHighlightedMessageId != null &&
+        message.id.toString() == jumpHighlightedMessageId.toString();
+    final isCurrentMatch = isSearchMatch || isJumpMatch;
+
+    final isMsgSelected =
+        isCurrentMatch ||
+        selectedMessages.any((m) => m.id.toString() == message.id.toString());
+
+    final quoteHighlightRange =
+        isJumpMatch && jumpRangeStart != null && jumpRangeEnd != null
+        ? TextRange(start: jumpRangeStart!, end: jumpRangeEnd!)
+        : null;
+
+    return RowContextScope(
+      key: entryKey,
+      rowId: message.id.toString(),
+      registry: _rowContexts,
+      child: MessageListItem(
+        message: message,
+        isSender: isSender,
+        isSelected: isMsgSelected,
+        isSelectionMode: isSelectionMode,
+        showAvatar: isGroup && !isSender,
+        showSenderName: isGroup && !isSender,
+        searchHighlight: widget.searchQuery,
+        isCurrentSearchMatch: isCurrentMatch,
+        quoteHighlightRange: quoteHighlightRange,
+        canReply: canReplyChat,
+        onReply: () {
+          ref.read(chatDraftProvider(chatUUID).notifier).addReply(message);
+        },
+        onReplyTap:
+            ({
+              required String chatUUID,
+              required int subID,
+              required int messageID,
+              int? rangeStart,
+              int? rangeEnd,
+            }) {
+              if (chatUUID.isEmpty || chatUUID == widget.chatUUID) {
+                ref
+                    .read(activeChatProvider.notifier)
+                    .jumpToMessage(
+                      messageID,
+                      subID: subID,
+                      rangeStart: rangeStart,
+                      rangeEnd: rangeEnd,
+                    );
+              }
+            },
+        onSelectionToggle: () {
+          ref
+              .read(chatDraftProvider(chatUUID).notifier)
+              .toggleSelectMessage(message);
+        },
+        onOpenContextMenu: (position, selectedText) {
+          _openContextMenu(message, position, selectedText);
+        },
+        getMessage: (lookupChatUUID, lookupSubID, lookupMessageID) {
+          try {
+            final state = ref.read(
+              chatMessagesProvider((
+                chatUUID: lookupChatUUID,
+                subID: lookupSubID,
+              )),
+            );
+            return state.messages.firstWhere(
+              (m) => m.id == lookupMessageID,
+              orElse: () => throw Exception('Message not found'),
+            );
+          } catch (_) {
+            return null;
+          }
+        },
+        getUser: (uuid) => ref.read(userStoreProvider).users[uuid],
+      ),
+    );
   }
-}
-
-sealed class _MessageListItemEntry {
-  const _MessageListItemEntry();
-}
-
-class _MessageItemEntry extends _MessageListItemEntry {
-  final MessageModel message;
-  const _MessageItemEntry(this.message);
-}
-
-class _DateSeparatorEntry extends _MessageListItemEntry {
-  final DateTime date;
-  const _DateSeparatorEntry(this.date);
-}
-
-class _UnreadDividerEntry extends _MessageListItemEntry {
-  const _UnreadDividerEntry();
 }

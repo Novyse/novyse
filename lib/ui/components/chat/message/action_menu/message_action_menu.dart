@@ -4,33 +4,16 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/chat/chat_permission_helpers.dart';
 import 'package:novyse/core/chat/message_action_methods.dart';
-import 'package:novyse/core/chat/permissions.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/ui/components/chat/message/action_menu/message_action_items.dart';
 import 'package:novyse/ui/components/chat/message/action_menu/reaction_menu.dart';
 import 'package:novyse/ui/components/context_menu/app_context_menu.dart';
 import 'package:novyse/ui/components/context_menu/app_context_menu_item.dart';
 import 'package:novyse/ui/components/context_menu/app_context_menu_stat.dart';
-
-class MessageActionMenuItem {
-  final String label;
-  final List<List<dynamic>> icon;
-  final VoidCallback? onTap;
-  final bool isDanger;
-  final bool enabled;
-
-  const MessageActionMenuItem({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    this.isDanger = false,
-    this.enabled = true,
-  });
-}
 
 class MessageActionMenu extends ConsumerStatefulWidget {
   const MessageActionMenu({
@@ -84,12 +67,8 @@ class MessageActionMenu extends ConsumerStatefulWidget {
 class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
   bool _isReactionExpanded = false;
 
-  @override
-  Widget build(BuildContext context) {
+  void _runAction(MessageMenuAction action) {
     final message = widget.message;
-    final position = widget.position;
-    final selectedText = widget.selectedText;
-
     final hostContext = widget.hostContext ?? context;
     final methods = MessageActionMethods(
       ref: ref,
@@ -97,188 +76,86 @@ class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
       chatUUID: message.chatUUID,
       subID: message.subID,
     );
+    switch (action) {
+      case MessageMenuAction.reply:
+        Navigator.of(context).pop();
+        methods.reply(message);
+      case MessageMenuAction.quoteAndReply:
+        final text = widget.selectedText;
+        if (text == null) break;
+        Navigator.of(context).pop();
+        methods.quoteAndReply(message, text);
+      case MessageMenuAction.pin:
+        Navigator.of(context).pop();
+        methods.pin(message);
+      case MessageMenuAction.favorite:
+        Navigator.of(context).pop();
+        methods.favorite(message);
+      case MessageMenuAction.copy:
+        Navigator.of(context).pop();
+        methods.copy(message);
+      case MessageMenuAction.copySelected:
+        final text = widget.selectedText;
+        if (text == null) break;
+        Navigator.of(context).pop();
+        methods.copySelected(text);
+      case MessageMenuAction.download:
+        Navigator.of(context).pop();
+        methods.download(message);
+      case MessageMenuAction.edit:
+        Navigator.of(context).pop();
+        methods.edit(message);
+      case MessageMenuAction.forward:
+        break;
+      case MessageMenuAction.share:
+        Navigator.of(context).pop();
+        methods.share(context, message);
+      case MessageMenuAction.select:
+        Navigator.of(context).pop();
+        methods.select(message);
+      case MessageMenuAction.delete:
+        Navigator.of(context).pop();
+        unawaited(methods.delete(hostContext, message));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final message = widget.message;
+    final position = widget.position;
     final l10n = AppLocalizations.of(context)!;
     final screenSize = MediaQuery.sizeOf(context);
-
-    final hasSelectedText =
-        selectedText != null && selectedText.trim().isNotEmpty;
-    final hasFiles = message.files.isNotEmpty;
 
     final localUserUUID = ref.watch(
       userStoreProvider.select((s) => s.localUserUUID),
     );
     final chat = ref.watch(chatProvider(message.chatUUID));
 
-    final isMine = message.userUUID == localUserUUID;
-    final isPinned = message.pinned;
-    final isFavorited = message.favorited;
-
-    final canReply = ChatPermissionHelpers.canUserSendMessage(
-      chat,
-      localUserUUID,
-      subID: message.subID,
-    );
-    final canQuoteAndReply = canReply && hasSelectedText;
-    final canPin = ChatPermissionHelpers.canUserPerform(
-      chat,
-      localUserUUID,
-      ChatPermissions.pinMessage,
-    );
-    final canEdit = isMine && canReply;
-
-    final canDelete = ChatPermissionHelpers.canUserDeleteMessage(
-      chat: chat,
-      localUserUUID: localUserUUID,
-      targetUserUUID: message.userUUID,
-    );
-
-    final isSystem = message.isSystem;
-
-    final items = isSystem
-        ? <MessageActionMenuItem>[]
-        : <MessageActionMenuItem>[
-            // Reply
-            if (canReply)
-              MessageActionMenuItem(
-                label: l10n.reply,
-                icon: HugeIcons.strokeRoundedArrowMoveUpLeft,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  methods.reply(message);
-                },
-              ),
-
-            // Quote and Reply (if text selected and reply allowed)
-            if (canQuoteAndReply)
-              MessageActionMenuItem(
-                label: l10n.quoteAndReply,
-                icon: HugeIcons.strokeRoundedArrowMoveUpLeft,
-                onTap: () {
-                  final text = selectedText;
-                  Navigator.of(context).pop();
-                  methods.quoteAndReply(message, text);
-                },
-              ),
-
-            // Pin / Unpin
-            if (canPin)
-              MessageActionMenuItem(
-                label: isPinned ? l10n.unpin : l10n.pin,
-                icon: isPinned
-                    ? HugeIcons.strokeRoundedPinOff
-                    : HugeIcons.strokeRoundedPin,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  methods.pin(message);
-                },
-              ),
-
-            // Favorite / Unfavorite
-            MessageActionMenuItem(
-              label: isFavorited ? l10n.unfavorite : l10n.favorite,
-              icon: isFavorited
-                  ? HugeIcons.strokeRoundedStarOff
-                  : HugeIcons.strokeRoundedFavourite,
-              onTap: () {
-                Navigator.of(context).pop();
-                methods.favorite(message);
-              },
-            ),
-
-            // Copy
-            MessageActionMenuItem(
-              label: l10n.copy,
-              icon: HugeIcons.strokeRoundedCopy01,
-              onTap: () {
-                Navigator.of(context).pop();
-                methods.copy(message);
-              },
-            ),
-
-            // Copy Selected (if text selected)
-            if (hasSelectedText)
-              MessageActionMenuItem(
-                label: l10n.copySelected,
-                icon: HugeIcons.strokeRoundedCopy01,
-                onTap: () {
-                  final text = selectedText;
-                  Navigator.of(context).pop();
-                  methods.copySelected(text);
-                },
-              ),
-
-            // Download (if files present)
-            if (hasFiles)
-              MessageActionMenuItem(
-                label: l10n.download,
-                icon: HugeIcons.strokeRoundedDownload01,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  methods.download(message);
-                },
-              ),
-
-            // Edit (if sender and can reply)
-            if (canEdit)
-              MessageActionMenuItem(
-                label: l10n.edit,
-                icon: HugeIcons.strokeRoundedEdit02,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  methods.edit(message);
-                },
-              ),
-
-            // Forward (visible greyed-out placeholder, no action)
-            MessageActionMenuItem(
-              label: l10n.forward,
-              icon: HugeIcons.strokeRoundedLinkForward,
-              onTap: null,
-              enabled: false,
-            ),
-
-            // Share (system share sheet: text and/or downloaded files)
-            MessageActionMenuItem(
-              label: l10n.share,
-              icon: HugeIcons.strokeRoundedShare08,
-              onTap: () {
-                Navigator.of(context).pop();
-                methods.share(context, message);
-              },
-            ),
-
-            // Select
-            MessageActionMenuItem(
-              label: l10n.select,
-              icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-              onTap: () {
-                Navigator.of(context).pop();
-                methods.select(message);
-              },
-            ),
-
-            // Delete (author or admin with deleteMessage & higher/equal role level)
-            if (canDelete)
-              MessageActionMenuItem(
-                label: l10n.delete,
-                icon: HugeIcons.strokeRoundedDelete02,
-                isDanger: true,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  unawaited(methods.delete(hostContext, message));
-                },
-              ),
-          ];
+    final items =
+        buildMessageMenuEntries(
+          l10n: l10n,
+          message: message,
+          chat: chat,
+          localUserUUID: localUserUUID,
+          selectedText: widget.selectedText,
+        ).map((entry) {
+          return MessageActionMenuItem(
+            label: entry.label,
+            icon: entry.icon,
+            isDanger: entry.isDanger,
+            enabled: entry.enabled,
+            onTap: entry.enabled ? () => _runAction(entry.action) : null,
+          );
+        }).toList();
 
     // Stats calculations
-
     final distinctReaders = <String>{};
     for (final r in message.reads) {
       final uuid =
           ((r is Map ? (r['userUUID'] as String?) : r.toString()) ?? '').trim();
       if (uuid.isEmpty || uuid == message.userUUID) continue;
       distinctReaders.add(uuid);
-    } // excluding the author
+    }
     final readCount = distinctReaders.length;
     final hasRead = readCount > 0;
 
@@ -288,6 +165,7 @@ class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
       (acc, r) => acc + ((r['userUUIDs'] as List?)?.length ?? 0),
     );
     final hasReactions = totalReactions > 0;
+    final isMine = message.userUUID == localUserUUID;
     final showStats =
         !message.isPending && ((isMine && hasRead) || hasReactions);
 
@@ -327,7 +205,6 @@ class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
       collapsedTotalHeight,
     );
 
-    // Position clamping (same math as production `getContextMenuPosition`).
     final resolved = resolveAppMenuPosition(
       anchor: position,
       overlaySize: screenSize,
@@ -335,8 +212,6 @@ class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
       estimatedHeight: neededHeight,
       edgePadding: edgePadding,
     );
-    final x = resolved.dx;
-    final y = resolved.dy;
 
     return Stack(
       children: [
@@ -354,8 +229,8 @@ class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
         AnimatedPositioned(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          left: x,
-          top: y,
+          left: resolved.dx,
+          top: resolved.dy,
           child: Material(
             color: Colors.transparent,
             child: SizedBox(
@@ -438,7 +313,8 @@ class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
                     ),
                   ),
 
-                  // Floating ReactionMenu Header (in quick mode it sits in the spacer; in full mode it expands over the menu)
+                  // Floating ReactionMenu Header (quick mode: sits in the
+                  // spacer; full mode: expands over the menu)
                   if (!message.isPending)
                     Positioned(
                       top: 0,
@@ -449,7 +325,12 @@ class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
                         expandedHeight: targetExpandedHeight,
                         onSelectEmoji: (emoji) {
                           Navigator.of(context).pop();
-                          methods.toggleReaction(message, emoji);
+                          MessageActionMethods(
+                            ref: ref,
+                            context: widget.hostContext ?? context,
+                            chatUUID: message.chatUUID,
+                            subID: message.subID,
+                          ).toggleReaction(message, emoji);
                         },
                         onExpandChanged: (expanded) {
                           setState(() {

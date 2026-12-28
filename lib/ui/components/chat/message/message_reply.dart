@@ -1,5 +1,6 @@
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/core/chat/message_validation.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
@@ -27,15 +28,8 @@ class MessageReply extends StatelessWidget {
 
   bool get _isQuote => rangeStart != null && rangeEnd != null;
 
-  String get _displayText {
-    final content = message.content ?? '';
-    if (_isQuote && content.isNotEmpty) {
-      final start = rangeStart!.clamp(0, content.length);
-      final end = rangeEnd!.clamp(start, content.length);
-      return content.substring(start, end);
-    }
-    return content;
-  }
+  String get _displayText =>
+      quoteRangeText(message.content ?? '', rangeStart, rangeEnd);
 
   @override
   Widget build(BuildContext context) {

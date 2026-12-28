@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
@@ -5,19 +6,17 @@ import 'package:novyse/ui/components/chat/message/message_base.dart';
 import 'package:novyse/ui/components/chat/message/swipe_to_reply.dart';
 
 /// A single row of the message list: swipe-to-reply wrapping the bubble.
-/// [itemKey] identifies the row for scrolling and visibility checks; it is
-/// applied to the inner [KeyedSubtree] and must not be reused elsewhere.
-class MessageListItem extends StatelessWidget {
+/// The sender user is watched per row, so presence/profile updates rebuild
+/// only the rows of that user, not the whole list.
+class MessageListItem extends ConsumerWidget {
   const MessageListItem({
     super.key,
-    required this.itemKey,
     required this.message,
     required this.isSender,
     required this.isSelected,
     required this.isSelectionMode,
     required this.showAvatar,
     required this.showSenderName,
-    required this.senderUser,
     required this.searchHighlight,
     required this.isCurrentSearchMatch,
     required this.quoteHighlightRange,
@@ -30,14 +29,12 @@ class MessageListItem extends StatelessWidget {
     required this.getUser,
   });
 
-  final GlobalKey itemKey;
   final MessageModel message;
   final bool isSender;
   final bool isSelected;
   final bool isSelectionMode;
   final bool showAvatar;
   final bool showSenderName;
-  final UserModel? senderUser;
   final String searchHighlight;
   final bool isCurrentSearchMatch;
   final TextRange? quoteHighlightRange;
@@ -58,32 +55,29 @@ class MessageListItem extends StatelessWidget {
   final UserModel? Function(String uuid)? getUser;
 
   @override
-  Widget build(BuildContext context) {
-    return KeyedSubtree(
-      key: itemKey,
-      child: SizedBox(
-        width: double.infinity,
-        child: SwipeToReply(
-          enabled: !isSelectionMode && message.type != 'system' && canReply,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final senderUser = ref.watch(userProvider(message.userUUID));
+    return SizedBox(
+      width: double.infinity,
+      child: SwipeToReply(
+        enabled: !isSelectionMode && message.type != 'system' && canReply,
+        onReply: onReply,
+        child: MessageBase(
+          message: message,
           isSender: isSender,
-          onReply: onReply,
-          child: MessageBase(
-            message: message,
-            isSender: isSender,
-            isSelected: isSelected,
-            isSelectionMode: isSelectionMode,
-            showAvatar: showAvatar,
-            showSenderName: showSenderName,
-            senderUser: senderUser,
-            searchHighlight: searchHighlight,
-            isCurrentSearchMatch: isCurrentSearchMatch,
-            quoteHighlightRange: quoteHighlightRange,
-            onReplyTap: onReplyTap,
-            onSelectionToggle: onSelectionToggle,
-            onOpenContextMenu: onOpenContextMenu,
-            getMessage: getMessage,
-            getUser: getUser,
-          ),
+          isSelected: isSelected,
+          isSelectionMode: isSelectionMode,
+          showAvatar: showAvatar,
+          showSenderName: showSenderName,
+          senderUser: senderUser,
+          searchHighlight: searchHighlight,
+          isCurrentSearchMatch: isCurrentSearchMatch,
+          quoteHighlightRange: quoteHighlightRange,
+          onReplyTap: onReplyTap,
+          onSelectionToggle: onSelectionToggle,
+          onOpenContextMenu: onOpenContextMenu,
+          getMessage: getMessage,
+          getUser: getUser,
         ),
       ),
     );

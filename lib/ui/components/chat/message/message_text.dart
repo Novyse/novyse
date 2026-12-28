@@ -1,16 +1,19 @@
 import 'package:flutter/rendering.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:novyse/core/chat/message_validation.dart';
+import 'package:novyse/core/utils/platform.dart';
+import 'package:novyse/ui/components/chat/message/message_markdown.dart';
+import 'package:novyse/ui/components/chat/message/text_spans.dart';
 
-import '../../markdown/markdown_style.dart';
-
+/// Message text: search/quote highlight overrides, Markdown fallback and
+/// selection wrapper. Markdown parsing lives in [MessageMarkdown].
 class MessageText extends StatelessWidget {
   const MessageText({
     super.key,
     required this.content,
     this.isSender = false,
     this.isSelected = false,
+    this.isSelectionMode = false,
     this.onLinkTap,
     this.highlightQuery = '',
     this.isCurrentMatch = false,
@@ -22,6 +25,7 @@ class MessageText extends StatelessWidget {
   final String content;
   final bool isSender;
   final bool isSelected;
+  final bool isSelectionMode;
   final void Function(String url)? onLinkTap;
   final String highlightQuery;
   final bool isCurrentMatch;
@@ -29,51 +33,22 @@ class MessageText extends StatelessWidget {
   final ValueChanged<String?>? onSelectionChanged;
   final void Function(Offset position)? onOpenContextMenu;
 
-  List<TextSpan> _highlightSpans(
-    String source,
-    String query,
-    TextStyle base,
-    TextStyle highlight,
-  ) {
-    final spans = <TextSpan>[];
-    final lowerSource = source.toLowerCase();
-    final lowerQuery = query.toLowerCase();
-    int start = 0;
-    while (true) {
-      final index = lowerSource.indexOf(lowerQuery, start);
-      if (index < 0) {
-        spans.add(TextSpan(text: source.substring(start), style: base));
-        break;
-      }
-      if (index > start) {
-        spans.add(TextSpan(text: source.substring(start, index), style: base));
-      }
-      spans.add(
-        TextSpan(
-          text: source.substring(index, index + query.length),
-          style: highlight,
-        ),
-      );
-      start = index + query.length;
-    }
-    return spans;
-  }
+  TextStyle _baseStyle(ColorScheme colorScheme) => TextStyle(
+    fontSize: 15,
+    height: 1.35,
+    color: isSender ? colorScheme.onPrimary : colorScheme.onSurface,
+  );
 
   @override
   Widget build(BuildContext context) {
     if (content.trim().isEmpty) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
     final trimmedHighlight = highlightQuery.trim();
     final Widget bodyWidget;
     if (trimmedHighlight.isNotEmpty &&
         content.toLowerCase().contains(trimmedHighlight.toLowerCase())) {
-      final baseStyle = TextStyle(
-        fontSize: 15,
-        height: 1.35,
-        color: isSender ? colorScheme.onPrimary : colorScheme.onSurface,
-      );
+      final baseStyle = _baseStyle(colorScheme);
       final highlightStyle = baseStyle.copyWith(
         backgroundColor: isCurrentMatch
             ? colorScheme.primaryContainer.withValues(alpha: 0.85)
@@ -83,25 +58,21 @@ class MessageText extends StatelessWidget {
       );
       bodyWidget = Text.rich(
         TextSpan(
-          children: _highlightSpans(
-            content,
-            trimmedHighlight,
-            baseStyle,
-            highlightStyle,
+          children: buildHighlightedSpans(
+            source: content,
+            query: trimmedHighlight,
+            baseStyle: baseStyle,
+            highlightStyle: highlightStyle,
           ),
         ),
       );
-    } else if (quoteHighlightRange != null &&
-        isCurrentMatch &&
-        quoteHighlightRange!.start >= 0 &&
-        quoteHighlightRange!.start < content.length &&
-        quoteHighlightRange!.end <= content.length &&
-        quoteHighlightRange!.start < quoteHighlightRange!.end) {
-      final baseStyle = TextStyle(
-        fontSize: 15,
-        height: 1.35,
-        color: isSender ? colorScheme.onPrimary : colorScheme.onSurface,
-      );
+    } else if (isCurrentMatch &&
+        isValidQuoteRange(
+          content,
+          quoteHighlightRange?.start,
+          quoteHighlightRange?.end,
+        )) {
+      final baseStyle = _baseStyle(colorScheme);
       final highlightStyle = baseStyle.copyWith(
         backgroundColor: isSender
             ? colorScheme.onPrimary.withValues(alpha: 0.35)
@@ -111,65 +82,29 @@ class MessageText extends StatelessWidget {
             : colorScheme.onPrimaryContainer,
         fontWeight: FontWeight.w700,
       );
-      final start = quoteHighlightRange!.start;
-      final end = quoteHighlightRange!.end;
       bodyWidget = Text.rich(
         TextSpan(
-          children: [
-            if (start > 0)
-              TextSpan(text: content.substring(0, start), style: baseStyle),
-            TextSpan(
-              text: content.substring(start, end),
-              style: highlightStyle,
-            ),
-            if (end < content.length)
-              TextSpan(text: content.substring(end), style: baseStyle),
-          ],
+          children: buildRangeHighlightSpans(
+            source: content,
+            range: quoteHighlightRange!,
+            baseStyle: baseStyle,
+            highlightStyle: highlightStyle,
+          ),
         ),
       );
     } else {
-      final textColor = isSender
-          ? colorScheme.onPrimary
-          : colorScheme.onSurface;
-
-      final codeBgColor = isSender
-          ? colorScheme.onPrimary.withValues(alpha: 0.15)
-          : colorScheme.surface.withValues(alpha: 0.7);
-
-      final linkColor = isSender ? colorScheme.onPrimary : colorScheme.primary;
-
-      // Process mentions as links (@username -> novyse://user/username)
-      final preprocessed = content.replaceAllMapped(
-        RegExp(r'(^|\s)@([a-zA-Z0-9_.-]+)'),
-        (match) => '${match[1]}[@${match[2]}](novyse://user/${match[2]})',
-      );
-
-      final styleSheet = appMarkdownStyleSheet(
-        context,
-        textColor: textColor,
-        background: codeBgColor,
-        linkColor: linkColor,
-        paragraphPadding: EdgeInsets.zero,
-      );
-
-      bodyWidget = MarkdownBody(
-        data: preprocessed,
-        selectable: false,
-        softLineBreak: true,
-        styleSheet: styleSheet,
-        onTapLink: (text, href, title) async {
-          if (href == null) return;
-          if (onLinkTap != null) {
-            onLinkTap!(href);
-            return;
-          }
-          final uri = Uri.tryParse(href);
-          if (uri != null && await canLaunchUrl(uri)) {
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          }
-        },
+      bodyWidget = MessageMarkdown(
+        content: content,
+        isSender: isSender,
+        onLinkTap: onLinkTap,
       );
     }
+
+    // SelectionArea registers a selection region for every bubble: keep it
+    // only on desktop/web (mouse selection) and in mobile selection mode.
+    final selectionActive =
+        currentPlatform != AppPlatform.mobile || isSelectionMode;
+    if (!selectionActive) return bodyWidget;
 
     return SelectionArea(
       onSelectionChanged: (SelectedContent? selectedContent) {

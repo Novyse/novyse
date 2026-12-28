@@ -45,9 +45,6 @@ class _MessageSystemState extends State<MessageSystem> {
       return _buildPill(context);
     }
 
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
     return Center(
       child: Material(
         color: Colors.transparent,
@@ -67,55 +64,18 @@ class _MessageSystemState extends State<MessageSystem> {
           onLongPress: () {
             widget.onOpenContextMenu?.call(_lastTapPosition);
           },
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 5),
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: Text(
-              widget.data,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
+          child: _SystemPill(child: _pillText()),
         ),
       ),
     );
   }
 
   Widget _buildPill(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: Text(
-          widget.data,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
+    return Center(child: _SystemPill(child: _pillText()));
   }
 
   Widget _buildSeparatorWithLines(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final lineColor = colorScheme.surfaceContainerHighest;
+    final lineColor = Theme.of(context).colorScheme.surfaceContainerHighest;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 15),
@@ -124,27 +84,51 @@ class _MessageSystemState extends State<MessageSystem> {
           Expanded(child: Container(height: 0.5, color: lineColor)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.7,
-                ),
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-              child: Text(
-                widget.data,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
+            child: _SystemPill(
+              margin: EdgeInsets.zero,
+              child: _pillText(),
             ),
           ),
           Expanded(child: Container(height: 0.5, color: lineColor)),
         ],
       ),
+    );
+  }
+
+  Widget _pillText() {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Text(
+      widget.data,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+/// Rounded translucent pill shared by all system message variants.
+class _SystemPill extends StatelessWidget {
+  const _SystemPill({
+    required this.child,
+    this.margin = const EdgeInsets.symmetric(vertical: 5),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: margin,
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: child,
     );
   }
 }
