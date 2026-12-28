@@ -56,6 +56,13 @@ String? getGifMediaUrl(String? url) {
   return null;
 }
 
+/// Formats a media duration in seconds as `m:ss`.
+String formatMediaDuration(int seconds) {
+  final m = seconds ~/ 60;
+  final s = seconds % 60;
+  return '$m:${s.toString().padLeft(2, '0')}';
+}
+
 /// Formats message text / preview content (e.g. attachments, GIFs, system messages).
 Map<String, dynamic> formatMessage(
   dynamic messageRef, {
@@ -147,9 +154,7 @@ Map<String, dynamic> formatMessage(
             final file = files.first;
             if (file is Map && file['duration'] != null) {
               final seconds = (file['duration'] as num).toInt();
-              final m = seconds ~/ 60;
-              final s = seconds % 60;
-              durationStr = ' $m:${s.toString().padLeft(2, '0')}';
+              durationStr = ' ${formatMediaDuration(seconds)}';
             }
           }
 
