@@ -37,10 +37,11 @@ mixin CommsConnectionMixin
     }
 
     _preJoinScreenShareSids.clear();
+    final joinStartedAt = DateTime.now();
     AppLog.info(
       LogEvents.commsJoin,
       message: 'joining room',
-      data: <String, Object?>{'chatUUID': chatUUID, 'sub': sub},
+      data: <String, Object?>{'chatUUID': chatUUID, 'subID': sub},
     );
 
     state = state.copyWith(
@@ -58,6 +59,17 @@ mixin CommsConnectionMixin
       if (!tokenResult.success ||
           tokenResult.token == null ||
           tokenResult.url == null) {
+        AppLog.error(
+          LogEvents.commsJoin,
+          message: 'comms token failed',
+          data: <String, Object?>{
+            'chatUUID': chatUUID,
+            'subID': sub,
+            'durationMs': DateTime.now()
+                .difference(joinStartedAt)
+                .inMilliseconds,
+          },
+        );
         state = state.copyWith(
           connecting: false,
           errorMessageBuilder: () =>
@@ -94,7 +106,24 @@ mixin CommsConnectionMixin
       _roomListener = listener;
       _setupRoomListeners(listener, newRoom);
 
+      AppLog.info(
+        LogEvents.commsJoin,
+        message: 'connecting to room',
+        data: <String, Object?>{'chatUUID': chatUUID, 'subID': sub},
+      );
+      final connectStartedAt = DateTime.now();
       await newRoom.connect(tokenResult.url!, tokenResult.token!);
+      AppLog.info(
+        LogEvents.commsJoin,
+        message: 'room joined',
+        data: <String, Object?>{
+          'chatUUID': chatUUID,
+          'subID': sub,
+          'durationMs': DateTime.now()
+              .difference(connectStartedAt)
+              .inMilliseconds,
+        },
+      );
 
       // Audio setup in room
       try {
@@ -173,7 +202,18 @@ mixin CommsConnectionMixin
         }
       });
     } catch (e) {
-      AppLog.error(LogEvents.commsJoin, message: 'join room failed', err: e);
+      AppLog.error(
+        LogEvents.commsJoin,
+        message: 'join room failed',
+        data: <String, Object?>{
+          'chatUUID': chatUUID,
+          'subID': sub,
+          'durationMs': DateTime.now()
+              .difference(joinStartedAt)
+              .inMilliseconds,
+        },
+        err: e,
+      );
       if (newRoom != null) {
         try {
           await _roomListener?.dispose();
@@ -525,7 +565,7 @@ mixin CommsConnectionMixin
       message: 'leaving room',
       data: <String, Object?>{
         'chatUUID': state.currentChatUUID,
-        'sub': state.currentSub,
+        'subID': state.currentSub,
       },
     );
     _lastAudioStatsLog.clear();

@@ -457,8 +457,8 @@ abstract final class CommsMediaConstraints {
     );
   }
 
-  /// Debug log helper for media settings plumbing (kept for diagnostics).
+  /// Diagnostic log helper for media settings plumbing.
   static void debugCommsMedia(String message) {
-    AppLog.warn(LogEvents.mediaError, message: message);
+    AppLog.info(LogEvents.commsDevices, message: message);
   }
 }
