@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_permission_helpers.dart';
+import 'package:novyse/core/chat/message_loading.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
@@ -12,9 +16,13 @@ import 'package:novyse/ui/components/chat/message/message_system.dart';
 import 'package:novyse/ui/components/chat/message_list_date_format.dart';
 import 'package:novyse/ui/components/chat/message_list_entries.dart';
 import 'package:novyse/ui/components/chat/message_list_item.dart';
+import 'package:novyse/ui/components/chat/message_list_jump_chip.dart';
 import 'package:novyse/ui/components/chat/message_list_scroller.dart';
 import 'package:novyse/ui/components/chat/message_read_tracker.dart';
 import 'package:novyse/ui/components/chat/row_context_registry.dart';
+import 'package:novyse/ui/components/floating/floating_style.dart';
+
+part 'message_list_paging.dart';
 
 class MessageList extends ConsumerStatefulWidget {
   const MessageList({
@@ -33,10 +41,7 @@ class MessageList extends ConsumerStatefulWidget {
   final String searchQuery;
   final dynamic highlightedMessageId;
 
-  /// Spazio interno in basso alla lista (dentro lo scrollable) così
-  /// l'ultimo messaggio può risalire sopra la bottombar flottante,
-  /// ma scorrendo i messaggi passano comunque sotto (overlay, non push).
-  /// Aggiornato dalla pagina via misura della bottombar (altezza variabile).
+  /// Spazio in basso dentro lo scrollable per la bottombar flottante.
   final double bottomInset;
 
   @override
@@ -44,7 +49,7 @@ class MessageList extends ConsumerStatefulWidget {
 }
 
 class _MessageListState extends ConsumerState<MessageList>
-    with MessageReadTracker, MessageListScroller {
+    with MessageReadTracker, MessageListScroller, _MessageListPaging {
   final _rowContexts = RowContextRegistry();
   late final ScrollController _internalController;
 
@@ -76,6 +81,7 @@ class _MessageListState extends ConsumerState<MessageList>
       if (!mounted) return;
       _initChat();
       scrollToHighlighted();
+      _consumePendingScrollTarget();
     });
   }
 
@@ -92,9 +98,13 @@ class _MessageListState extends ConsumerState<MessageList>
         oldWidget.subID != widget.subID) {
       _rowContexts.clear();
       _clearEntriesCache();
-      resetUnreadAnchor();
+      resetScrollTarget();
+      resetReadTracking();
+      _resetPaging();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _initChat();
+        if (!mounted) return;
+        _initChat();
+        _consumePendingScrollTarget();
       });
     } else if (oldWidget.highlightedMessageId?.toString() !=
         widget.highlightedMessageId?.toString()) {
@@ -107,16 +117,46 @@ class _MessageListState extends ConsumerState<MessageList>
   void _initChat() {
     final chatUUID = widget.chatUUID;
     final subID = widget.subID;
-    ref
-        .read(chatMessagesProvider((chatUUID: chatUUID, subID: subID)).notifier)
-        .init()
-        .then((_) => anchorToFirstUnread(chatUUID, subID));
+    unawaited(
+      ref
+          .read(
+            chatMessagesProvider((chatUUID: chatUUID, subID: subID)).notifier,
+          )
+          .init(),
+    );
+  }
+
+  /// Consumes a jump target set before mount or chat switch.
+  void _consumePendingScrollTarget() {
+    final active = ref.read(activeChatProvider);
+    final id = active.scrollToMessageID;
+    if (id == null || id.isEmpty) return;
+    if (active.selectedChatUUID != widget.chatUUID ||
+        active.selectedSub != widget.subID) {
+      return;
+    }
+    unawaited(
+      handleScrollTarget(
+        id,
+        rangeStart: active.scrollToRangeStart,
+        rangeEnd: active.scrollToRangeEnd,
+      ),
+    );
   }
 
   void _clearEntriesCache() {
     _entries = MessageListEntries.empty;
     _entriesMessages = null;
     _entriesUnreadId = null;
+  }
+
+  @override
+  bool onScrollNotification(ScrollNotification notification) {
+    final handled = super.onScrollNotification(notification);
+    if (notification.depth == 0) {
+      _handleScrollPagination(notification);
+    }
+    return handled;
   }
 
   void _openContextMenu(
@@ -138,62 +178,58 @@ class _MessageListState extends ConsumerState<MessageList>
     final subID = widget.subID;
     final chat = ref.watch(chatProvider(chatUUID));
 
-    ref.listen<(String?, int?, int?)>(
+    ref.listen<(String?, int, String?, int?, int?)>(
       activeChatProvider.select(
-        (s) => (s.scrollToMessageID, s.scrollToRangeStart, s.scrollToRangeEnd),
+        (s) => (
+          s.selectedChatUUID,
+          s.selectedSub,
+          s.scrollToMessageID,
+          s.scrollToRangeStart,
+          s.scrollToRangeEnd,
+        ),
       ),
       (previous, next) {
-        final id = next.$1;
-        if (id != null && id.isNotEmpty) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              handleScrollTarget(id, rangeStart: next.$2, rangeEnd: next.$3);
-            }
-          });
-        }
+        final id = next.$3;
+        if (id == null || id.isEmpty) return;
+        if (next.$1 != chatUUID || next.$2 != subID) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            handleScrollTarget(id, rangeStart: next.$4, rangeEnd: next.$5);
+          }
+        });
+        // A scroll target from a tap may not schedule a frame by itself.
+        WidgetsBinding.instance.scheduleFrame();
       },
     );
 
-    final messagesState = ref.watch(
-      chatMessagesProvider((chatUUID: chatUUID, subID: subID)),
-    );
+    final provider = chatMessagesProvider((chatUUID: chatUUID, subID: subID));
+    final messagesState = ref.watch(provider);
     final messages = messagesState.messages;
-    // A new newest-message only triggers a visibility pass: it is marked
-    // solely when actually displayed (e.g. user at the bottom), never blindly.
-    ref.listen<String?>(
-      chatMessagesProvider((chatUUID: chatUUID, subID: subID)).select(
-        (state) =>
-            state.messages.isEmpty ? null : state.messages.first.id.toString(),
-      ),
-      (previous, next) {
-        if (next != null && next != previous) {
-          // Sending a message dismisses the unread divider
-          final local = ref.read(
-            userStoreProvider.select((s) => s.localUserUUID),
-          );
-          final newest = ref
-              .read(chatMessagesProvider((chatUUID: chatUUID, subID: subID)))
-              .messages
-              .firstOrNull;
-          if (local.isNotEmpty && newest != null && newest.userUUID == local) {
-            dismissUnreadDivider();
-          }
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) markVisibleAsRead(chatUUID, subID);
-          });
-        }
-      },
-    );
+    _listenToMessageEvents();
+    _scheduleOlderEdgeCheck(messages.length);
+
     if (messagesState.loading && messages.isEmpty) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (messagesState.initialPhase == MessageLoadPhase.error &&
+        messages.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.l10n.statusError),
+            const SizedBox(height: 8),
+            TextButton(onPressed: _initChat, child: Text(context.l10n.retry)),
+          ],
+        ),
+      );
     }
 
     final localUserUUID = ref.watch(
       userStoreProvider.select((s) => s.localUserUUID),
     );
 
-    // Only the selection list matters for rows: watching the whole draft
-    // rebuilds the list on every keystroke in the composer.
     final selectedMessages = ref.watch(
       chatDraftProvider(chatUUID).select((d) => d.selectedMessages),
     );
@@ -207,82 +243,197 @@ class _MessageListState extends ConsumerState<MessageList>
       subID: subID,
     );
 
-    // Entries are memoized: rebuilds caused by header height, selection
-    // or local state reuse the flat list instead of rescanning messages.
+    final firstUnread = messagesState.firstUnreadId;
     if (!identical(_entriesMessages, messages) ||
-        _entriesUnreadId != firstUnreadId) {
-      _entries = buildMessageListEntries(messages, firstUnreadId);
+        _entriesUnreadId != firstUnread) {
+      _entries = buildMessageListEntries(messages, firstUnread);
       _entriesMessages = messages;
-      _entriesUnreadId = firstUnreadId;
+      _entriesUnreadId = firstUnread;
     }
     final items = _entries.items;
 
-    // Top inset mirrors SubList / ChatCallPage: measured floating header
-    // height (+ 12 breathing room), with a safe fallback before measure.
-    final fallbackTop = MediaQuery.paddingOf(context).top + kToolbarHeight + 8;
+    final showOlderLoader =
+        messages.isNotEmpty &&
+        (messagesState.olderStatus == MessageEdgeStatus.loading ||
+            messagesState.olderStatus == MessageEdgeStatus.error);
+    final itemCount = items.length + (showOlderLoader ? 1 : 0);
+
+    final fallbackTop =
+        MediaQuery.paddingOf(context).top +
+        kToolbarHeight +
+        FloatingConsts.subHeaderActionsGap;
     final measuredTop =
-        ref.watch(activeChatProvider.select((s) => s.headerHeight)) + 12;
+        ref.watch(activeChatProvider.select((s) => s.headerHeight)) +
+        FloatingConsts.pillSpacing;
     final topInset = measuredTop > fallbackTop ? measuredTop : fallbackTop;
 
-    return NotificationListener<ScrollNotification>(
-      onNotification: onScrollNotification,
-      child: ListView.builder(
-        key: listKey,
-        controller: effectiveController,
-        reverse: true,
-        padding: EdgeInsets.fromLTRB(12, topInset, 12, widget.bottomInset),
-        itemCount: items.length,
-        findChildIndexCallback: (key) => _entries.indexByKey[key],
-        itemBuilder: (context, index) {
-          final entry = items[index];
-          switch (entry) {
-            case MessageListUnreadEntry():
-              return KeyedSubtree(
-                key: entry.key,
-                child: KeyedSubtree(
-                  key: unreadDividerKey,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: MessageSystem(
-                      type: 'separator-with-lines',
-                      data: context.l10n.unreadMessages,
+    final unreadOutside = messagesState.hasUnreadOutsideWindow;
+    final showScrollToBottom = messagesState.hasNewer || _showScrollToBottom;
+    final showNewerLoading =
+        messages.isNotEmpty &&
+        messagesState.hasNewer &&
+        messagesState.newerStatus == MessageEdgeStatus.loading;
+    final showNewerError =
+        messages.isNotEmpty &&
+        messagesState.hasNewer &&
+        messagesState.newerStatus == MessageEdgeStatus.error;
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: onScrollNotification,
+            child: ListView.builder(
+              key: listKey,
+              controller: effectiveController,
+              reverse: true,
+              padding: EdgeInsets.fromLTRB(
+                FloatingConsts.pillSpacing,
+                topInset,
+                FloatingConsts.pillSpacing,
+                widget.bottomInset,
+              ),
+              itemCount: itemCount,
+              findChildIndexCallback: (key) => _entries.indexByKey[key],
+              itemBuilder: (context, index) {
+                if (index >= items.length) {
+                  if (messagesState.olderStatus == MessageEdgeStatus.error) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: FloatingConsts.subHeaderActionsGap,
+                      ),
+                      child: Center(
+                        child: TextButton(
+                          onPressed: () {
+                            unawaited(ref.read(provider.notifier).loadOlder());
+                          },
+                          child: Text(context.l10n.retry),
+                        ),
+                      ),
+                    );
+                  }
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(
+                      vertical: FloatingConsts.pillSpacing,
                     ),
+                    child: Center(
+                      child: SizedBox(
+                        width: FloatingConsts.barIconSize,
+                        height: FloatingConsts.barIconSize,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  );
+                }
+                final entry = items[index];
+                switch (entry) {
+                  case MessageListUnreadEntry():
+                    return KeyedSubtree(
+                      key: entry.key,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: FloatingConsts.subHeaderContentGap / 2,
+                        ),
+                        child: MessageSystem(
+                          type: 'separator-with-lines',
+                          data: context.l10n.unreadMessages,
+                        ),
+                      ),
+                    );
+                  case MessageListDateEntry(date: final date):
+                    final dateStr = formatMessageListDate(
+                      date,
+                      context.l10n.localeName,
+                    );
+                    return KeyedSubtree(
+                      key: entry.key,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: FloatingConsts.subHeaderContentGap / 2,
+                        ),
+                        child: MessageSystem(
+                          key: ValueKey(
+                            'date_${date.year}_${date.month}_${date.day}',
+                          ),
+                          type: 'date',
+                          data: dateStr,
+                        ),
+                      ),
+                    );
+                  case MessageListMessageEntry(message: final message):
+                    return _buildMessageRow(
+                      context,
+                      message: message,
+                      chatUUID: chatUUID,
+                      localUserUUID: localUserUUID,
+                      isGroup: isGroup,
+                      isSelectionMode: isSelectionMode,
+                      selectedMessages: selectedMessages,
+                      canReplyChat: canReplyChat,
+                      entryKey: entry.key,
+                    );
+                }
+              },
+            ),
+          ),
+        ),
+        if (unreadOutside)
+          Positioned(
+            top: topInset + FloatingConsts.subHeaderActionsGap,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: MessageListJumpChip(
+                label: context.l10n.unreadMessagesCount(
+                  messagesState.unreadCount,
+                ),
+                icon: HugeIcons.strokeRoundedArrowUp01,
+                onTap: () {
+                  final id = messagesState.firstUnreadId;
+                  if (id != null) {
+                    unawaited(handleScrollTarget(id.toString()));
+                  }
+                },
+              ),
+            ),
+          ),
+        if (showNewerLoading)
+          Positioned(
+            left: FloatingConsts.pillSpacing,
+            bottom: widget.bottomInset - FloatingConsts.subHeaderActionsGap,
+            child: const FloatingPill(
+              padding: FloatingConsts.iconPillPadding,
+              child: SizedBox(
+                width: FloatingConsts.iconButtonSize,
+                height: FloatingConsts.iconButtonSize,
+                child: Center(
+                  child: SizedBox(
+                    width: FloatingConsts.barIconSize,
+                    height: FloatingConsts.barIconSize,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 ),
-              );
-            case MessageListDateEntry(date: final date):
-              final dateStr = formatMessageListDate(
-                date,
-                context.l10n.localeName,
-              );
-              return KeyedSubtree(
-                key: entry.key,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: MessageSystem(
-                    key: ValueKey(
-                      'date_${date.year}_${date.month}_${date.day}',
-                    ),
-                    type: 'date',
-                    data: dateStr,
-                  ),
-                ),
-              );
-            case MessageListMessageEntry(message: final message):
-              return _buildMessageRow(
-                context,
-                message: message,
-                chatUUID: chatUUID,
-                localUserUUID: localUserUUID,
-                isGroup: isGroup,
-                isSelectionMode: isSelectionMode,
-                selectedMessages: selectedMessages,
-                canReplyChat: canReplyChat,
-                entryKey: entry.key,
-              );
-          }
-        },
-      ),
+              ),
+            ),
+          ),
+        if (showNewerError)
+          Positioned(
+            left: FloatingConsts.pillSpacing,
+            bottom: widget.bottomInset - FloatingConsts.subHeaderActionsGap,
+            child: MessageListJumpChip(
+              label: context.l10n.retry,
+              onTap: () => unawaited(_loadNewerPreservingPosition()),
+            ),
+          ),
+        if (showScrollToBottom)
+          Positioned(
+            right: FloatingConsts.pillSpacing,
+            bottom: widget.bottomInset - FloatingConsts.subHeaderActionsGap,
+            child: MessageListScrollToBottomButton(
+              onTap: () => unawaited(_goToLatest()),
+            ),
+          ),
+      ],
     );
   }
 
@@ -372,6 +523,19 @@ class _MessageListState extends ConsumerState<MessageList>
               (m) => m.id == lookupMessageID,
               orElse: () => throw Exception('Message not found'),
             );
+          } catch (_) {
+            return null;
+          }
+        },
+        lookupMessage: (lookupChatUUID, lookupSubID, lookupMessageID) async {
+          try {
+            final notifier = ref.read(
+              chatMessagesProvider((
+                chatUUID: lookupChatUUID,
+                subID: lookupSubID,
+              )).notifier,
+            );
+            return await notifier.fetchMessageById(lookupMessageID);
           } catch (_) {
             return null;
           }

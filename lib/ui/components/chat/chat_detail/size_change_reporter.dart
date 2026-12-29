@@ -22,16 +22,28 @@ class _SizeChangeReporterState extends State<SizeChangeReporter> {
   final _measureKey = GlobalKey();
   double? _lastHeight;
 
+  @override
+  void initState() {
+    super.initState();
+    // SizeChangedLayoutNotifier skips the first layout, so report it here.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reportHeight());
+  }
+
+  void _reportHeight() {
+    if (!mounted) return;
+    final renderObject = _measureKey.currentContext?.findRenderObject();
+    final height = renderObject is RenderBox
+        ? renderObject.size.height
+        : _measureKey.currentContext?.size?.height;
+    if (height == null) return;
+    if (_lastHeight == null || (height - _lastHeight!).abs() > 1) {
+      _lastHeight = height;
+      widget.onHeightChanged(height);
+    }
+  }
+
   bool _onNotification(SizeChangedLayoutNotification notification) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final height = _measureKey.currentContext?.size?.height;
-      if (height == null) return;
-      if (_lastHeight == null || (height - _lastHeight!).abs() > 1) {
-        _lastHeight = height;
-        widget.onHeightChanged(height);
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reportHeight());
     return true;
   }
 
