@@ -9,7 +9,7 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/storage/file/file_handler.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/ui/components/image_crop/image_crop.dart';
 import 'package:novyse/ui/components/settings/avatar_upload_sheet.dart';
 import 'package:novyse/ui/components/settings/banner_upload_sheet.dart';

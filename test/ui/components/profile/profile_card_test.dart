@@ -5,7 +5,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/services/api/modules/user_module.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/ui/components/badge/badges.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:novyse/ui/components/profile/profile_card.dart';

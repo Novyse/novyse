@@ -5,9 +5,9 @@ import 'package:novyse/core/chat/message_action_methods.dart';
 import 'package:novyse/core/router/chat_routes.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
 import 'package:novyse/core/shortcuts/shortcuts.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/core/utils/platform.dart';
 
 /// Chat composer / chat-detail keyboard handling.

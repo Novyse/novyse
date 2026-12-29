@@ -6,7 +6,7 @@ import 'package:novyse/core/chat/message_file.dart';
 import 'package:novyse/core/shortcuts/shortcuts.dart';
 import 'package:novyse/core/storage/file/playable_uri.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 import 'package:novyse/core/utils/media_kit_initializer.dart';
 import 'package:novyse/ui/components/chat/media/photo_viewer_page.dart';
 import 'package:photo_view/photo_view.dart';

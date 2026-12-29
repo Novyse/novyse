@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_action_methods.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/storage/database/database.dart';
-import 'package:novyse/core/stores/message_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../helpers/fake_gateway.dart';

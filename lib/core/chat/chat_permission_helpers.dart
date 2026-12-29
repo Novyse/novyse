@@ -1,5 +1,5 @@
 import 'package:novyse/core/chat/permissions.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
 
 /// Helper utilities for evaluating member roles and permissions in a [ChatModel].
 abstract final class ChatPermissionHelpers {

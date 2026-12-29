@@ -13,7 +13,7 @@ import 'package:novyse/core/events/events.dart';
 import 'package:novyse/core/events/global_event_receiver.dart';
 import 'package:novyse/core/router/router.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
-import 'package:novyse/core/stores/network_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuth extends OnboardingManager {

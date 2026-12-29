@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 /// One row of the flattened message list (newest-first order).
 sealed class MessageListEntry {

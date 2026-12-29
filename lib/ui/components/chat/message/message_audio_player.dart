@@ -5,7 +5,7 @@ import 'package:novyse/core/storage/file/file_utils.dart';
 import 'package:novyse/core/storage/file/playable_uri.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
 import 'package:novyse/core/storage/file/waveform_generator.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/ui/components/chat/message/message_placeholder_bar.dart';
 import 'package:novyse/ui/components/chat/message/message_play_button.dart';
 import 'package:novyse/ui/components/slider/app_progress_slider.dart';

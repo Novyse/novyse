@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novyse/core/stores/message_list_state.dart';
+import 'package:novyse/core/stores/message/message_list_state.dart';
 
 import '../../../../helpers/message_window_harness.dart';
 

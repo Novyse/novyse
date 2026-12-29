@@ -8,8 +8,8 @@ import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/file/draft_file_preview.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 /// Handles sending new messages and submitting message edits for the bottom bar.
 class MessageSendHandler {

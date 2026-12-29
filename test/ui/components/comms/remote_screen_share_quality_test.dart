@@ -8,7 +8,7 @@ import 'package:novyse/core/comms/comms_models.dart';
 import 'package:novyse/core/comms/comms_state.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/ui/components/comms/comms_user_card.dart';
 import 'package:novyse/ui/components/comms/remote_screen_share_quality_menu.dart';
 import 'package:novyse/ui/components/huge_icon.dart';

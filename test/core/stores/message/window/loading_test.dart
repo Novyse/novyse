@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novyse/core/stores/message_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 import '../../../../helpers/message_window_harness.dart';
 

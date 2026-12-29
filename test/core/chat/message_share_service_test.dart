@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/chat/message_share_service.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 void main() {
   group('MessageShareService', () {

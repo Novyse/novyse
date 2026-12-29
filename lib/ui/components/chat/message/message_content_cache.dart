@@ -1,6 +1,6 @@
 import 'package:novyse/core/chat/message_file.dart';
 import 'package:novyse/core/chat/message_format.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 /// Caches the parsed representation of a message's files and text.
 ///

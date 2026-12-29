@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_service.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
 import 'package:novyse/core/l10n/l10n.dart';
-import 'package:novyse/core/stores/status_message_type.dart';
+import 'package:novyse/core/stores/status/status_message_type.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/onboarding/onboarding_text_field.dart';
 import 'package:novyse/ui/components/responsiveOverlay/responsive_overlay.dart';

@@ -1,6 +1,6 @@
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
 import 'package:novyse/ui/components/chat/chat_list_item.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 

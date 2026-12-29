@@ -1,4 +1,4 @@
-import 'package:novyse/core/stores/message_model.dart';
+import 'package:novyse/core/stores/message/message_model.dart';
 
 /// Pure merge rules for one contiguous message window.
 ///

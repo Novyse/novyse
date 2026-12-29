@@ -5,7 +5,7 @@ import 'package:novyse/core/comms/comms_controller.dart';
 import 'package:novyse/core/comms/comms_state.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/api_gateway.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/ui/components/avatar/avatar.dart';
 import 'package:novyse/ui/components/chat/sub/vocal_sub_subtitle.dart';
 

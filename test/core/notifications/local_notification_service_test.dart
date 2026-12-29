@@ -11,7 +11,7 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/notifications/local_notification_service.dart';
 import 'package:novyse/core/router/navigator_keys.dart';
 import 'package:novyse/core/router/router.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
 
 import '../../helpers/fake_notifications.dart';
 

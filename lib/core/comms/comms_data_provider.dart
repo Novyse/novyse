@@ -11,7 +11,7 @@ import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
 import 'package:novyse/core/plugins/models/activity_instance.dart';
 import 'package:novyse/core/services/api_gateway.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
 
 /// Aggregated view data for a specific room (chatUUID, sub).
 @immutable

@@ -5,7 +5,7 @@ import 'package:novyse/core/comms/devices/comms_media_constraints.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/pages/app/settings/active_devices_page.dart';
 import 'package:novyse/pages/app/settings/api_keys_page.dart';

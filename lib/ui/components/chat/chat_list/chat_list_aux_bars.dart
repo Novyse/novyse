@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
 import 'package:novyse/ui/components/chat/chat_detail/sub_header/sub_header_aux_bars.dart';
 
 /// Voice + comms bars shown under the global status bar in the chat list.

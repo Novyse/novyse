@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/services/api/modules/user_module.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/core/utils/profile_gradient_ui.dart';
 import 'package:novyse/ui/components/avatar/avatar.dart';
 import 'package:novyse/ui/components/badge/badges.dart';

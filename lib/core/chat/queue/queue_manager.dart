@@ -9,9 +9,9 @@ import 'package:novyse/core/events/global_event_emitter.dart';
 import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/storage/database/database.dart';
-import 'package:novyse/core/stores/network_store.dart';
-import 'package:novyse/core/stores/status_message_type.dart';
-import 'package:novyse/core/stores/status_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
+import 'package:novyse/core/stores/status/status_message_type.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
 
 /// Central manager orchestrating per-chat queues, app startup recovery, and network state.
 class QueueManager {

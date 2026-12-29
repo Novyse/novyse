@@ -7,9 +7,9 @@ import 'package:novyse/core/services/realtime/disconnect.dart';
 import 'package:novyse/core/services/realtime/event_receiver.dart';
 import 'package:novyse/core/services/realtime/event_sender.dart';
 import 'package:novyse/core/services/realtime/reconnect.dart';
-import 'package:novyse/core/stores/network_store.dart';
-import 'package:novyse/core/stores/status_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 /// Reactions of this app to the realtime connection lifecycle: what the
 /// connection events mean on this side of the connection.

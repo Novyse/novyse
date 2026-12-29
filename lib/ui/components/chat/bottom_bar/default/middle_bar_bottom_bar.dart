@@ -9,7 +9,7 @@ import 'package:markdown_editor_live/markdown_editor_live.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/shortcuts/chat_shortcuts.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/context_menu.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/recording/speech_indicator.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/recording/voice_recorder_controller.dart';

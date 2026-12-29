@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/auth/validator.dart';
 import 'package:novyse/core/chat/chat_service.dart';
 import 'package:novyse/core/l10n/l10n.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/chat/create_chat_modal.dart';
 import 'package:novyse/ui/components/onboarding/onboarding_text_field.dart';

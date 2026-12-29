@@ -8,7 +8,7 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/api/modules/user_module.dart';
 import 'package:novyse/core/services/profile_picture_service.dart';
 import 'package:novyse/core/storage/file/file.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/ui/components/button/app_button.dart';
 import 'package:novyse/ui/components/image_crop/image_crop_encode.dart';
 import 'package:novyse/ui/components/image_crop/image_crop_geometry.dart';

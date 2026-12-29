@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/chat/message_quick_action.dart';
 import 'package:novyse/core/chat/permissions.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 MessageModel _message({
   String userUUID = 'me',

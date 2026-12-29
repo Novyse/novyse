@@ -12,8 +12,8 @@ import 'package:novyse/core/services/realtime/event_receiver.dart';
 import 'package:novyse/core/services/realtime/event_sender.dart';
 import 'package:novyse/core/services/realtime/reconnect.dart';
 import 'package:novyse/core/services/realtime/teardown.dart';
-import 'package:novyse/core/stores/network_store.dart';
-import 'package:novyse/core/stores/status_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
 
 /// Manages the realtime connection lifecycle and wires the realtime layer
 /// pieces together. The entry owns the transport state (the live client and

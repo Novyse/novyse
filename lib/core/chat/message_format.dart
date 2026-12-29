@@ -2,7 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/storage/database/repositories/message/helpers/message_field_parser.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 final RegExp _gifUrlRegex = RegExp(
   r'''https?://[^\s<>"'`]+?\.gif(?:\?[^\s<>"'`]*)?''',

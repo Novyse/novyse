@@ -2,8 +2,8 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:novyse/core/settings/settings_models.dart';
-import 'package:novyse/core/stores/profile_draft_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/profile_draft_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/core/utils/profile_gradient_ui.dart';
 
 

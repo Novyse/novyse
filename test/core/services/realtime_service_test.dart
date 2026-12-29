@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
 import 'package:novyse/core/services/realtime_service.dart';
-import 'package:novyse/core/stores/network_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
 
 class _OfflineNetwork extends NetworkNotifier {
   @override

@@ -11,7 +11,7 @@ import 'package:novyse/core/storage/file/draft_file_preview.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
 import 'package:novyse/core/storage/file/file_utils.dart';
 import 'package:novyse/core/storage/file/file_validators.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/draft_audio_seek_bar.dart';
 import 'package:novyse/ui/components/chat/bottom_bar/actions/draft_file_chip.dart';

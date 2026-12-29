@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_action_methods.dart';
 import 'package:novyse/core/chat/message_share_service.dart';
 import 'package:novyse/core/l10n/l10n.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 /// `MessageActionMethods` needs a `WidgetRef` and a `BuildContext`, so the
 /// harness harvests a real one from a `Consumer` and shares the test container

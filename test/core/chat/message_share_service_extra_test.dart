@@ -8,8 +8,8 @@ import 'package:novyse/core/chat/message_file.dart';
 import 'package:novyse/core/chat/message_share_service.dart';
 import 'package:novyse/core/l10n/app_localizations_en.dart';
 import 'package:novyse/core/l10n/l10n.dart';
-import 'package:novyse/core/stores/message_store.dart';
-import 'package:novyse/core/stores/status_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:path/path.dart' as p;
 

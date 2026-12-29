@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 import 'overview_collectors.dart';
 import 'overview_rows.dart';

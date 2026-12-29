@@ -4,8 +4,7 @@ import 'package:novyse/core/logging/log_events.dart';
 
 import '../../../core/config/global.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../core/stores/status_message_type.dart';
-import '../button/app_button.dart';
+import '../../../core/stores/status/status_message_type.dart';import '../button/app_button.dart';
 import '../responsiveOverlay/responsive_overlay.dart';
 import '../status/status_message.dart';
 import 'turnstile_widget.dart';

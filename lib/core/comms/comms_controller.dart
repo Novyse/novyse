@@ -22,7 +22,7 @@ import 'package:novyse/core/notifications/comms_notification_service.dart';
 import 'package:novyse/core/services/api_gateway.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
 import 'package:novyse/core/sounds/sound_player.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse_audio/novyse_audio.dart';
 

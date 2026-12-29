@@ -8,11 +8,11 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
-import 'package:novyse/core/stores/status_message_type.dart';
-import 'package:novyse/core/stores/status_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
+import 'package:novyse/core/stores/status/status_message_type.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/ui/components/responsiveOverlay/responsive_overlay.dart';
 
 /// Encapsulates action handlers for messages (reply, quote, copy, select, delete, pin, edit, download).

@@ -14,9 +14,9 @@ import 'package:novyse/core/notifications/notification_manager.dart';
 import 'package:novyse/core/router/chat_routes.dart';
 import 'package:novyse/core/router/router.dart';
 import 'package:novyse/core/services/realtime_service.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 /// Binds [NotificationManager] to Riverpod stores and listens for inbound messages.
 class NotificationBinder extends ConsumerStatefulWidget {

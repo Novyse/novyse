@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/chat/queue/queue_manager.dart';
 import 'package:novyse/core/storage/database/database.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/ui/components/chat/paste/chat_paste_helper.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:super_clipboard/super_clipboard.dart';

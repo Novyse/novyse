@@ -1,4 +1,4 @@
-part of '../../message_store.dart';
+part of '../message_store.dart';
 
 /// Realtime event handling and new-message reducer for the window.
 mixin _MessageWindowEvents on _MessageWindowBase, _MessageWindowLoading {

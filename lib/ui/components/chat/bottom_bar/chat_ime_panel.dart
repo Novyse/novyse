@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keyboard_controller/keyboard_controller.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/emoji_menu_overlay.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/emoji_panel_sheet.dart';
 import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_models.dart';

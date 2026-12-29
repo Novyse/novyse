@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/services/api/modules/user_module.dart';
 import 'package:novyse/core/settings/profile_settings_bindings.dart';
-import 'package:novyse/core/stores/profile_draft_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/profile_draft_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 /// Captures the [WidgetRef] the bindings need, exactly as the settings
 /// renderer holds it while building a row.

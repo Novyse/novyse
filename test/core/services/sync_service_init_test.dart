@@ -10,8 +10,8 @@ import 'package:novyse/core/services/realtime_service.dart';
 import 'package:novyse/core/services/sync_service.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/storage/database/database.dart';
-import 'package:novyse/core/stores/network_store.dart';
-import 'package:novyse/core/stores/status_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

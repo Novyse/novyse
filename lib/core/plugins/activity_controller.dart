@@ -24,8 +24,8 @@ import 'package:novyse/core/settings/settings_controller.dart';
 import 'package:novyse/core/sounds/sound_player.dart';
 import 'package:novyse/core/sounds/sounds.dart';
 import 'package:novyse/core/storage/database/database.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 import 'package:novyse/core/themes/themes.dart';
 
 /// Local state of the activities of the voice room the app is in.

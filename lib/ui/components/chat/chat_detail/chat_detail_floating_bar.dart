@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 import 'package:novyse/ui/components/chat/chat_detail/chat_detail_app_bar.dart';
 import 'package:novyse/ui/components/chat/chat_detail/chat_detail_search_app_bar.dart';
 import 'package:novyse/ui/components/chat/chat_detail/chat_selected_header.dart';

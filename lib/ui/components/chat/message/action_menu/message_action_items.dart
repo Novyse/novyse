@@ -3,8 +3,8 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:novyse/core/chat/chat_permission_helpers.dart';
 import 'package:novyse/core/chat/permissions.dart';
 import 'package:novyse/core/l10n/l10n.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 /// Action intent behind a menu entry, mapped to a method by the menu widget.
 enum MessageMenuAction {

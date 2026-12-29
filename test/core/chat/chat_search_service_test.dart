@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/chat/chat_search_service.dart';
 import 'package:novyse/core/l10n/app_localizations_en.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
 
 import '../../helpers/fake_gateway.dart';
 import '../../helpers/fake_http.dart';

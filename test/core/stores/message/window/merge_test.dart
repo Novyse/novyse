@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novyse/core/stores/message/message_model.dart';
 import 'package:novyse/core/stores/message/window/merge.dart';
-import 'package:novyse/core/stores/message_model.dart';
 
 MessageModel _message(int id) => MessageModel(
   id: id,

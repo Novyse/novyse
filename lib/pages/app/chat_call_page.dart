@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/comms/comms_data_provider.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
 import 'package:novyse/ui/components/comms/comms_bottom_bar.dart';
 import 'package:novyse/ui/components/comms/comms_members_layout.dart';
 

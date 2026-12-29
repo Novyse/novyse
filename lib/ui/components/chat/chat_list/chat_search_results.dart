@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
 import 'package:novyse/ui/components/chat/chat_list/chat_search_section_header.dart';
 import 'package:novyse/ui/components/chat/chat_list/message_search_tile.dart';
 import 'package:novyse/ui/components/chat/chat_list_item.dart';

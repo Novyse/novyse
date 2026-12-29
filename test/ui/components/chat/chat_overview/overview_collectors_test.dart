@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 import 'package:novyse/ui/components/chat/chat_overview/overview_collectors.dart';
 
 /// The overview tab derives its file/link lists and its size labels purely

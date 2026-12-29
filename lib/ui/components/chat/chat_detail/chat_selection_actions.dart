@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_actions_service.dart';
 import 'package:novyse/core/chat/message_share_service.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
-import 'package:novyse/core/stores/status_message_type.dart';
-import 'package:novyse/core/stores/status_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
+import 'package:novyse/core/stores/status/status_message_type.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
 
 /// Adds all selected messages as replies and clears the selection.
 void replyToSelectedMessages(

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/stores/status_store.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
 
 import 'status_message.dart';
 

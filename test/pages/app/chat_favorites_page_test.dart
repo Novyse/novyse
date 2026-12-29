@@ -5,8 +5,8 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/services/api_gateway.dart';
-import 'package:novyse/core/stores/favorite_messages_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/favorite_messages_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 import 'package:novyse/pages/app/chat_favorites_page.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 

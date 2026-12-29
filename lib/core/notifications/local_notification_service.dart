@@ -17,7 +17,7 @@ import 'package:novyse/core/notifications/web_notifications_stub.dart'
     if (dart.library.js_interop) 'package:novyse/core/notifications/web_notifications_web.dart';
 import 'package:novyse/core/router/navigator_keys.dart';
 import 'package:novyse/core/router/router.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
 
 typedef NotificationTapCallback = void Function(String? chatUUID, int subID);
 

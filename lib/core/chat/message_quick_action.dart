@@ -3,8 +3,8 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:novyse/core/chat/chat_permission_helpers.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
 import 'package:novyse/core/settings/settings_models.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 abstract final class MessageQuickAction {
   static const none = 'none';

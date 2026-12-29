@@ -1,6 +1,6 @@
 import 'package:novyse/core/chat/message_format.dart';
 import 'package:novyse/core/storage/file/file_type.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 
 class FileEntry {
   final Map<String, dynamic> file;

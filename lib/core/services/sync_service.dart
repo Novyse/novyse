@@ -13,10 +13,10 @@ import 'package:novyse/core/services/realtime_service.dart';
 import 'package:novyse/core/settings/settings_catalog.dart';
 import 'package:novyse/core/settings/settings_sync.dart';
 import 'package:novyse/core/storage/database/database.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/network_store.dart';
-import 'package:novyse/core/stores/status_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 /// Event type constants matching backend definitions.
 abstract class SyncChatEventType {

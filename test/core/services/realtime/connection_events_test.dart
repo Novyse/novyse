@@ -5,10 +5,10 @@ import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
 import 'package:novyse/core/services/realtime/connection_events.dart';
 import 'package:novyse/core/services/realtime/reconnect.dart';
-import 'package:novyse/core/stores/network_store.dart';
-import 'package:novyse/core/stores/status_message_type.dart';
-import 'package:novyse/core/stores/status_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
+import 'package:novyse/core/stores/status/status_message_type.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 /// Network state without the connectivity plugin: the reactions only read it.
 class _FixedNetwork extends NetworkNotifier {

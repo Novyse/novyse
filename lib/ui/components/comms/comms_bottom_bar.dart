@@ -8,7 +8,7 @@ import 'package:novyse/core/comms/comms_data_provider.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/plugins/activity_controller.dart';
 import 'package:novyse/core/plugins/ui/plugin_store_sheet.dart';
-import 'package:novyse/core/stores/status_message_type.dart';
+import 'package:novyse/core/stores/status/status_message_type.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/pages/app/settings/settings_catalog_page.dart';

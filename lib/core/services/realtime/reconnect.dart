@@ -15,7 +15,7 @@ import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
 import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_events.dart';
-import 'package:novyse/core/stores/status_store.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
 
 /// Opens the connection again when a scheduled retry fires.
 typedef ConnectionOpener = Future<void> Function({bool forceRefreshToken});

@@ -14,8 +14,7 @@ import 'package:novyse/ui/components/chat/emoji_menu/gif/gif_recents_store.dart'
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'gif_provider_recents_test.dart' show FakeGifProvider;
-
+import './gif/gif_provider_recents_test.dart' show FakeGifProvider;
 const _gif = GifItem(
   id: 'g1',
   provider: 'klipy',

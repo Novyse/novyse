@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/message_file.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 import 'package:novyse/ui/components/chat/message/message_audio.dart';
 import 'package:novyse/ui/components/chat/message/message_file.dart';
 import 'package:novyse/ui/components/chat/message/message_image.dart';

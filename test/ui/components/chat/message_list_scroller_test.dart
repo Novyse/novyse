@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
 import 'package:novyse/ui/components/chat/message_list_scroller.dart';
 
 class _StubMessages extends MessageListNotifier {

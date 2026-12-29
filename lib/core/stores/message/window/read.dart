@@ -1,4 +1,4 @@
-part of '../../message_store.dart';
+part of '../message_store.dart';
 
 /// Read watermark queue for the message window.
 mixin _MessageWindowRead on _MessageWindowBase {

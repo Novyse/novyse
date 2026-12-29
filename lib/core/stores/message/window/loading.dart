@@ -1,4 +1,4 @@
-part of '../../message_store.dart';
+part of '../message_store.dart';
 
 /// Page loading and jumps for the message window.
 mixin _MessageWindowLoading on _MessageWindowBase {

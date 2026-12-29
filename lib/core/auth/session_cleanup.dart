@@ -13,14 +13,14 @@ import 'package:novyse/core/services/sync_service.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
 import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/storage/file/file_storage.dart';
-import 'package:novyse/core/stores/active_chat_store.dart';
-import 'package:novyse/core/stores/chat_draft_store.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/favorite_messages_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
-import 'package:novyse/core/stores/network_store.dart';
-import 'package:novyse/core/stores/status_store.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
+import 'package:novyse/core/stores/chat/active_chat_store.dart';
+import 'package:novyse/core/stores/chat/chat_draft_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
+import 'package:novyse/core/stores/message/favorite_messages_store.dart';
+import 'package:novyse/core/stores/message/message_store.dart';
+import 'package:novyse/core/stores/status/status_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 /// Wipes all per-user state (in-memory + on-disk) on logout.
 Future<void> runLogoutCleanup(WidgetRef ref) async {

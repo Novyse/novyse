@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_service.dart';
 import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_events.dart';
-import 'package:novyse/core/stores/status_message_type.dart';
+import 'package:novyse/core/stores/status/status_message_type.dart';
 import 'package:novyse/core/themes/themes.dart';
 import 'package:novyse/ui/components/legal/legal_document_overlay.dart';
 import 'package:url_launcher/url_launcher.dart';

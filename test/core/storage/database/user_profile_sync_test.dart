@@ -5,7 +5,7 @@ import 'package:novyse/core/events/event_bus.dart';
 import 'package:novyse/core/events/events.dart';
 import 'package:novyse/core/events/global_event_emitter.dart';
 import 'package:novyse/core/storage/database/database.dart';
-import 'package:novyse/core/stores/user_store.dart';
+import 'package:novyse/core/stores/user/user_store.dart';
 
 void main() {
   final db = AppDatabase.instance;

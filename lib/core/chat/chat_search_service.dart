@@ -3,7 +3,7 @@ import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/logging/log.dart';
 import 'package:novyse/core/logging/log_events.dart';
 import 'package:novyse/core/services/api_gateway.dart';
-import 'package:novyse/core/stores/chat_list_store.dart';
+import 'package:novyse/core/stores/chat/chat_list_store.dart';
 
 class ChatSearchService {
   const ChatSearchService(this._gateway);

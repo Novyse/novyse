@@ -8,7 +8,7 @@ import 'package:novyse/core/comms/devices/comms_devices_controller.dart';
 import 'package:novyse/core/comms/devices/comms_devices_state.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/settings/settings_controller.dart';
-import 'package:novyse/core/stores/network_store.dart';
+import 'package:novyse/core/stores/app/network_store.dart';
 
 class _Comms extends CommsNotifier {
   _Comms(this.seed);
