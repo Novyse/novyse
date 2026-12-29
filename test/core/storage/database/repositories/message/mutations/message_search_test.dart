@@ -26,11 +26,7 @@ void main() {
         {'id': 1, 'name': 'Dev', 'type': 'MIXED'},
       ],
     });
-    await db.chat.add({
-      'uuid': 'chat-b',
-      'type': 'DM',
-      'name': 'Beta',
-    });
+    await db.chat.add({'uuid': 'chat-b', 'type': 'DM', 'name': 'Beta'});
 
     await db.message.add({
       'id': 1,
@@ -133,4 +129,42 @@ void main() {
   test('returns nothing for a missing term', () async {
     expect(await db.message.search('nothing-matches'), isEmpty);
   });
+
+  test('matches accented text regardless of case', () async {
+    await db.message.add({
+      'id': 6,
+      'chatUUID': 'chat-b',
+      'subID': 0,
+      'senderUUID': 'alice',
+      'content': 'Café crème',
+      'created_at': '2026-01-01T15:00:00.000Z',
+    });
+
+    final results = await db.message.search('CAFÉ');
+
+    expect(results.map((r) => r['id']), [6]);
+  });
+
+  test('searchIds returns every matching id without a result cap', () async {
+    final ids = await db.message.searchIds('world');
+
+    expect(ids, ['3', '2', '1']);
+    expect(await db.message.searchIds('world', chatUUID: 'chat-a', subID: 0), [
+      '1',
+    ]);
+    expect(await db.message.searchIds(''), isEmpty);
+  });
+
+  test(
+    'a closed database makes search fail instead of returning empty',
+    () async {
+      await db.close();
+
+      await expectLater(db.message.search('world'), throwsA(isA<Exception>()));
+      await expectLater(
+        db.message.searchIds('world'),
+        throwsA(isA<Exception>()),
+      );
+    },
+  );
 }

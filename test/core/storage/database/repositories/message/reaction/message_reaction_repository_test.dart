@@ -15,16 +15,22 @@ void main() {
     await db.clear();
     await db.user.add({'uuid': 'u1', 'name': 'Alice', 'handle': 'alice'});
     await db.chat.add({'uuid': 'c1', 'type': 'GROUP'});
-    await db.message.add({'id': 1, 'chatUUID': 'c1', 'subID': 0, 'userUUID': 'u1', 'content': 'hi', 'created_at': '2024-01-01'});
+    await db.message.add({
+      'id': 1,
+      'chatUUID': 'c1',
+      'subID': 0,
+      'userUUID': 'u1',
+      'content': 'hi',
+      'created_at': '2024-01-01',
+    });
   });
   tearDown(() async {
     await db.close();
   });
 
-  test('addInfos enriches a message', () async {
-    final enrich = MessageEnrichment(() => db.message.db);
-    final msg = {'id': 1, 'chatUUID': 'c1', 'subID': 0, 'userUUID': 'u1', 'content': 'hi'};
-    await enrich.addInfos(msg);
-    expect(msg, isA<Map>());
+  test('add/remove reaction', () async {
+    final repo = MessageReactionRepository(db.message);
+    expect(await repo.add('c1', 0, 1, '👍', '2024-01-01', 'u1'), isTrue);
+    expect(await repo.remove('c1', 0, 1, '👍', 'u1'), isTrue);
   });
 }

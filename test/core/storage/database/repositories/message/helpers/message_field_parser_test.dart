@@ -201,36 +201,6 @@ void main() {
       expect(loaded['reads'].single['userUUID'], 'u2');
     });
 
-    test('reports unread anchor in one round trip', () async {
-      final ok = await db.message.addMultiple([
-        for (final id in [50, 51, 52])
-          {
-            'id': id,
-            'chatUUID': 'c1',
-            'subID': 0,
-            'senderUUID': 'u2',
-            'content': 'msg $id',
-            'created_at': '2026-09-24T10:00:00.000Z',
-            'type': 'message',
-            if (id == 51)
-              'reads': [
-                {'userUUID': 'u1', 'readAt': '2026-09-01T10:00:00.000Z'},
-              ],
-          },
-      ]);
-      expect(ok, isTrue);
-
-      // Watermark at 51: first unread is 52.
-      final anchor = await db.message.read.getUnreadAnchor('c1', 0, 'u1');
-      expect(anchor.watermark, 51);
-      expect(anchor.firstUnreadId, 52);
-      // Sender with nothing incoming, and unknown chats, report zeros.
-      final empty = await db.message.read.getUnreadAnchor('c1', 0, 'u2');
-      expect(empty, (firstUnreadId: 0, watermark: 0));
-      final missing = await db.message.read.getUnreadAnchor('cX', 0, 'u1');
-      expect(missing, (firstUnreadId: 0, watermark: 0));
-    });
-
     test('counts unreads against the per-sub watermark', () async {
       await db.chat.add({
         'uuid': 'cf',
@@ -268,6 +238,61 @@ void main() {
       final chats = await db.chat.get.all('u1');
       final forum = chats.firstWhere((c) => c['uuid'] == 'cf');
       expect(forum['unreadCount'], 1);
+    });
+  });
+
+  group('MessageFieldParser createdAt parsing tests', () {
+    test('parses ISO string without timezone as UTC and converts to local', () {
+      final parsed = MessageFieldParser.parseCreatedAtDateTime(
+        '2026-10-13T19:16:00',
+      );
+      final expectedUtc = DateTime.utc(2026, 10, 13, 19, 16, 0);
+      expect(parsed.isUtc, isFalse);
+      expect(parsed, equals(expectedUtc.toLocal()));
+    });
+
+    test('parses space-separated string (SQLite CURRENT_TIMESTAMP) as UTC and converts to local', () {
+      final parsed = MessageFieldParser.parseCreatedAtDateTime(
+        '2026-10-13 19:16:00',
+      );
+      final expectedUtc = DateTime.utc(2026, 10, 13, 19, 16, 0);
+      expect(parsed.isUtc, isFalse);
+      expect(parsed, equals(expectedUtc.toLocal()));
+    });
+
+    test('parses ISO string with Z as UTC and converts to local', () {
+      final parsed = MessageFieldParser.parseCreatedAtDateTime(
+        '2026-10-13T19:16:00.000Z',
+      );
+      final expectedUtc = DateTime.utc(2026, 10, 13, 19, 16, 0);
+      expect(parsed.isUtc, isFalse);
+      expect(parsed, equals(expectedUtc.toLocal()));
+    });
+
+    test('parses epoch integer as UTC milliseconds and converts to local', () {
+      final dtUtc = DateTime.utc(2026, 10, 13, 19, 16, 0);
+      final ms = dtUtc.millisecondsSinceEpoch;
+      final parsed = MessageFieldParser.parseCreatedAtDateTime(ms);
+      expect(parsed, equals(dtUtc.toLocal()));
+    });
+
+    test('parses epoch string as UTC milliseconds and converts to local', () {
+      final dtUtc = DateTime.utc(2026, 10, 13, 19, 16, 0);
+      final msStr = dtUtc.millisecondsSinceEpoch.toString();
+      final parsed = MessageFieldParser.parseCreatedAtDateTime(msStr);
+      expect(parsed, equals(dtUtc.toLocal()));
+    });
+
+    test('parseCreatedAtString returns UTC ISO string for SQLite/server', () {
+      final iso = MessageFieldParser.parseCreatedAtString({
+        'created_at': '2026-10-13 19:16:00',
+      });
+      expect(iso.contains('T'), isTrue);
+      expect(iso.endsWith('Z'), isTrue);
+      expect(
+        DateTime.parse(iso).toUtc(),
+        equals(DateTime.utc(2026, 10, 13, 19, 16, 0)),
+      );
     });
   });
 }

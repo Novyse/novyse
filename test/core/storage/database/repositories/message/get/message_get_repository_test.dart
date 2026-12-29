@@ -127,10 +127,7 @@ void main() {
     });
 
     test('applies the limit and offset', () async {
-      final firstPage = await db.message.get.by.chatUUID(
-        'chat-1',
-        limit: 2,
-      );
+      final firstPage = await db.message.get.by.chatUUID('chat-1', limit: 2);
       final secondPage = await db.message.get.by.chatUUID(
         'chat-1',
         limit: 2,
@@ -172,21 +169,13 @@ void main() {
     });
 
     test('applies the limit', () async {
-      final messages = await db.message.get.by.sub(
-        'chat-1',
-        1,
-        limit: 1,
-      );
+      final messages = await db.message.get.by.sub('chat-1', 1, limit: 1);
 
       expect(messages.map((m) => m['id']), [3]);
     });
 
     test('ignores an empty beforeTime', () async {
-      final messages = await db.message.get.by.sub(
-        'chat-1',
-        1,
-        beforeTime: '',
-      );
+      final messages = await db.message.get.by.sub('chat-1', 1, beforeTime: '');
 
       expect(messages, hasLength(2));
     });

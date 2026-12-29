@@ -76,7 +76,11 @@ void main() {
 
   test('favorites survive when the underlying message is deleted', () async {
     await db.message.favorite.add('chat-a', 0, 1, '2026-02-01T10:00:00Z');
-    await db.rawDb!.delete('message', where: 'chatUUID = ?', whereArgs: ['chat-a']);
+    await db.rawDb!.delete(
+      'message',
+      where: 'chatUUID = ?',
+      whereArgs: ['chat-a'],
+    );
 
     final favorites = await db.message.favorite.list(chatUUID: 'chat-a');
 
