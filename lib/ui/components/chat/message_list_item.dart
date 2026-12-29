@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/ui/components/chat/message/message_base.dart';
+import 'package:novyse/ui/components/chat/message/message_reply_previews.dart';
 import 'package:novyse/ui/components/chat/message/swipe_to_reply.dart';
 
 /// A single row of the message list: swipe-to-reply wrapping the bubble.
@@ -26,6 +27,7 @@ class MessageListItem extends ConsumerWidget {
     required this.onSelectionToggle,
     required this.onOpenContextMenu,
     required this.getMessage,
+    required this.lookupMessage,
     required this.getUser,
   });
 
@@ -52,6 +54,7 @@ class MessageListItem extends ConsumerWidget {
   final void Function(Offset position, String? selectedText)? onOpenContextMenu;
   final MessageModel? Function(String chatUUID, int subID, int messageID)?
   getMessage;
+  final ReplyMessageLookup? lookupMessage;
   final UserModel? Function(String uuid)? getUser;
 
   @override
@@ -77,6 +80,7 @@ class MessageListItem extends ConsumerWidget {
           onSelectionToggle: onSelectionToggle,
           onOpenContextMenu: onOpenContextMenu,
           getMessage: getMessage,
+          lookupMessage: lookupMessage,
           getUser: getUser,
         ),
       ),

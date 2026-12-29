@@ -5,14 +5,15 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/chat/chat_permission_helpers.dart';
+import 'package:novyse/core/chat/message_loading.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/router/chat_routes.dart';
 import 'package:novyse/core/share/incoming_share_service.dart';
 import 'package:novyse/core/shortcuts/chat_shortcuts.dart';
+import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/chat_draft_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
-import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/core/stores/user_store.dart';
 import 'package:novyse/core/utils/platform.dart';
 import 'package:novyse/pages/app/adaptive.dart';
@@ -25,6 +26,7 @@ import 'package:novyse/ui/components/chat/chat_drop_zone.dart';
 import 'package:novyse/ui/components/chat/chat_list_item.dart';
 import 'package:novyse/ui/components/chat/message_list.dart';
 import 'package:novyse/ui/components/chat/sub/sub_list.dart';
+import 'package:novyse/ui/components/floating/floating_style.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 
 class ChatDetailPage extends ConsumerStatefulWidget {
@@ -48,11 +50,16 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
   bool _callOpened = false;
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
+  Timer? _searchDebounce;
+  int _searchToken = 0;
   String _searchQuery = '';
+  List<String> _searchResultIds = const [];
   int _searchIndex = 0;
+  bool _searchError = false;
   double _subListWidth = kSubListDefaultWidth;
   final _composerKey = GlobalKey<ChatBottomBarState>();
-  double _bottomInset = 132;
+  static const double _initialBottomInset = 132;
+  double _bottomInset = _initialBottomInset;
 
   @override
   void initState() {
@@ -91,6 +98,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -108,18 +116,25 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
         oldWidget.subID != widget.subID) {
       _callOpened = false;
       _routeSyncPending = true;
+      if (_searching) {
+        _searchDebounce?.cancel();
+        _searchResultIds = const [];
+        _searchIndex = 0;
+        _searchError = false;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref
-              .read(activeChatProvider.notifier)
-              .setSelectedChatUUID(widget.chatUUID, subOverride: widget.subID);
+        if (!mounted) return;
+        ref
+            .read(activeChatProvider.notifier)
+            .setSelectedChatUUID(widget.chatUUID, subOverride: widget.subID);
+        if (_searching && _searchQuery.trim().isNotEmpty) {
+          _startSearch(immediate: true);
         }
       });
     }
   }
 
-  int get _selectedSub =>
-      ref.read(activeChatProvider.select((s) => s.selectedSub));
+  int get _selectedSub => ref.read(activeChatProvider).selectedSub;
 
   void _openCall() {
     if (ref.read(activeChatProvider).contentView == 'vocal') return;
@@ -140,11 +155,15 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
   }
 
   void _closeSearch({bool resetText = true}) {
+    _searchDebounce?.cancel();
+    _searchToken++;
     if (!_searching) return;
     setState(() {
       _searching = false;
       _searchQuery = '';
+      _searchResultIds = const [];
       _searchIndex = 0;
+      _searchError = false;
       if (resetText) _searchController.clear();
     });
     _searchFocusNode.unfocus();
@@ -153,42 +172,70 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
   void _onSearchQueryChanged(String value) {
     setState(() {
       _searchQuery = value;
+      _searchResultIds = const [];
       _searchIndex = 0;
+      _searchError = false;
     });
-    _jumpToSearchMatch();
+    _startSearch();
   }
 
-  List<MessageModel> _currentSearchMatches() {
+  void _startSearch({bool immediate = false}) {
+    _searchDebounce?.cancel();
+    final query = _searchQuery.trim();
+    final token = ++_searchToken;
+    if (query.isEmpty) return;
+    if (immediate) {
+      unawaited(_loadSearchResults(token, query));
+      return;
+    }
+    final debounce = ref.read(messageLoadingConfigProvider).searchDebounce;
+    _searchDebounce = Timer(debounce, () {
+      unawaited(_loadSearchResults(token, query));
+    });
+  }
+
+  Future<void> _loadSearchResults(int token, String query) async {
+    if (!mounted || token != _searchToken || !_searching) return;
     final selectedSub = _selectedSub;
-    final messages = ref
-        .read(chatMessagesProvider((chatUUID: widget.chatUUID, subID: selectedSub)))
-        .messages;
-    final trimmedQuery = _searchQuery.trim().toLowerCase();
-    if (trimmedQuery.isEmpty) return const [];
-    return messages
-        .where((m) => (m.content ?? '').toLowerCase().contains(trimmedQuery))
-        .toList();
+    List<String> ids = const [];
+    var failed = false;
+    try {
+      ids = await ref
+          .read(databaseProvider)
+          .message
+          .searchIds(query, chatUUID: widget.chatUUID, subID: selectedSub);
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted || token != _searchToken || !_searching) return;
+    if (_searchQuery.trim() != query || _selectedSub != selectedSub) return;
+    setState(() {
+      _searchResultIds = ids;
+      _searchIndex = 0;
+      _searchError = failed;
+    });
+    if (ids.isNotEmpty) _jumpToSearchMatch();
   }
 
   void _jumpToSearchMatch() {
     if (!_searching) return;
-    final matches = _currentSearchMatches();
-    if (matches.isEmpty) return;
-    final index = _searchIndex.clamp(0, matches.length - 1);
+    final results = _searchResultIds;
+    if (results.isEmpty) return;
+    final index = _searchIndex.clamp(0, results.length - 1);
     ref
         .read(activeChatProvider.notifier)
-        .jumpToMessage(matches[index].id, subID: _selectedSub);
+        .jumpToMessage(results[index], subID: _selectedSub);
   }
 
   void _goToNextResult(int total) {
     if (total == 0) return;
-    setState(() => _searchIndex = (_searchIndex - 1 + total) % total);
+    setState(() => _searchIndex = (_searchIndex + 1) % total);
     _jumpToSearchMatch();
   }
 
   void _goToPreviousResult(int total) {
     if (total == 0) return;
-    setState(() => _searchIndex = (_searchIndex + 1) % total);
+    setState(() => _searchIndex = (_searchIndex - 1 + total) % total);
     _jumpToSearchMatch();
   }
 
@@ -288,20 +335,13 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
 
     final trimmedQuery = _searching ? _searchQuery.trim() : '';
     final lowerQuery = trimmedQuery.toLowerCase();
-    var searchTotal = 0;
-    if (lowerQuery.isNotEmpty) {
-      final messages = ref.watch(
-        chatMessagesProvider((chatUUID: chatUUID, subID: selectedSub))
-            .select((s) => s.messages),
-      );
-      searchTotal = messages
-          .where((m) => (m.content ?? '').toLowerCase().contains(lowerQuery))
-          .length;
-    }
+    final searchTotal = lowerQuery.isEmpty ? 0 : _searchResultIds.length;
     final searchIndex = searchTotal == 0
         ? 0
         : _searchIndex.clamp(0, searchTotal - 1);
-    final displayIndex = searchTotal == 0 ? 0 : searchTotal - 1 - searchIndex;
+    final currentSearchId = searchTotal == 0
+        ? null
+        : _searchResultIds[searchIndex];
 
     final selectedMessages = ref.watch(
       chatDraftProvider(chatUUID).select((d) => d.selectedMessages),
@@ -364,7 +404,8 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
       searchController: _searchController,
       searchFocusNode: _searchFocusNode,
       searchTotal: searchTotal,
-      searchIndex: displayIndex,
+      searchIndex: searchIndex,
+      searchError: _searchError ? l10n.statusError : null,
       onSearchQueryChanged: _onSearchQueryChanged,
       onCloseSearch: () => _closeSearch(),
       onNextResult: () => _goToNextResult(searchTotal),
@@ -376,18 +417,13 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
           context.push(chatOverviewPath(chatUUID, selectedSub)),
     );
 
-    // Lista full-bleed + bottombar flottante in overlay: i messaggi
-    // scorrono sotto la bottombar (ProgressiveOpacityBackground bottomToTop).
-    // bottomInset dinamico = altezza reale bottombar (testo fino a 4 righe,
-    // reply/edit/files/mention + keyboard/emoji panel) + 12 di respiro.
-    //
-    // Mobile: Scaffold does not resize for the IME. keyboard_controller
-    // reports native keyboard height; the emoji sheet uses that exact value.
+    // Mobile: Scaffold does not resize for the IME; keyboard_controller
+    // reports native keyboard height.
     final isMobile = currentPlatform == AppPlatform.mobile;
     final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
     final effectiveBottomInset = showComposer
         ? _bottomInset
-        : bottomPadding + 12;
+        : bottomPadding + FloatingConsts.pillSpacing;
     final messagePane = Stack(
       children: [
         Positioned.fill(
@@ -397,6 +433,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
               chatUUID: chatUUID,
               subID: selectedSub,
               searchQuery: _searching ? trimmedQuery : '',
+              highlightedMessageId: _searching ? currentSearchId : null,
               bottomInset: effectiveBottomInset,
             ),
           ),
@@ -416,7 +453,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
                 setState(() => _isEmojiMenuOpen = open);
               },
               onHeightChanged: (height) {
-                final next = height + 12;
+                final next = height + FloatingConsts.pillSpacing;
                 if ((next - _bottomInset).abs() > 1) {
                   setState(() => _bottomInset = next);
                 }

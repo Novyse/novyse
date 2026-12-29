@@ -441,6 +441,16 @@
   "incomingShareDiscard": "Scarta contenuto",
   "incomingShareTooBig": "Alcuni file ricevuti superano i limiti di 50 MB / 100 MB e sono stati ignorati.",
   "unreadMessages": "Messaggi non letti",
+  "pinnedMessageLoading": "Caricamento messaggio...",
+  "pinnedMessageUnavailable": "Messaggio non disponibile",
+  "unreadMessagesCount": "{count, plural, =1{1 messaggio non letto} other{{count} messaggi non letti}}",
+  "@unreadMessagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "select": "Seleziona",
   "delete": "Elimina",
   "selectedCount": "{count, plural, =1{1 selezionato} other{{count} selezionati}}",

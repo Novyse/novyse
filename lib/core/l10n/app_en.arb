@@ -441,6 +441,16 @@
   "incomingShareDiscard": "Discard share",
   "incomingShareTooBig": "Some shared files exceed the 50 MB / 100 MB limits and were skipped.",
   "unreadMessages": "Unread messages",
+  "pinnedMessageLoading": "Loading message...",
+  "pinnedMessageUnavailable": "Message unavailable",
+  "unreadMessagesCount": "{count, plural, =1{1 unread message} other{{count} unread messages}}",
+  "@unreadMessagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "select": "Select",
   "delete": "Delete",
   "selectedCount": "{count, plural, =1{1 selected} other{{count} selected}}",

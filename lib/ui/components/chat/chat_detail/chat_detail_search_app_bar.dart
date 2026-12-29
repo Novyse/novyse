@@ -14,6 +14,7 @@ class ChatDetailSearchAppBar extends StatelessWidget {
     required this.onClose,
     required this.totalResults,
     required this.currentIndex,
+    this.errorText,
     required this.onNext,
     required this.onPrevious,
     this.bottom,
@@ -25,6 +26,7 @@ class ChatDetailSearchAppBar extends StatelessWidget {
   final VoidCallback onClose;
   final int totalResults;
   final int currentIndex;
+  final String? errorText;
   final VoidCallback onNext;
   final VoidCallback onPrevious;
   final Widget? bottom;
@@ -80,8 +82,7 @@ class ChatDetailSearchAppBar extends StatelessWidget {
                     suffixIcon: hasQuery
                         ? IconButton(
                             padding: EdgeInsets.zero,
-                            constraints:
-                                FloatingConsts.searchClearConstraints,
+                            constraints: FloatingConsts.searchClearConstraints,
                             icon: const AppHugeIcon(
                               icon: HugeIcons.strokeRoundedCancel01,
                               size: 18,
@@ -108,11 +109,12 @@ class ChatDetailSearchAppBar extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
-                    hasResults ? '${currentIndex + 1}/$totalResults' : '0/0',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    errorText ??
+                        (hasResults
+                            ? '${currentIndex + 1}/$totalResults'
+                            : '0/0'),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ),
               ),

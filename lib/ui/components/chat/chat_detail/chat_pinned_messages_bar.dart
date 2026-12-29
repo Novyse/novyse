@@ -25,7 +25,6 @@ class ChatPinnedMessagesBar extends ConsumerStatefulWidget {
 class _ChatPinnedMessagesBarState extends ConsumerState<ChatPinnedMessagesBar> {
   int _currentIndex = 0;
   int _prevLength = 0;
-  final Set<String> _requestedMessageIds = {};
 
   @override
   void didUpdateWidget(covariant ChatPinnedMessagesBar oldWidget) {
@@ -33,7 +32,6 @@ class _ChatPinnedMessagesBarState extends ConsumerState<ChatPinnedMessagesBar> {
     if (oldWidget.chatUUID != widget.chatUUID) {
       _currentIndex = 0;
       _prevLength = 0;
-      _requestedMessageIds.clear();
     }
   }
 
@@ -89,37 +87,32 @@ class _ChatPinnedMessagesBarState extends ConsumerState<ChatPinnedMessagesBar> {
         .where((m) => m.id.toString() == messageIdStr)
         .firstOrNull;
 
-    // If message is not yet in the active Riverpod message list, request it through Riverpod store notifier
-    if (inMemMsg == null && messageID != null) {
-      final reqKey = '$subID-$messageIdStr';
-      if (!_requestedMessageIds.contains(reqKey)) {
-        _requestedMessageIds.add(reqKey);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            ref
-                .read(
-                  chatMessagesProvider((
-                    chatUUID: widget.chatUUID,
-                    subID: subID,
-                  )).notifier,
-                )
-                .fetchMessageById(messageID);
-          }
-        });
-      }
+    var resolvedMsg = inMemMsg;
+    AsyncValue<MessageModel?>? lookup;
+    if (resolvedMsg == null && messageID != null && messageIdStr.isNotEmpty) {
+      final async = ref.watch(
+        messageLookupProvider((
+          chatUUID: widget.chatUUID,
+          subID: subID,
+          messageID: messageIdStr,
+        )),
+      );
+      lookup = async;
+      resolvedMsg = async.valueOrNull;
     }
 
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     String contentText;
-    if (inMemMsg != null) {
+    if (resolvedMsg != null) {
       final localUserUUID = ref.watch(
         userStoreProvider.select((s) => s.localUserUUID),
       );
       final users = <String, UserModel>{};
-      if (inMemMsg.type == 'system') {
-        final contentUuid = inMemMsg.content;
+      if (resolvedMsg.type == 'system') {
+        final contentUuid = resolvedMsg.content;
         if (contentUuid != null &&
             contentUuid.isNotEmpty &&
             contentUuid != localUserUUID) {
@@ -128,7 +121,7 @@ class _ChatPinnedMessagesBarState extends ConsumerState<ChatPinnedMessagesBar> {
         }
       }
       final formatted = formatMessage(
-        inMemMsg,
+        resolvedMsg,
         localUserUUID: localUserUUID,
         getUser: (uuid) => users[uuid]?.toMap(),
         l10n: l10n,
@@ -137,8 +130,10 @@ class _ChatPinnedMessagesBarState extends ConsumerState<ChatPinnedMessagesBar> {
       contentText = (text != null && text.isNotEmpty)
           ? text
           : l10n.pinnedMessage;
+    } else if (lookup?.isLoading ?? false) {
+      contentText = l10n.pinnedMessageLoading;
     } else {
-      contentText = '...';
+      contentText = l10n.pinnedMessageUnavailable;
     }
 
     final hasMultiple = pinnedMessages.length > 1;
@@ -176,76 +171,69 @@ class _ChatPinnedMessagesBarState extends ConsumerState<ChatPinnedMessagesBar> {
                     ),
                   ),
                 ),
-                const SizedBox(
-                  width: FloatingConsts.subHeaderContentGap,
-                ),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          l10n.pinnedMessage,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.primary,
-                          ),
-                        ),
-                        if (hasMultiple) ...[
-                          const SizedBox(width: 6),
+                const SizedBox(width: FloatingConsts.subHeaderContentGap),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
                           Text(
-                            '${_currentIndex + 1} / ${pinnedMessages.length}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: scheme.onSurfaceVariant,
+                            l10n.pinnedMessage,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: scheme.primary,
                             ),
                           ),
+                          if (hasMultiple) ...[
+                            const SizedBox(width: FloatingConsts.barInset * 3),
+                            Text(
+                              '${_currentIndex + 1} / ${pinnedMessages.length}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w500,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      contentText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: scheme.onSurface.withValues(alpha: 0.9),
                       ),
+                      const SizedBox(height: FloatingConsts.barInset / 2),
+                      Text(
+                        contentText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (hasMultiple) ...[
+                  const SizedBox(width: FloatingConsts.subHeaderActionsGap),
+                  FloatingIconButton(
+                    icon: AppHugeIcon(
+                      icon: HugeIcons.strokeRoundedArrowLeft02,
+                      size: FloatingConsts.barIconSize,
+                      color: scheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
-              ),
-              if (hasMultiple) ...[
-                const SizedBox(
-                  width: FloatingConsts.subHeaderActionsGap,
-                ),
-                FloatingIconButton(
-                  icon: AppHugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowLeft02,
-                    size: FloatingConsts.barIconSize,
-                    color: scheme.onSurfaceVariant,
+                    onPressed: () => _handlePrev(pinnedMessages.length),
                   ),
-                  onPressed: () => _handlePrev(pinnedMessages.length),
-                ),
-                FloatingIconButton(
-                  icon: AppHugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowRight02,
-                    size: FloatingConsts.barIconSize,
-                    color: scheme.onSurfaceVariant,
+                  FloatingIconButton(
+                    icon: AppHugeIcon(
+                      icon: HugeIcons.strokeRoundedArrowRight02,
+                      size: FloatingConsts.barIconSize,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onPressed: () => _handleNext(pinnedMessages.length),
                   ),
-                  onPressed: () => _handleNext(pinnedMessages.length),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }

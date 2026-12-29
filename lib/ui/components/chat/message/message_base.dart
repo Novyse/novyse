@@ -37,6 +37,7 @@ class MessageBase extends ConsumerStatefulWidget {
     this.onSelectionToggle,
     this.onOpenContextMenu,
     this.getMessage,
+    this.lookupMessage,
     this.getUser,
     this.searchHighlight = '',
     this.isCurrentSearchMatch = false,
@@ -71,6 +72,7 @@ class MessageBase extends ConsumerStatefulWidget {
   final TextRange? quoteHighlightRange;
   final MessageModel? Function(String chatUUID, int subID, int messageID)?
   getMessage;
+  final ReplyMessageLookup? lookupMessage;
   final UserModel? Function(String uuid)? getUser;
 
   @override
@@ -93,6 +95,7 @@ class _MessageBaseState extends ConsumerState<MessageBase> {
   bool get isCurrentSearchMatch => widget.isCurrentSearchMatch;
   MessageModel? Function(String chatUUID, int subID, int messageID)?
   get getMessage => widget.getMessage;
+  ReplyMessageLookup? get lookupMessage => widget.lookupMessage;
   UserModel? Function(String uuid)? get getUser => widget.getUser;
 
   Widget _buildSenderAvatar() {
@@ -258,7 +261,9 @@ class _MessageBaseState extends ConsumerState<MessageBase> {
                                     context,
                                     message: message,
                                     getMessage: getMessage,
+                                    lookupMessage: lookupMessage,
                                     getUser: getUser,
+                                    isSender: isSender,
                                     onReplyTap: widget.onReplyTap,
                                   ),
                                   ...buildMessageAttachments(

@@ -30,6 +30,7 @@ class ChatDetailFloatingBar extends ConsumerWidget {
     required this.searchFocusNode,
     required this.searchTotal,
     required this.searchIndex,
+    this.searchError,
     required this.onSearchQueryChanged,
     required this.onCloseSearch,
     required this.onNextResult,
@@ -53,6 +54,7 @@ class ChatDetailFloatingBar extends ConsumerWidget {
   final FocusNode searchFocusNode;
   final int searchTotal;
   final int searchIndex;
+  final String? searchError;
   final ValueChanged<String> onSearchQueryChanged;
   final VoidCallback onCloseSearch;
   final VoidCallback onNextResult;
@@ -75,9 +77,8 @@ class ChatDetailFloatingBar extends ConsumerWidget {
         onReply: () => replyToSelectedMessages(ref, chatUUID, selectedMessages),
         onShare: () =>
             shareSelectedMessages(context, ref, chatUUID, selectedMessages),
-        onDelete: () => unawaited(
-          deleteSelectedMessages(ref, chatUUID, selectedMessages),
-        ),
+        onDelete: () =>
+            unawaited(deleteSelectedMessages(ref, chatUUID, selectedMessages)),
         bottom: ChatSubHeader(chatUUID: chatUUID, showAuxBars: false),
       );
     }
@@ -90,6 +91,7 @@ class ChatDetailFloatingBar extends ConsumerWidget {
         onClose: onCloseSearch,
         totalResults: searchTotal,
         currentIndex: searchIndex,
+        errorText: searchError,
         onNext: onNextResult,
         onPrevious: onPreviousResult,
         bottom: ChatSubHeader(chatUUID: chatUUID, showAuxBars: false),
