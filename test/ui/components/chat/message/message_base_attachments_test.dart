@@ -80,9 +80,7 @@ Widget _host(MessageBase message, {Map<String, Object?> settings = const {}}) {
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),
       home: Scaffold(
-        body: SingleChildScrollView(
-          child: Center(child: message),
-        ),
+        body: SingleChildScrollView(child: Center(child: message)),
       ),
     ),
   );
@@ -103,14 +101,15 @@ void main() {
       await _pump(
         tester,
         MessageBase(
-          message: _message(
-            files: [_file('photo.png', 'image/png')],
-          ),
+          message: _message(files: [_file('photo.png', 'image/png')]),
         ),
       );
 
       expect(find.byType(MessageImage), findsOneWidget);
-      expect(tester.widget<MessageImage>(find.byType(MessageImage)).isSingle, isTrue);
+      expect(
+        tester.widget<MessageImage>(find.byType(MessageImage)).isSingle,
+        isTrue,
+      );
     });
 
     testWidgets('renders two images in a grid', (tester) async {
@@ -118,16 +117,15 @@ void main() {
         tester,
         MessageBase(
           message: _message(
-            files: [
-              _file('a.png', 'image/png'),
-              _file('b.png', 'image/png'),
-            ],
+            files: [_file('a.png', 'image/png'), _file('b.png', 'image/png')],
           ),
         ),
       );
 
       expect(find.byType(MessageImage), findsNWidgets(2));
-      for (final image in tester.widgetList<MessageImage>(find.byType(MessageImage))) {
+      for (final image in tester.widgetList<MessageImage>(
+        find.byType(MessageImage),
+      )) {
         expect(image.isSingle, isFalse);
       }
     });
@@ -153,18 +151,19 @@ void main() {
     testWidgets('renders a single standalone video', (tester) async {
       await _pump(
         tester,
-        MessageBase(
-          message: _message(
-            files: [_file('clip.mp4', 'video/mp4')],
-          ),
-        ),
+        MessageBase(message: _message(files: [_file('clip.mp4', 'video/mp4')])),
       );
 
       expect(find.byType(MessageVideo), findsOneWidget);
-      expect(tester.widget<MessageVideo>(find.byType(MessageVideo)).isSingle, isTrue);
+      expect(
+        tester.widget<MessageVideo>(find.byType(MessageVideo)).isSingle,
+        isTrue,
+      );
     });
 
-    testWidgets('groups one image and one video in the grid once', (tester) async {
+    testWidgets('groups one image and one video in the grid once', (
+      tester,
+    ) async {
       await _pump(
         tester,
         MessageBase(
@@ -226,9 +225,7 @@ void main() {
       await _pump(
         tester,
         MessageBase(
-          message: _message(
-            files: [_file('song.mp3', 'audio/mpeg')],
-          ),
+          message: _message(files: [_file('song.mp3', 'audio/mpeg')]),
         ),
       );
 
@@ -263,16 +260,16 @@ void main() {
       await _pump(
         tester,
         MessageBase(
-          message: _message(
-            files: [_file('report.pdf', 'application/pdf')],
-          ),
+          message: _message(files: [_file('report.pdf', 'application/pdf')]),
         ),
       );
 
       expect(find.byType(MessageFileAttachment), findsOneWidget);
     });
 
-    testWidgets('renders a message without attachments cleanly', (tester) async {
+    testWidgets('renders a message without attachments cleanly', (
+      tester,
+    ) async {
       await _pump(tester, MessageBase(message: _message(content: 'plain')));
 
       expect(find.text('plain'), findsOneWidget);
@@ -283,7 +280,9 @@ void main() {
       expect(find.byType(MessageFileAttachment), findsNothing);
     });
 
-    testWidgets('a malformed attachment does not break the bubble', (tester) async {
+    testWidgets('a malformed attachment does not break the bubble', (
+      tester,
+    ) async {
       await _pump(
         tester,
         MessageBase(
@@ -309,8 +308,14 @@ void main() {
           message: _message(
             content: 'hi',
             reactions: [
-              {'emoji': '👍', 'userUUIDs': ['me']},
-              {'emoji': '🔥', 'userUUIDs': ['u1', 'u2']},
+              {
+                'emoji': '👍',
+                'userUUIDs': ['me'],
+              },
+              {
+                'emoji': '🔥',
+                'userUUIDs': ['u1', 'u2'],
+              },
             ],
           ),
         ),
@@ -334,7 +339,10 @@ void main() {
           message: _message(
             content: 'hi',
             reactions: [
-              {'emoji': '👍', 'userUUIDs': ['me']},
+              {
+                'emoji': '👍',
+                'userUUIDs': ['me'],
+              },
             ],
           ),
         ),
@@ -413,16 +421,12 @@ void main() {
             .first,
       );
 
-      ink.onTapDown!(
-        TapDownDetails(globalPosition: const Offset(10, 12)),
-      );
+      ink.onTapDown!(TapDownDetails(globalPosition: const Offset(10, 12)));
       ink.onTap!();
       await tester.pump();
       expect(tapped, 1);
 
-      ink.onTapDown!(
-        TapDownDetails(globalPosition: const Offset(14, 18)),
-      );
+      ink.onTapDown!(TapDownDetails(globalPosition: const Offset(14, 18)));
       ink.onLongPress!();
       await tester.pump();
       expect(longPressed, 1);
@@ -439,7 +443,9 @@ void main() {
   group('MessageBase replies', () {
     final replyMessage = _message(content: 'hello world', userUUID: 'u2');
 
-    testWidgets('renders a resolved reply with sender and quote', (tester) async {
+    testWidgets('renders a resolved reply with sender and quote', (
+      tester,
+    ) async {
       String? tapped;
       await _pump(
         tester,
@@ -458,15 +464,16 @@ void main() {
           ),
           getMessage: (chatUUID, subID, messageID) => replyMessage,
           getUser: (uuid) => UserModel(uuid: uuid, name: 'Ada'),
-          onReplyTap: ({
-            required chatUUID,
-            required subID,
-            required messageID,
-            rangeStart,
-            rangeEnd,
-          }) {
-            tapped = '$chatUUID/$subID/$messageID/$rangeStart/$rangeEnd';
-          },
+          onReplyTap:
+              ({
+                required chatUUID,
+                required subID,
+                required messageID,
+                rangeStart,
+                rangeEnd,
+              }) {
+                tapped = '$chatUUID/$subID/$messageID/$rangeStart/$rangeEnd';
+              },
         ),
       );
 
@@ -486,11 +493,7 @@ void main() {
           message: _message(
             content: 'answer',
             replyTos: [
-              {
-                'chatUUID': 'chat-1',
-                'subID': 0,
-                'messageID': 99,
-              },
+              {'chatUUID': 'chat-1', 'subID': 0, 'messageID': 99},
             ],
           ),
           getMessage: (chatUUID, subID, messageID) => null,
@@ -501,7 +504,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('skips reply previews without a resolver', (tester) async {
+    testWidgets('resolves a reply outside the window with lookupMessage', (
+      tester,
+    ) async {
+      String? tapped;
       await _pump(
         tester,
         MessageBase(
@@ -512,7 +518,46 @@ void main() {
                 'chatUUID': 'chat-1',
                 'subID': 0,
                 'messageID': 2,
+                'rangeStart': 0,
+                'rangeEnd': 5,
               },
+            ],
+          ),
+          getMessage: (chatUUID, subID, messageID) => null,
+          lookupMessage: (chatUUID, subID, messageID) async =>
+              messageID == 2 ? replyMessage : null,
+          getUser: (uuid) => UserModel(uuid: uuid, name: 'Ada'),
+          onReplyTap:
+              ({
+                required chatUUID,
+                required subID,
+                required messageID,
+                rangeStart,
+                rangeEnd,
+              }) {
+                tapped = '$chatUUID/$subID/$messageID/$rangeStart/$rangeEnd';
+              },
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(MessageReply), findsOneWidget);
+      expect(find.text('Ada'), findsOneWidget);
+      expect(find.text('hello'), findsOneWidget);
+
+      await tester.tap(find.byType(MessageReply));
+      await tester.pump();
+      expect(tapped, 'chat-1/0/2/0/5');
+    });
+
+    testWidgets('skips reply previews without a resolver', (tester) async {
+      await _pump(
+        tester,
+        MessageBase(
+          message: _message(
+            content: 'answer',
+            replyTos: [
+              {'chatUUID': 'chat-1', 'subID': 0, 'messageID': 2},
             ],
           ),
         ),
@@ -541,15 +586,16 @@ void main() {
             ],
           ),
           getMessage: (chatUUID, subID, messageID) => replyMessage,
-          onReplyTap: ({
-            required chatUUID,
-            required subID,
-            required messageID,
-            rangeStart,
-            rangeEnd,
-          }) {
-            tapped = '$chatUUID/$subID/$messageID/$rangeStart/$rangeEnd';
-          },
+          onReplyTap:
+              ({
+                required chatUUID,
+                required subID,
+                required messageID,
+                rangeStart,
+                rangeEnd,
+              }) {
+                tapped = '$chatUUID/$subID/$messageID/$rangeStart/$rangeEnd';
+              },
         ),
       );
 
@@ -579,7 +625,9 @@ void main() {
       );
 
       expect(
-        tester.widget<MessageTimestamp>(find.byType(MessageTimestamp)).hasBeenRead,
+        tester
+            .widget<MessageTimestamp>(find.byType(MessageTimestamp))
+            .hasBeenRead,
         isTrue,
       );
     });
@@ -591,16 +639,14 @@ void main() {
         tester,
         MessageBase(
           isSender: true,
-          message: _message(
-            content: 'sent',
-            userUUID: 'me',
-            reads: ['u2'],
-          ),
+          message: _message(content: 'sent', userUUID: 'me', reads: ['u2']),
         ),
       );
 
       expect(
-        tester.widget<MessageTimestamp>(find.byType(MessageTimestamp)).hasBeenRead,
+        tester
+            .widget<MessageTimestamp>(find.byType(MessageTimestamp))
+            .hasBeenRead,
         isTrue,
       );
     });

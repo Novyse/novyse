@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,21 +9,22 @@ import 'package:novyse/ui/components/chat/message_list_scroller.dart';
 
 class _StubMessages extends MessageListNotifier {
   static MessageListState seed = const MessageListState();
-  static int fetches = 0;
+  static int jumps = 0;
+  static Future<bool> Function()? onJump;
 
   @override
   MessageListState build(({String chatUUID, int subID}) arg) => seed;
 
   @override
-  Future<void> init({int limit = 50}) async {}
+  Future<void> init({int? limit}) async {}
 
   @override
-  Future<void> loadMore({int limit = 50}) async {}
+  Future<void> loadMore({int? limit}) async {}
 
   @override
-  Future<MessageModel?> fetchMessageById(dynamic messageId) async {
-    fetches++;
-    return null;
+  Future<bool> jumpTo(dynamic messageId) async {
+    jumps++;
+    return onJump?.call() ?? true;
   }
 }
 
@@ -39,19 +42,22 @@ class _ScrollerState extends ConsumerState<_Scroller> with MessageListScroller {
   final _controller = ScrollController();
 
   @override
+  bool anchoring = false;
+
+  @override
   String get chatUUID => 'chat-1';
 
   @override
   int get subID => 0;
 
   @override
+  ScrollController get effectiveController => _controller;
+
+  @override
   dynamic get highlightedMessageId => widget.highlight;
 
   @override
   Map<String, BuildContext> get itemContexts => _contexts;
-
-  @override
-  ScrollController get effectiveController => _controller;
 
   @override
   void dispose() {
@@ -73,10 +79,7 @@ class _ScrollerState extends ConsumerState<_Scroller> with MessageListScroller {
               key: ValueKey('row-${message.id}'),
               builder: (ctx) {
                 _contexts[message.id.toString()] = ctx;
-                return SizedBox(
-                  height: 60,
-                  child: Text('msg-${message.id}'),
-                );
+                return SizedBox(height: 60, child: Text('msg-${message.id}'));
               },
             ),
         ],
@@ -104,7 +107,8 @@ Future<_ScrollerState> _pump(
         historyLoaded: true,
         messages: [for (var i = 40; i >= 1; i--) _message(i)],
       );
-  _StubMessages.fetches = 0;
+  _StubMessages.jumps = 0;
+  _StubMessages.onJump = null;
 
   await tester.pumpWidget(
     ProviderScope(
@@ -144,7 +148,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('handleScrollTarget fetches, highlights and clears the target', (
+  testWidgets('handleScrollTarget jumps, highlights and clears the target', (
     tester,
   ) async {
     final state = await _pump(tester);
@@ -154,10 +158,11 @@ void main() {
     await state.handleScrollTarget('3', rangeStart: 1, rangeEnd: 4);
     await tester.pump();
 
-    expect(_StubMessages.fetches, 1);
+    expect(_StubMessages.jumps, 1);
     expect(state.jumpHighlightedMessageId, '3');
     expect(state.jumpRangeStart, 1);
     expect(state.jumpRangeEnd, 4);
+    expect(state.anchoring, isTrue);
     expect(container.read(activeChatProvider).scrollToMessageID, isNull);
 
     await tester.pump(const Duration(milliseconds: 2100));
@@ -165,6 +170,7 @@ void main() {
     expect(state.jumpHighlightedMessageId, isNull);
     expect(state.jumpRangeStart, isNull);
     expect(state.jumpRangeEnd, isNull);
+    expect(state.anchoring, isFalse);
   });
 
   testWidgets('handleScrollTarget works without a range', (tester) async {
@@ -189,5 +195,39 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2100));
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('resetScrollTarget discards an in-flight jump', (tester) async {
+    final state = await _pump(tester);
+    final gate = Completer<bool>();
+    _StubMessages.onJump = () => gate.future;
+
+    final pending = state.handleScrollTarget('3');
+    await tester.pump();
+    state.resetScrollTarget();
+    gate.complete(true);
+    await pending;
+    await tester.pump();
+
+    expect(state.jumpHighlightedMessageId, isNull);
+    expect(state.anchoring, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a missing target stops retrying and releases anchoring', (
+    tester,
+  ) async {
+    final state = await _pump(tester);
+    await state.handleScrollTarget('999');
+    await tester.pump();
+    expect(state.anchoring, isTrue);
+
+    for (var i = 0; i < 12; i++) {
+      await tester.pump();
+    }
+
+    expect(state.anchoring, isFalse);
+    await tester.pump(const Duration(milliseconds: 2100));
+    expect(state.jumpHighlightedMessageId, isNull);
   });
 }

@@ -18,10 +18,10 @@ class _StubMessages extends MessageListNotifier {
   MessageListState build(({String chatUUID, int subID}) arg) => seed;
 
   @override
-  Future<void> init({int limit = 50}) async {}
+  Future<void> init({int? limit}) async {}
 
   @override
-  Future<void> loadMore({int limit = 50}) async {}
+  Future<void> loadMore({int? limit}) async {}
 }
 
 class _Users extends UserNotifier {
@@ -41,9 +41,11 @@ ChatModel _chat({
   uuid: 'chat-1',
   name: 'Team chat',
   type: type,
-  subs: subs ?? [
-    {'id': 0, 'type': 'TEXT'},
-  ],
+  subs:
+      subs ??
+      [
+        {'id': 0, 'type': 'TEXT'},
+      ],
   members:
       members ??
       [
@@ -146,10 +148,13 @@ void main() {
   testWidgets('shows online/offline for a DM', (tester) async {
     await _pump(
       tester,
-      chat: _chat(type: 'DM', members: [
-        {'uuid': 'me'},
-        {'uuid': 'u2'},
-      ]),
+      chat: _chat(
+        type: 'DM',
+        members: [
+          {'uuid': 'me'},
+          {'uuid': 'u2'},
+        ],
+      ),
       users: const UserStoreState(
         localUserUUID: 'me',
         users: {'u2': UserModel(uuid: 'u2', name: 'Alice', status: 'ONLINE')},
@@ -163,10 +168,13 @@ void main() {
   testWidgets('shows offline for a DM without presence', (tester) async {
     await _pump(
       tester,
-      chat: _chat(type: 'DM', members: [
-        {'uuid': 'me'},
-        {'uuid': 'u2'},
-      ]),
+      chat: _chat(
+        type: 'DM',
+        members: [
+          {'uuid': 'me'},
+          {'uuid': 'u2'},
+        ],
+      ),
       users: const UserStoreState(
         localUserUUID: 'me',
         users: {'u2': UserModel(uuid: 'u2', name: 'Alice')},
@@ -176,9 +184,7 @@ void main() {
     expect(find.text('Offline'), findsOneWidget);
   });
 
-  testWidgets('opens search and jumps to the matching message', (
-    tester,
-  ) async {
+  testWidgets('opens search and jumps to the matching message', (tester) async {
     await _pump(
       tester,
       chat: _chat(),
@@ -274,9 +280,11 @@ void main() {
   testWidgets('renders a MIXED sub with the view toggle', (tester) async {
     await _pump(
       tester,
-      chat: _chat(subs: [
-        {'id': 0, 'type': 'MIXED'},
-      ]),
+      chat: _chat(
+        subs: [
+          {'id': 0, 'type': 'MIXED'},
+        ],
+      ),
     );
 
     expect(find.byType(FloatingIconButton), findsNWidgets(3));

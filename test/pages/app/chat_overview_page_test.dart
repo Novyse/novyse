@@ -17,10 +17,10 @@ class _StubMessages extends MessageListNotifier {
   MessageListState build(({String chatUUID, int subID}) arg) => seed;
 
   @override
-  Future<void> init({int limit = 50}) async {}
+  Future<void> init({int? limit}) async {}
 
   @override
-  Future<void> loadMore({int limit = 50}) async {}
+  Future<void> loadMore({int? limit}) async {}
 }
 
 class _Users extends UserNotifier {
@@ -40,9 +40,11 @@ ChatModel _chat({
   uuid: 'chat-1',
   name: 'Team chat',
   type: type,
-  subs: subs ?? [
-    {'id': 0, 'type': 'TEXT'},
-  ],
+  subs:
+      subs ??
+      [
+        {'id': 0, 'type': 'TEXT'},
+      ],
   members:
       members ??
       [
@@ -63,9 +65,7 @@ MessageModel _message({int id = 1, String? content = 'hello world'}) =>
 
 UserStoreState _users() => const UserStoreState(
   localUserUUID: 'me',
-  users: {
-    'u2': UserModel(uuid: 'u2', name: 'Alice', handle: 'alice'),
-  },
+  users: {'u2': UserModel(uuid: 'u2', name: 'Alice', handle: 'alice')},
 );
 
 Future<void> _pump(
@@ -165,10 +165,13 @@ void main() {
   testWidgets('a DM opens on the media tab', (tester) async {
     await _pump(
       tester,
-      chat: _chat(type: 'DM', members: [
-        {'uuid': 'me'},
-        {'uuid': 'u2'},
-      ]),
+      chat: _chat(
+        type: 'DM',
+        members: [
+          {'uuid': 'me'},
+          {'uuid': 'u2'},
+        ],
+      ),
     );
 
     expect(find.byType(OverviewMembersList), findsNothing);
@@ -177,10 +180,13 @@ void main() {
   testWidgets('a DM shows the other participant', (tester) async {
     await _pump(
       tester,
-      chat: _chat(type: 'DM', members: [
-        {'uuid': 'me'},
-        {'uuid': 'u2'},
-      ]),
+      chat: _chat(
+        type: 'DM',
+        members: [
+          {'uuid': 'me'},
+          {'uuid': 'u2'},
+        ],
+      ),
     );
 
     expect(find.text('Alice'), findsWidgets);
@@ -256,9 +262,7 @@ void main() {
     await tester.pump();
 
     final switches = find.byWidgetPredicate((w) => w is SegmentedSwitch);
-    final media = tester.widget<SegmentedSwitch<OverviewTab>>(
-      switches.first,
-    );
+    final media = tester.widget<SegmentedSwitch<OverviewTab>>(switches.first);
     media.onChanged(OverviewTab.media);
     await tester.pump();
     await tester.pump();
@@ -297,11 +301,7 @@ void main() {
   });
 
   testWidgets('a narrow layout still renders', (tester) async {
-    await _pump(
-      tester,
-      chat: _chat(),
-      size: const Size(400, 700),
-    );
+    await _pump(tester, chat: _chat(), size: const Size(400, 700));
 
     expect(find.byType(ChatOverviewPage), findsOneWidget);
   });

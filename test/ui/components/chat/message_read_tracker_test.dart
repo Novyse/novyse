@@ -14,15 +14,9 @@ import '../../../helpers/fake_gateway.dart';
 
 class _StubMessages extends MessageListNotifier {
   static MessageListState seed = const MessageListState();
-  static int loadMoreCalls = 0;
 
   @override
   MessageListState build(({String chatUUID, int subID}) arg) => seed;
-
-  @override
-  Future<void> loadMore({int limit = 50}) async {
-    loadMoreCalls++;
-  }
 }
 
 class _Chats extends ChatListNotifier {
@@ -50,9 +44,7 @@ class _Users extends UserNotifier {
 }
 
 class _Tracker extends ConsumerStatefulWidget {
-  const _Tracker({this.highlight});
-
-  final dynamic highlight;
+  const _Tracker();
 
   @override
   ConsumerState<_Tracker> createState() => _TrackerState();
@@ -69,13 +61,7 @@ class _TrackerState extends ConsumerState<_Tracker> with MessageReadTracker {
   int get subID => 0;
 
   @override
-  dynamic get highlightedMessageId => widget.highlight;
-
-  @override
   Map<String, BuildContext> get itemContexts => _contexts;
-
-  @override
-  ScrollController get effectiveController => _controller;
 
   @override
   void dispose() {
@@ -100,10 +86,7 @@ class _TrackerState extends ConsumerState<_Tracker> with MessageReadTracker {
                 key: ValueKey('row-${message.id}'),
                 builder: (ctx) {
                   _contexts[message.id.toString()] = ctx;
-                  return SizedBox(
-                    height: 50,
-                    child: Text('msg-${message.id}'),
-                  );
+                  return SizedBox(height: 50, child: Text('msg-${message.id}'));
                 },
               ),
           ],
@@ -124,10 +107,8 @@ Future<_TrackerState> _pump(
   WidgetTester tester, {
   required MessageListState state,
   UserStoreState users = const UserStoreState(localUserUUID: 'me'),
-  dynamic highlight,
 }) async {
   _StubMessages.seed = state;
-  _StubMessages.loadMoreCalls = 0;
   _Chats.reads.clear();
   await tester.pumpWidget(
     ProviderScope(
@@ -136,23 +117,11 @@ Future<_TrackerState> _pump(
         chatListProvider.overrideWith(_Chats.new),
         userStoreProvider.overrideWith(() => _Users(users)),
       ],
-      child: MaterialApp(home: _Tracker(highlight: highlight)),
+      child: const MaterialApp(home: _Tracker()),
     ),
   );
   await tester.pump();
   return tester.state<_TrackerState>(find.byType(_Tracker));
-}
-
-/// Drains the retry chain of the anchor jump and its scroll-settle timers.
-/// The anchor runs inside `runAsync`, so its timers are real: wait in real
-/// time, then pump a frame.
-Future<void> _drain(WidgetTester tester) async {
-  for (var i = 0; i < 6; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 150)),
-    );
-    await tester.pump();
-  }
 }
 
 ProviderContainer _container(WidgetTester tester) =>
@@ -208,104 +177,26 @@ void main() {
     if (db.isOpen) await db.close();
   });
 
-  MessageListState seeded() => MessageListState(
-    historyLoaded: true,
-    messages: [
-      _message(3, user: 'me'),
-      _message(2),
-      _message(1),
-    ],
-  );
-
-  testWidgets('anchorToFirstUnread places the divider on the first unread', (
-    tester,
-  ) async {
-    setApiGatewayForTesting(FakeGateway.always({}));
-    final state = await _pump(tester, state: seeded());
-    _activate(tester);
-    await tester.pump();
-
-    await tester.runAsync(() => state.anchorToFirstUnread('chat-1', 0));
-    await tester.pump();
-    await _drain(tester);
-
-    expect(state.firstUnreadId, 1);
-    expect(state.listKey.currentContext, isNotNull);
-  });
-
-  testWidgets('resetUnreadAnchor forgets the divider', (tester) async {
-    setApiGatewayForTesting(FakeGateway.always({}));
-    final state = await _pump(tester, state: seeded());
-    _activate(tester);
-    await tester.pump();
-    await tester.runAsync(() => state.anchorToFirstUnread('chat-1', 0));
-    await tester.pump();
-    await _drain(tester);
-
-    expect(state.firstUnreadId, 1);
-
-    state.resetUnreadAnchor();
-
-    expect(state.firstUnreadId, isNull);
-  });
-
-  testWidgets('anchorToFirstUnread skips another chat', (tester) async {
-    final state = await _pump(tester, state: seeded());
-
-    await tester.runAsync(() => state.anchorToFirstUnread('chat-2', 0));
-
-    expect(state.firstUnreadId, isNull);
-  });
-
-  testWidgets('anchorToFirstUnread skips an explicit highlight', (
-    tester,
-  ) async {
-    final state = await _pump(tester, state: seeded(), highlight: 2);
-    _activate(tester);
-    await tester.pump();
-
-    await tester.runAsync(() => state.anchorToFirstUnread('chat-1', 0));
-
-    expect(state.firstUnreadId, isNull);
-  });
-
-  testWidgets('anchorToFirstUnread skips a missing local user', (tester) async {
-    final state = await _pump(
-      tester,
-      state: seeded(),
-      users: const UserStoreState(),
-    );
-    _activate(tester);
-    await tester.pump();
-
-    await tester.runAsync(() => state.anchorToFirstUnread('chat-1', 0));
-
-    expect(state.firstUnreadId, isNull);
-  });
-
-  testWidgets('anchorToFirstUnread loads more history until the anchor', (
-    tester,
-  ) async {
-    setApiGatewayForTesting(FakeGateway.always({}));
-    final state = await _pump(
-      tester,
-      state: MessageListState(
+  MessageListState seeded({int? firstUnreadId, int unreadCount = 0}) =>
+      MessageListState(
         historyLoaded: true,
         messages: [
           _message(3, user: 'me'),
           _message(2),
+          _message(1),
         ],
-      ),
+        firstUnreadId: firstUnreadId,
+        unreadCount: unreadCount,
+      );
+
+  testWidgets('firstUnreadId reads the window state', (tester) async {
+    final state = await _pump(
+      tester,
+      state: seeded(firstUnreadId: 1, unreadCount: 2),
     );
-    _activate(tester);
-    await tester.pump();
 
-    await tester.runAsync(() => state.anchorToFirstUnread('chat-1', 0));
-    await tester.pump();
-    await _drain(tester);
-
-    expect(_StubMessages.loadMoreCalls, greaterThan(0));
     expect(state.firstUnreadId, 1);
+    expect(state.listKey.currentContext, isNotNull);
   });
 
   testWidgets('markVisibleAsRead sends a receipt for visible messages', (
@@ -381,6 +272,36 @@ void main() {
     expect(gateway.requests, isEmpty);
   });
 
+  testWidgets('markVisibleAsRead ignores a list under another route', (
+    tester,
+  ) async {
+    final gateway = FakeGateway.always({});
+    setApiGatewayForTesting(gateway);
+    final state = await _pump(
+      tester,
+      state: MessageListState(
+        historyLoaded: true,
+        messages: [
+          _message(3, user: 'me'),
+          _message(2),
+        ],
+      ),
+    );
+    _activate(tester);
+    await tester.pump();
+    Navigator.of(state.context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('top')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.runAsync(() => state.markVisibleAsRead('chat-1', 0));
+
+    expect(gateway.requests, isEmpty);
+    expect(_Chats.reads, isEmpty);
+  });
+
   testWidgets('markVisibleAsRead skips a chat with no local user', (
     tester,
   ) async {
@@ -403,6 +324,57 @@ void main() {
     await tester.runAsync(() => state.markVisibleAsRead('chat-1', 0));
 
     expect(gateway.requests, isEmpty);
+  });
+
+  testWidgets('markVisibleAsRead is suppressed while anchoring', (
+    tester,
+  ) async {
+    final gateway = FakeGateway.always({});
+    setApiGatewayForTesting(gateway);
+    final state = await _pump(
+      tester,
+      state: MessageListState(
+        historyLoaded: true,
+        messages: [
+          _message(3, user: 'me'),
+          _message(2),
+        ],
+      ),
+    );
+    _activate(tester);
+    await tester.pump();
+    state.anchoring = true;
+
+    await tester.runAsync(() => state.markVisibleAsRead('chat-1', 0));
+
+    expect(gateway.requests, isEmpty);
+    expect(_Chats.reads, isEmpty);
+  });
+
+  testWidgets('markVisibleAsRead is suppressed while the app is paused', (
+    tester,
+  ) async {
+    final gateway = FakeGateway.always({});
+    setApiGatewayForTesting(gateway);
+    final state = await _pump(
+      tester,
+      state: MessageListState(
+        historyLoaded: true,
+        messages: [
+          _message(3, user: 'me'),
+          _message(2),
+        ],
+      ),
+    );
+    _activate(tester);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+
+    await tester.runAsync(() => state.markVisibleAsRead('chat-1', 0));
+
+    expect(gateway.requests, isEmpty);
+    expect(_Chats.reads, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
   testWidgets('scrolling to the end schedules a read pass', (tester) async {
@@ -437,12 +409,12 @@ void main() {
 
   testWidgets('dismissUnreadDivider hides the divider', (tester) async {
     setApiGatewayForTesting(FakeGateway.always({}));
-    final state = await _pump(tester, state: seeded());
+    final state = await _pump(
+      tester,
+      state: seeded(firstUnreadId: 1, unreadCount: 2),
+    );
     _activate(tester);
     await tester.pump();
-    await tester.runAsync(() => state.anchorToFirstUnread('chat-1', 0));
-    await tester.pump();
-    await _drain(tester);
     expect(state.firstUnreadId, 1);
 
     state.dismissUnreadDivider();

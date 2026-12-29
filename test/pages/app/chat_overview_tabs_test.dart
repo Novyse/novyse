@@ -15,7 +15,7 @@ class _StubMsgNotifier extends MessageListNotifier {
       const MessageListState();
 
   @override
-  Future<void> init({int limit = 50}) async {}
+  Future<void> init({int? limit}) async {}
 }
 
 class _StubFavNotifier extends FavoriteMessagesNotifier {
