@@ -251,7 +251,7 @@ void main() {
       expect(message.favorited, isTrue);
     });
 
-    test('loadMore prepends older pages and keeps hasMore', () async {
+    test('loadMore appends older pages and stops at the exact end', () async {
       await db.chat.add({'uuid': 'chat-old', 'name': 'Old', 'type': 'GROUP'});
       for (var i = 1; i <= 3; i++) {
         await db.message.add({
@@ -267,17 +267,25 @@ void main() {
       final notifier = container.read(chatMessagesProvider(key).notifier);
 
       await notifier.init(limit: 2);
-      expect(container.read(chatMessagesProvider(key)).messages.map((m) => m.id), [3, 2]);
+      expect(
+        container.read(chatMessagesProvider(key)).messages.map((m) => m.id),
+        [3, 2],
+      );
       expect(container.read(chatMessagesProvider(key)).hasMore, isTrue);
 
       await notifier.loadMore(limit: 1);
       final state = container.read(chatMessagesProvider(key));
       expect(state.messages.map((m) => m.id), [3, 2, 1]);
-      expect(state.hasMore, isTrue);
+      expect(state.hasMore, isFalse);
+      expect(state.olderStatus, MessageEdgeStatus.idle);
     });
 
-    test('fetchMessageById reads from memory and then from SQLite', () async {
-      await db.chat.add({'uuid': 'chat-fetch', 'name': 'Fetch', 'type': 'GROUP'});
+    test('fetchMessageById reads from memory and SQLite without changing the window', () async {
+      await db.chat.add({
+        'uuid': 'chat-fetch',
+        'name': 'Fetch',
+        'type': 'GROUP',
+      });
       await db.message.add({
         'id': 7,
         'chatUUID': 'chat-fetch',
@@ -291,12 +299,56 @@ void main() {
 
       final fetched = await notifier.fetchMessageById(7);
       expect(fetched?.content, 'from db');
+      expect(container.read(chatMessagesProvider(key)).messages, isEmpty);
+
+      await notifier.init();
       expect(container.read(chatMessagesProvider(key)).messages.single.id, 7);
 
       final again = await notifier.fetchMessageById(7);
       expect(again?.id, 7);
       expect(await notifier.fetchMessageById(99), isNull);
+
+      await db.message.delete('chat-fetch', 0, 7);
+      expect((await notifier.fetchMessageById(7))?.id, 7);
+      notifier.clear();
+      expect(await notifier.fetchMessageById(7), isNull);
     });
 
+    test(
+      'messageLookupProvider reads one message without changing the window',
+      () async {
+        await db.chat.add({
+          'uuid': 'chat-lookup',
+          'name': 'Lookup',
+          'type': 'GROUP',
+        });
+        await db.message.add({
+          'id': 8,
+          'chatUUID': 'chat-lookup',
+          'subID': 0,
+          'senderUUID': 'user-1',
+          'content': 'pinned preview',
+          'createdAt': '2026-01-08T10:00:00.000Z',
+        });
+        const key = (chatUUID: 'chat-lookup', subID: 0);
+        const lookup = (chatUUID: 'chat-lookup', subID: 0, messageID: '8');
+
+        final message = await container.read(
+          messageLookupProvider(lookup).future,
+        );
+        expect(message?.content, 'pinned preview');
+        expect(container.read(chatMessagesProvider(key)).messages, isEmpty);
+        expect(
+          await container.read(
+            messageLookupProvider((
+              chatUUID: 'chat-lookup',
+              subID: 0,
+              messageID: '999',
+            )).future,
+          ),
+          isNull,
+        );
+      },
+    );
   });
 }
