@@ -387,7 +387,9 @@ class _TestGraph {
     final selected = <String>{};
     while (queue.isNotEmpty) {
       final current = queue.removeLast();
-      if (current.startsWith('test/') && current.endsWith('_test.dart')) {
+      if (current.startsWith('test/') &&
+          current.endsWith('_test.dart') &&
+          File(current).existsSync()) {
         selected.add(current);
       }
       for (final dependent in dependents[current] ?? const <String>{}) {
