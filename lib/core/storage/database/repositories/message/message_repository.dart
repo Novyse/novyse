@@ -6,6 +6,7 @@ import 'package:novyse/core/storage/database/repositories/message/helpers/messag
 import 'package:novyse/core/storage/database/repositories/message/last/message_last_repository.dart';
 import 'package:novyse/core/storage/database/repositories/message/mutations/message_mutations.dart';
 import 'package:novyse/core/storage/database/repositories/message/mutations/message_search.dart';
+import 'package:novyse/core/storage/database/repositories/message/paging/message_paging_repository.dart';
 import 'package:novyse/core/storage/database/repositories/message/pin/message_pin_repository.dart';
 import 'package:novyse/core/storage/database/repositories/message/reaction/message_reaction_repository.dart';
 import 'package:novyse/core/storage/database/repositories/message/read/message_read_repository.dart';
@@ -42,6 +43,7 @@ class MessageRepository implements MessageRepositoryContext {
   late final MessageFavoriteRepository favorite = MessageFavoriteRepository(
     this,
   );
+  late final MessagePagingRepository paging = MessagePagingRepository(this);
 
   late final MessageEnrichment _enrichment = MessageEnrichment(() => db);
   late final MessageMutations _mutations = MessageMutations(() => db);
@@ -65,6 +67,13 @@ class MessageRepository implements MessageRepositoryContext {
     int limit = 50,
   }) => _search.search(query, chatUUID: chatUUID, subID: subID, limit: limit);
 
+  /// Returns every matching message id, newest first, without a result cap.
+  Future<List<String>> searchIds(
+    String query, {
+    String? chatUUID,
+    int? subID,
+  }) => _search.searchIds(query, chatUUID: chatUUID, subID: subID);
+
   /// Edits a message content and/or file associations, recording it in edited_message.
   Future<bool> edit(
     String chatUUID,
@@ -82,4 +91,9 @@ class MessageRepository implements MessageRepositoryContext {
   @override
   Future<void> addInfos(Map<String, dynamic> message) =>
       _enrichment.addInfos(message);
+
+  /// Enriches a whole page of messages with a fixed number of queries.
+  @override
+  Future<void> addInfosBatch(List<Map<String, dynamic>> messages) =>
+      _enrichment.addInfosBatch(messages);
 }

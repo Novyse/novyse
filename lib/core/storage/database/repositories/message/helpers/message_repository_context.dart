@@ -8,4 +8,7 @@ abstract class MessageRepositoryContext {
 
   /// Enriches a raw message map with reads, reactions, replies, files, etc.
   Future<void> addInfos(Map<String, dynamic> message);
+
+  /// Enriches several raw message maps with a fixed number of queries.
+  Future<void> addInfosBatch(List<Map<String, dynamic>> messages);
 }

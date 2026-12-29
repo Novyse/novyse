@@ -26,16 +26,20 @@ class MessageReadRepository {
       );
       return true;
     } catch (e) {
-      AppLog.warn(LogEvents.dbError, message: 'read tracking add failed', data: <String, Object?>{'op': 'add', 'table': 'reads'}, err: e);
+      AppLog.warn(
+        LogEvents.dbError,
+        message: 'read tracking add failed',
+        data: <String, Object?>{'op': 'add', 'table': 'reads'},
+        err: e,
+      );
       return false;
     }
   }
 
-  /// Loads the unread anchor in a single round trip: the reader's watermark
-  /// (greatest message read) and the first unread incoming message id
-  /// (smallest incoming id above the watermark), where the chat opens and
-  /// the unread divider is anchored. Zeros when there is nothing unread.
-  Future<({int firstUnreadId, int watermark})> getUnreadAnchor(
+  /// Loads watermark, first unread id and unread count in one round trip.
+  /// Throws when the read fails, so callers can tell an error from an empty
+  /// read position.
+  Future<({int firstUnreadId, int watermark, int unreadCount})> getReadPosition(
     String chatUUID,
     int subID,
     String localUserUUID,
@@ -43,36 +47,36 @@ class MessageReadRepository {
     try {
       final rows = await _repo.db.rawQuery(
         '''
+        WITH wm(value) AS (
+          SELECT COALESCE(MAX(messageID), 0) FROM message_read
+          WHERE chatUUID = ? AND subID = ? AND userUUID = ?
+        ),
+        unread AS (
+          SELECT m.id FROM message m, wm
+          WHERE m.chatUUID = ? AND m.subID = ? AND m.senderUUID != ?
+            AND m.id > wm.value
+        )
         SELECT
-          (SELECT COALESCE(MAX(messageID), 0) FROM message_read
-            WHERE chatUUID = ? AND subID = ? AND userUUID = ?) as watermark,
-          COALESCE(MIN(m.id), 0) as firstUnreadId FROM message m
-        WHERE m.chatUUID = ? AND m.subID = ? AND m.senderUUID != ?
-          AND m.id > (
-            SELECT COALESCE(MAX(messageID), 0) FROM message_read
-            WHERE chatUUID = ? AND subID = ? AND userUUID = ?
-          );
+          (SELECT value FROM wm) AS watermark,
+          COALESCE((SELECT MIN(id) FROM unread), 0) AS firstUnreadId,
+          (SELECT COUNT(id) FROM unread) AS unreadCount;
         ''',
-        [
-          chatUUID,
-          subID,
-          localUserUUID,
-          chatUUID,
-          subID,
-          localUserUUID,
-          chatUUID,
-          subID,
-          localUserUUID,
-        ],
+        [chatUUID, subID, localUserUUID, chatUUID, subID, localUserUUID],
       );
       final row = rows.first;
       return (
-        firstUnreadId: (row['firstUnreadId'] as num?)?.toInt() ?? 0,
         watermark: (row['watermark'] as num?)?.toInt() ?? 0,
+        firstUnreadId: (row['firstUnreadId'] as num?)?.toInt() ?? 0,
+        unreadCount: (row['unreadCount'] as num?)?.toInt() ?? 0,
       );
     } catch (e) {
-      AppLog.warn(LogEvents.dbError, message: 'unread anchor read failed', data: <String, Object?>{'op': 'read', 'table': 'reads'}, err: e);
-      return (firstUnreadId: 0, watermark: 0);
+      AppLog.warn(
+        LogEvents.dbError,
+        message: 'read position read failed',
+        data: <String, Object?>{'op': 'read', 'table': 'reads'},
+        err: e,
+      );
+      rethrow;
     }
   }
 }
