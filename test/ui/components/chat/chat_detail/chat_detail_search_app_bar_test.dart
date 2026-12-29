@@ -22,7 +22,12 @@ void main() {
     focusNode.dispose();
   });
 
-  Widget app({int total = 0, int current = 0, Widget? bottom}) => MaterialApp(
+  Widget app({
+    int total = 0,
+    int current = 0,
+    Widget? bottom,
+    String? errorText,
+  }) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     // The real screen rebuilds on every keystroke, which is what makes the
@@ -39,6 +44,7 @@ void main() {
           onClose: () => events.add('close'),
           totalResults: total,
           currentIndex: current,
+          errorText: errorText,
           onNext: () => events.add('next'),
           onPrevious: () => events.add('previous'),
           bottom: bottom,
@@ -60,6 +66,14 @@ void main() {
     await tester.pumpWidget(app(total: 4, current: 1));
 
     expect(find.text('2/4'), findsOneWidget);
+  });
+
+  testWidgets('shows the exact total and search errors', (tester) async {
+    await tester.pumpWidget(app(total: 350, current: 0));
+    expect(find.text('1/350'), findsOneWidget);
+
+    await tester.pumpWidget(app(total: 0, errorText: l10n.statusError));
+    expect(find.text(l10n.statusError), findsOneWidget);
   });
 
   testWidgets('closing is reported to the caller', (tester) async {

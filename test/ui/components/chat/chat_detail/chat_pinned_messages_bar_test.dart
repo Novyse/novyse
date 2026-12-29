@@ -3,12 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/app_localizations.dart';
+import 'package:novyse/core/storage/database/database.dart';
 import 'package:novyse/core/stores/active_chat_store.dart';
 import 'package:novyse/core/stores/chat_list_store.dart';
 import 'package:novyse/core/stores/message_store.dart';
 import 'package:novyse/ui/components/chat/chat_detail/chat_pinned_messages_bar.dart';
 import 'package:novyse/ui/components/chat/chat_detail/chat_sub_header.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   Widget buildTestWidget({
@@ -79,8 +81,7 @@ void main() {
         (w) =>
             w is IconButton &&
             w.icon is AppHugeIcon &&
-            (w.icon as AppHugeIcon).icon ==
-                HugeIcons.strokeRoundedArrowRight02,
+            (w.icon as AppHugeIcon).icon == HugeIcons.strokeRoundedArrowRight02,
       );
       await tester.tap(nextButton);
       await tester.pump();
@@ -151,9 +152,7 @@ void main() {
           ),
         ],
       );
-      container
-          .read(activeChatProvider.notifier)
-          .setSelectedSub(1);
+      container.read(activeChatProvider.notifier).setSelectedSub(1);
 
       await tester.pumpWidget(
         buildTestWidget(chatUUID: chatUUID, container: container),
@@ -185,7 +184,67 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('...'), findsOneWidget);
+      expect(find.text('Message unavailable'), findsOneWidget);
+    });
+
+    testWidgets('a pin outside memory is loaded from the database', (
+      tester,
+    ) async {
+      final db = AppDatabase.instance;
+      await tester.runAsync(() async {
+        sqfliteFfiInit();
+        databaseFactory = databaseFactoryFfi;
+        await db.initialize(inMemory: true);
+        await db.chat.add({
+          'uuid': chatUUID,
+          'name': 'Test Chat',
+          'type': 'GROUP',
+        });
+        await db.message.add({
+          'id': 301,
+          'chatUUID': chatUUID,
+          'subID': 0,
+          'senderUUID': 'user-1',
+          'content': 'Loaded pinned preview',
+          'created_at': '2026-01-01T10:00:00.000Z',
+        });
+      });
+      addTearDown(() async {
+        if (db.isOpen) await db.close();
+      });
+      final container = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(container.dispose);
+      container.read(chatListProvider.notifier).state = const ChatListState(
+        chats: [
+          ChatModel(
+            uuid: chatUUID,
+            name: 'Test Chat',
+            pinnedMessages: [
+              {'chatUUID': chatUUID, 'subID': 0, 'messageID': 301},
+            ],
+          ),
+        ],
+      );
+      late ProviderSubscription<AsyncValue<MessageModel?>> keepAlive;
+      await tester.runAsync(() async {
+        final provider = messageLookupProvider((
+          chatUUID: chatUUID,
+          subID: 0,
+          messageID: '301',
+        ));
+        keepAlive = container.listen(provider, (_, _) {});
+        await container.read(provider.future);
+      });
+      addTearDown(keepAlive.close);
+
+      await tester.pumpWidget(
+        buildTestWidget(chatUUID: chatUUID, container: container),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loaded pinned preview'), findsOneWidget);
     });
 
     testWidgets('an empty pinned message uses the fallback label', (
