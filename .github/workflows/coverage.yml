@@ -3,6 +3,7 @@ name: Tests
 # One test workflow for both long-lived branches:
 #   - production  -> full suite + coverage (release gate)
 #   - development -> only the tests that reach a changed file (fast feedback)
+#   - manual run  -> full suite + coverage on the selected branch
 on:
   push:
     branches: [production, development]
@@ -132,13 +133,42 @@ jobs:
           TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
           BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [ "$TARGET_BRANCH" = "production" ]; then
-            echo "🧪 Full suite + coverage on production"
-            flutter test --no-pub --coverage --reporter compact
-          else
+          set -o pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$TARGET_BRANCH" = "production" ]; then
+            echo "🧪 Full suite + coverage on $TARGET_BRANCH"
+            flutter test --no-pub --coverage --reporter compact 2>&1 | tee test-output.log
+          elif [ -n "$BASE_REF" ]; then
             echo "🧪 Affected tests only on $TARGET_BRANCH"
-            ./scripts/test.sh affected "$BASE_REF"
+            ./scripts/test.sh affected "$BASE_REF" 2>&1 | tee test-output.log
+          else
+            echo "🧪 No base ref for affected tests on $TARGET_BRANCH; running the full suite"
+            flutter test --no-pub --coverage --reporter compact 2>&1 | tee test-output.log
           fi
+
+      - name: Publish test summary
+        if: always()
+        env:
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: |
+          {
+            echo "## 🧪 Test results"
+            echo ""
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$TARGET_BRANCH" = "production" ]; then
+              echo "- Mode: **full suite** (all test files)"
+            else
+              echo "- Mode: **affected tests only**"
+            fi
+            if [ -f test-output.log ]; then
+              RESULT="$(tr '\r' '\n' < test-output.log | sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' | grep -E 'All tests passed!|Some tests failed\.|No changes against|No affected tests to run' | tail -n 1 || true)"
+              if [ -n "$RESULT" ]; then
+                echo "- Result: \`$RESULT\`"
+              else
+                echo "- Result: see the **Run Tests** step log."
+              fi
+            else
+              echo "- Result: **Run Tests did not start** (check previous steps)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run Tests with production metadata
         if: github.ref_name == 'production' || github.base_ref == 'production'

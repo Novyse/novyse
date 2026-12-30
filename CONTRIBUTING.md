@@ -109,8 +109,11 @@ Generated files are restored on exit. To inspect what a build wrote, disable the
 To run all unit and widget tests:
 
 ```bash
-flutter test
+./scripts/test.sh all
 ```
+
+Use `./scripts/test.sh affected` to run only the tests that reach files changed on your branch.
+In GitHub Actions, a manual **Tests** run always executes the full suite on the selected branch.
 
 To run tests with code coverage:
 
