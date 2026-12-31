@@ -22,12 +22,14 @@ class ChatListAppMenu extends StatelessWidget {
     const menuWidth = 200.0;
     const estimatedHeight =
         AppMenuTokens.padding * 2 + AppMenuTokens.itemHeight;
+    // Gap below the overflow pill so the menu is not flush with the button.
+    const menuGap = 8.0;
 
     final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
     final size = box.size;
     final anchor = Offset(
       topLeft.dx + size.width - menuWidth,
-      topLeft.dy + size.height,
+      topLeft.dy + size.height + FloatingConsts.barInset + menuGap,
     );
 
     await showAppMenu(

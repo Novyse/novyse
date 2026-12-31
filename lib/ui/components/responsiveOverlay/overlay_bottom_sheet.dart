@@ -76,7 +76,6 @@ class OverlayBottomSheet extends StatelessWidget {
       padding: EdgeInsets.only(bottom: viewInsetsBottom),
       child: SafeArea(
         top: false,
-        bottom: false,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
