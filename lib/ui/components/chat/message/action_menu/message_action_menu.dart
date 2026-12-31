@@ -178,7 +178,7 @@ class _MessageActionMenuState extends ConsumerState<MessageActionMenu> {
     final actionsCardHeight = items.isNotEmpty
         ? items.length * itemHeight + AppMenuTokens.padding * 2
         : 0.0;
-    final statsHeight = showStats ? 40.0 : 0.0;
+    final statsHeight = showStats ? 8.0 + AppMenuTokens.itemHeight : 0.0;
 
     final expandedReactionHeight = math.max(
       306.0,

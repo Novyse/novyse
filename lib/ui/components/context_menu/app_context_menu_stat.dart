@@ -12,12 +12,16 @@ class AppMenuStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppMenuTokens.borderRadius),
       child: BackdropFilter(
         filterConfig: appBackdropBlur(),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+          height: AppMenuTokens.itemHeight,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppMenuTokens.padding * 2,
+          ),
           decoration: BoxDecoration(
             color: appGlassFill(colorScheme, AppGlass.menuFillOpacity),
             borderRadius: BorderRadius.circular(AppMenuTokens.borderRadius),
@@ -30,17 +34,23 @@ class AppMenuStat extends StatelessWidget {
             ],
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AppHugeIcon(icon: icon, size: 16, color: colorScheme.onSurface),
-              const SizedBox(width: 6),
+              AppHugeIcon(icon: icon, size: 20, color: colorScheme.onSurface),
+              const SizedBox(width: 10),
               Text(
                 text,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
+                style:
+                    theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurface,
+                    ) ??
+                    TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurface,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

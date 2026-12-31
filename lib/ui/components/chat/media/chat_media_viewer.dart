@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -8,7 +9,10 @@ import 'package:novyse/core/storage/file/playable_uri.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
 import 'package:novyse/core/stores/message/message_store.dart';
 import 'package:novyse/core/utils/media_kit_initializer.dart';
+import 'package:novyse/ui/components/appbar/viewer_app_bar.dart';
 import 'package:novyse/ui/components/chat/media/photo_viewer_page.dart';
+import 'package:novyse/ui/components/floating/floating_style.dart';
+import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:photo_view/photo_view.dart';
 
 class ChatMediaItem {
@@ -163,21 +167,16 @@ class _ChatMediaViewerPageState extends ConsumerState<ChatMediaViewerPage> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            iconTheme: const IconThemeData(color: Colors.white),
-            title: Text(
-              items.isEmpty ? '' : '${_index + 1} / ${items.length}',
-              style: const TextStyle(color: Colors.white, fontSize: 15),
-            ),
-            elevation: 0,
+          appBar: ViewerAppBar(
+            title: items.isEmpty ? null : '${_index + 1} / ${items.length}',
           ),
           body: items.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
                     'Nessun media',
-                    style: TextStyle(color: Colors.white70),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 )
               : Stack(
@@ -201,7 +200,8 @@ class _ChatMediaViewerPageState extends ConsumerState<ChatMediaViewerPage> {
                         bottom: 0,
                         child: Center(
                           child: _NavButton(
-                            icon: Icons.chevron_left,
+                            key: const ValueKey('media-previous'),
+                            icon: HugeIcons.strokeRoundedArrowLeft01,
                             onTap: () => _go(-1, items.length),
                           ),
                         ),
@@ -212,7 +212,8 @@ class _ChatMediaViewerPageState extends ConsumerState<ChatMediaViewerPage> {
                         bottom: 0,
                         child: Center(
                           child: _NavButton(
-                            icon: Icons.chevron_right,
+                            key: const ValueKey('media-next'),
+                            icon: HugeIcons.strokeRoundedArrowRight01,
                             onTap: () => _go(1, items.length),
                           ),
                         ),
@@ -227,23 +228,36 @@ class _ChatMediaViewerPageState extends ConsumerState<ChatMediaViewerPage> {
 }
 
 class _NavButton extends StatelessWidget {
-  const _NavButton({required this.icon, required this.onTap});
+  const _NavButton({super.key, required this.icon, required this.onTap});
 
-  final IconData icon;
+  final List<List<dynamic>> icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black45,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Icon(icon, color: Colors.white, size: 32),
-        ),
+    return FloatingPill(
+      padding: FloatingConsts.iconPillPadding,
+      child: FloatingIconButton(
+        icon: AppHugeIcon(icon: icon),
+        onPressed: onTap,
+      ),
+    );
+  }
+}
+
+/// Icon shown in place of a media that cannot be displayed.
+class _UnavailableMedia extends StatelessWidget {
+  const _UnavailableMedia({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Icon(
+        icon,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        size: 48,
       ),
     );
   }
@@ -271,22 +285,23 @@ class _ViewerPage extends StatelessWidget {
       mimeType: item.mimeType ?? 'image/jpeg',
       autoDownload: true,
       placeholder: const Center(
-        child: CircularProgressIndicator(color: Colors.white),
+        child: CircularProgressIndicator(),
       ),
       builder: (context, resolvedUri) {
         final uri = resolvedUri ?? item.fileRef;
         if (uri == null || uri.isEmpty) {
-          return const Center(
-            child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
-          );
+          return const _UnavailableMedia(icon: Icons.broken_image);
         }
         return PhotoView(
           imageProvider: mediaImageProviderForUri(uri),
+          backgroundDecoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+          ),
           minScale: PhotoViewComputedScale.contained,
           maxScale: PhotoViewComputedScale.covered * 3,
           filterQuality: FilterQuality.high,
           loadingBuilder: (context, event) => const Center(
-            child: CircularProgressIndicator(color: Colors.white),
+            child: CircularProgressIndicator(),
           ),
         );
       },
@@ -361,14 +376,12 @@ class _ViewerVideoState extends State<_ViewerVideo> {
       mimeType: 'video/mp4',
       autoDownload: true,
       placeholder: const Center(
-        child: CircularProgressIndicator(color: Colors.white),
+        child: CircularProgressIndicator(),
       ),
       builder: (context, resolvedUri) {
         final uri = resolvedUri ?? widget.fileRef;
         if (uri == null || uri.isEmpty) {
-          return const Center(
-            child: Icon(Icons.videocam_off, color: Colors.white54, size: 48),
-          );
+          return const _UnavailableMedia(icon: Icons.videocam_off);
         }
         if (_openedUri != uri) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -382,10 +395,14 @@ class _ViewerVideoState extends State<_ViewerVideo> {
         final controller = _controller;
         if (controller == null) {
           return const Center(
-            child: CircularProgressIndicator(color: Colors.white),
+            child: CircularProgressIndicator(),
           );
         }
-        return Video(controller: controller, controls: AdaptiveVideoControls);
+        return Video(
+          controller: controller,
+          controls: AdaptiveVideoControls,
+          fill: Theme.of(context).scaffoldBackgroundColor,
+        );
       },
     );
   }

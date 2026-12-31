@@ -43,7 +43,7 @@ void main() {
     await _pump(tester, items: const []);
 
     expect(find.text('Nessun media'), findsOneWidget);
-    expect(find.text(''), findsWidgets);
+    expect(find.textContaining('/'), findsNothing);
   });
 
   testWidgets('the chevrons move through the album', (tester) async {
@@ -68,9 +68,9 @@ void main() {
   testWidgets('the chevrons are tappable targets', (tester) async {
     await _pump(tester);
 
-    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
-    expect(tester.getSize(find.byIcon(Icons.chevron_right)).width, greaterThan(0));
+    expect(find.byKey(const ValueKey('media-previous')), findsOneWidget);
+    expect(find.byKey(const ValueKey('media-next')), findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey('media-next'))).width, greaterThan(0));
   });
 
   testWidgets('a requested file opens on its own page', (tester) async {
@@ -94,14 +94,14 @@ void main() {
     await _pump(tester, items: const [ChatMediaItem(id: 'one')]);
 
     expect(find.text('1 / 1'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right), findsNothing);
-    expect(find.byIcon(Icons.chevron_left), findsNothing);
+    expect(find.byKey(const ValueKey('media-next')), findsNothing);
+    expect(find.byKey(const ValueKey('media-previous')), findsNothing);
   });
 
   testWidgets('a narrow window drops the chevrons', (tester) async {
     await _pump(tester, size: const Size(400, 800));
 
-    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    expect(find.byKey(const ValueKey('media-next')), findsNothing);
   });
 
   testWidgets('an item without a source shows the broken image', (
@@ -117,7 +117,7 @@ void main() {
   ) async {
     await _pump(tester);
 
-    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.tap(find.byKey(const ValueKey('media-previous')));
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('1 / 3'), findsOneWidget);

@@ -127,7 +127,7 @@ void main() {
       await _pump(tester);
 
       expect(find.text('Nessun media'), findsOneWidget);
-      expect(find.text(''), findsWidgets);
+      expect(find.textContaining('/'), findsNothing);
     });
 
     testWidgets('counts the items and starts on the first', (tester) async {
@@ -180,10 +180,10 @@ void main() {
         items: const [ChatMediaItem(id: 'a'), ChatMediaItem(id: 'b')],
       );
 
-      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+      expect(find.byKey(const ValueKey('media-next')), findsOneWidget);
+      expect(find.byKey(const ValueKey('media-previous')), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.tap(find.byKey(const ValueKey('media-next')));
       await tester.pumpAndSettle();
 
       expect(find.text('2 / 2'), findsOneWidget);
@@ -195,7 +195,7 @@ void main() {
         items: const [ChatMediaItem(id: 'a'), ChatMediaItem(id: 'b')],
       );
 
-      expect(find.byIcon(Icons.chevron_right), findsNothing);
+      expect(find.byKey(const ValueKey('media-next')), findsNothing);
     });
 
     testWidgets('the right arrow key moves forward', (tester) async {

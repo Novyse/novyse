@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/ui/components/appbar/viewer_app_bar.dart';
 import 'package:novyse/ui/components/chat/message/message_gif.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:photo_view/photo_view.dart';
@@ -110,7 +111,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(PhotoView), findsOneWidget);
-      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(ViewerAppBar), findsOneWidget);
 
       // The placeholder never stops spinning without a network, so the test
       // ends instead of waiting for a settled tree.

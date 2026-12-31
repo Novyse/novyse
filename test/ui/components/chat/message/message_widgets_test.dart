@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/l10n/l10n.dart';
 import 'package:novyse/core/stores/message/message_store.dart';
+import 'package:novyse/ui/components/appbar/viewer_app_bar.dart';
 import 'package:novyse/ui/components/chat/message/message_gif.dart';
 import 'package:novyse/ui/components/chat/message/message_reply.dart';
 import 'package:novyse/ui/components/chat/message/message_system.dart';
@@ -251,7 +252,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(PhotoView), findsOneWidget);
-      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(ViewerAppBar), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
     });
   });

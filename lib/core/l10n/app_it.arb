@@ -265,6 +265,7 @@
   "clearAllFilesTooltip": "Rimuovi tutto",
   "removeFileTooltip": "Rimuovi file",
   "previewFileUnavailable": "Impossibile aprire l'anteprima del file",
+  "openWithAnotherApp": "Apri con un'altra app",
   "newChat": "Nuova chat",
   "more": "Altro",
   "colorPickerTitle": "Selezione colore",

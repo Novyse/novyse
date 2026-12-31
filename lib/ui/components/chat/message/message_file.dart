@@ -11,6 +11,9 @@ import 'package:novyse/core/storage/file/file_utils.dart';
 import 'package:novyse/core/storage/file/uri_resolver.dart';
 import 'package:novyse/core/storage/file/web_blob_url.dart' as web_file;
 import 'package:novyse/core/themes/themes.dart';
+import 'package:novyse/ui/components/file_viewer/file_viewer_page.dart';
+import 'package:novyse/ui/components/file_viewer/file_viewer_registry.dart';
+import 'package:novyse/ui/components/file_viewer/models/viewer_file.dart';
 import 'package:novyse/ui/components/huge_icon.dart';
 import 'package:open_file/open_file.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -85,7 +88,7 @@ class _MessageFileAttachmentState extends State<MessageFileAttachment> {
 
     if (resolvedUri != null && resolvedUri.isNotEmpty) {
       // Already downloaded: open file
-      await _openFile(resolvedUri);
+      await _openFile(context, resolvedUri);
     } else {
       // Not yet downloaded: trigger download
       setState(() {
@@ -109,12 +112,33 @@ class _MessageFileAttachmentState extends State<MessageFileAttachment> {
       if (downloadedUri != null &&
           downloadedUri.isNotEmpty &&
           context.mounted) {
-        await _openFile(downloadedUri);
+        await _openFile(context, downloadedUri);
       }
     }
   }
 
-  Future<void> _openFile(String uri) async {
+  /// Opens the file in the in-app viewer when its type is supported,
+  /// otherwise with the system app.
+  Future<void> _openFile(BuildContext context, String uri) async {
+    final file = ViewerFile(
+      uri: uri,
+      name: widget.name,
+      mimeType: widget.mimeType,
+      size: widget.size,
+    );
+    final isRemote = uri.startsWith('http://') || uri.startsWith('https://');
+    if (isRemote || findFileViewerType(file) == null) {
+      await _openWithSystem(uri);
+      return;
+    }
+    await showFileViewerPage(
+      context,
+      file: file,
+      onOpenExternally: () => _openWithSystem(uri),
+    );
+  }
+
+  Future<void> _openWithSystem(String uri) async {
     if (uri.isEmpty) return;
     try {
       if (kIsWeb) {

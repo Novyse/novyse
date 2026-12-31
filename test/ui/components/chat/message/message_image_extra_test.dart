@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novyse/ui/components/appbar/viewer_app_bar.dart';
 import 'package:novyse/ui/components/chat/message/message_image.dart';
 import 'package:photo_view/photo_view.dart';
 
@@ -155,7 +156,7 @@ void main() {
     // The HTTP override rejects the remote image in the viewer.
     tester.takeException();
     expect(find.byType(PhotoView), findsOneWidget);
-    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(ViewerAppBar), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

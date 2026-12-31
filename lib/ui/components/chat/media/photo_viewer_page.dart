@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:novyse/core/storage/file/file_uri.dart';
+import 'package:novyse/ui/components/appbar/viewer_app_bar.dart';
 import 'package:photo_view/photo_view.dart';
 
 /// ImageProvider for a remote (http/https/blob/data) or local file URI.
@@ -15,7 +16,7 @@ ImageProvider mediaImageProviderForUri(String uri) {
   return FileImage(fileFromUri(uri));
 }
 
-/// Opens the fullscreen black [PhotoView] page for a single image.
+/// Opens the fullscreen [PhotoView] page for a single image.
 Future<void> showPhotoViewerPage(
   BuildContext context, {
   required ImageProvider provider,
@@ -43,14 +44,12 @@ class PhotoViewerPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        iconTheme: const IconThemeData(color: Colors.white),
-        elevation: 0,
-      ),
+      appBar: const ViewerAppBar(),
       body: PhotoView(
         imageProvider: provider,
+        backgroundDecoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+        ),
         minScale: PhotoViewComputedScale.contained,
         maxScale: PhotoViewComputedScale.covered * 3,
         filterQuality: FilterQuality.high,
@@ -63,7 +62,6 @@ class PhotoViewerPage extends StatelessWidget {
                 ? null
                 : event.cumulativeBytesLoaded /
                       (event.expectedTotalBytes ?? 1),
-            color: Colors.white,
           ),
         ),
       ),
