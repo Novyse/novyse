@@ -24,6 +24,7 @@ import mobile_scanner
 import novyse_audio
 import open_file_mac
 import package_info_plus
+import pdfium_flutter
 import record_darwin
 import flutter_opaque
 import share_plus
@@ -55,6 +56,7 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   NovyseAudioPlugin.register(with: registry.registrar(forPlugin: "NovyseAudioPlugin"))
   OpenFilePlugin.register(with: registry.registrar(forPlugin: "OpenFilePlugin"))
   FPPPackageInfoPlusPlugin.register(with: registry.registrar(forPlugin: "FPPPackageInfoPlusPlugin"))
+  PDFiumFlutterPlugin.register(with: registry.registrar(forPlugin: "PDFiumFlutterPlugin"))
   RecordDarwinPlugin.register(with: registry.registrar(forPlugin: "RecordDarwinPlugin"))
   FlutterOpaquePlugin.register(with: registry.registrar(forPlugin: "FlutterOpaquePlugin"))
   SharePlusMacosPlugin.register(with: registry.registrar(forPlugin: "SharePlusMacosPlugin"))

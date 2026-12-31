@@ -1361,6 +1361,38 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.0"
+  pdfium_dart:
+    dependency: transitive
+    description:
+      name: pdfium_dart
+      sha256: a25d18fcdca0afd2dc23b52d3f6e9901e0cca1aba0fac8d3a14f978f1ebad015
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.6"
+  pdfium_flutter:
+    dependency: transitive
+    description:
+      name: pdfium_flutter
+      sha256: "1b5ad0d773e06cf31ad2f87a2182d4c20b0af5e0b2816a906e43a98bc3b118a7"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.5"
+  pdfrx:
+    dependency: "direct main"
+    description:
+      name: pdfrx
+      sha256: "42fdcab01012b4adefc397afcc00897a92ec61fcf15fe5b3afaec4a069c23e30"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.9.2"
+  pdfrx_engine:
+    dependency: transitive
+    description:
+      name: pdfrx_engine
+      sha256: "7f26ff3bc46c5989111e7d5003d383d7c69fa88fc0430ac3c45abdb6d0e8d86b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.11.2"
   petitparser:
     dependency: transitive
     description:

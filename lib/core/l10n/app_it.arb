@@ -266,6 +266,8 @@
   "removeFileTooltip": "Rimuovi file",
   "previewFileUnavailable": "Impossibile aprire l'anteprima del file",
   "openWithAnotherApp": "Apri con un'altra app",
+  "zoomIn": "Aumenta zoom",
+  "zoomOut": "Riduci zoom",
   "newChat": "Nuova chat",
   "more": "Altro",
   "colorPickerTitle": "Selezione colore",
